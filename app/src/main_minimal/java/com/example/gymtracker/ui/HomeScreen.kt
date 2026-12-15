@@ -52,6 +52,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -71,6 +72,7 @@ import androidx.compose.ui.unit.sp
 import com.example.gymtracker.R
 import com.example.gymtracker.database.GymTrackerDatabase
 import com.example.gymtracker.entities.MachineEntity
+import com.example.gymtracker.entities.UserEntity
 import com.example.gymtracker.entities.WorkoutSetEntity
 import kotlinx.coroutines.launch
 import java.util.Base64
@@ -232,11 +234,19 @@ fun GymAppTheme(darkTheme: Boolean, content: @Composable () -> Unit) {
 }
 
 @Composable
-fun HomeScreen(database: GymTrackerDatabase) {
+fun HomeScreen(
+    database: GymTrackerDatabase,
+    userId: Long,
+    onLogout: () -> Unit
+) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("gym_tracker", Context.MODE_PRIVATE) }
     var darkTheme by remember { mutableStateOf(prefs.getBoolean("dark_theme", true)) }
     var tab by remember { mutableIntStateOf(0) }
+    val currentUser by produceState<UserEntity?>(initialValue = null, database, userId) {
+        value = database.userDao().getUserById(userId)
+    }
+    val userName = currentUser?.name?.takeIf { it.isNotBlank() } ?: "Tú"
 
     GymAppTheme(darkTheme) {
         Scaffold(bottomBar = {
@@ -251,12 +261,12 @@ fun HomeScreen(database: GymTrackerDatabase) {
         }) { padding ->
             Box(Modifier.fillMaxSize().padding(padding)) {
                 when (tab) {
-                    0 -> HomeTab(database)
-                    1 -> ExercisesTab(database)
-                    2 -> RoutinesTab(database)
-                    3 -> ProgressTab(database)
-                    4 -> RankedTab(database, prefs)
-                    5 -> ProfileTab(darkTheme, prefs) { enabled -> darkTheme = enabled }
+                    0 -> HomeTab(database, userId, userName)
+                    1 -> ExercisesTab(database, userId, userName)
+                    2 -> RoutinesTab(database, userId, userName)
+                    3 -> ProgressTab(database, userId)
+                    4 -> RankedTab(database, prefs, userId, userName)
+                    5 -> ProfileTab(database, darkTheme, prefs, userId, userName, onLogout) { enabled -> darkTheme = enabled }
                 }
             }
         }
@@ -264,7 +274,11 @@ fun HomeScreen(database: GymTrackerDatabase) {
 }
 
 @Composable
-private fun HomeTab(database: GymTrackerDatabase) {
+private fun HomeTab(
+    database: GymTrackerDatabase,
+    userId: Long,
+    userName: String
+) {
     val machines by database.machineDao().getAllMachines().observeAsState(emptyList())
     var selectedMachine by remember { mutableStateOf<MachineEntity?>(null) }
     var sessionCount by remember { mutableIntStateOf(0) }
@@ -283,7 +297,7 @@ private fun HomeTab(database: GymTrackerDatabase) {
         var records = 0
         var best = 0
         machines.forEach { machine ->
-            val sets = database.workoutSetDao().getWorkoutSetsForMachine(1L, machine.id)
+            val sets = database.workoutSetDao().getWorkoutSetsForMachine(userId, machine.id)
             records += sets.size
             best = maxOf(best, sets.maxOfOrNull { it.weightKg } ?: 0)
         }
@@ -348,11 +362,17 @@ private fun HomeTab(database: GymTrackerDatabase) {
         }
     }
 
-    selectedMachine?.let { machine -> WorkoutDialog(database, machine, machines) { selectedMachine = null } }
+    selectedMachine?.let { machine ->
+        WorkoutDialog(database, machine, machines, userId, userName) { selectedMachine = null }
+    }
 }
 
 @Composable
-private fun ExercisesTab(database: GymTrackerDatabase) {
+private fun ExercisesTab(
+    database: GymTrackerDatabase,
+    userId: Long,
+    userName: String
+) {
     LaunchedEffect(Unit) {
         val current = database.machineDao().getAllMachines().value.orEmpty()
         exerciseSeeds.forEachIndexed { index, exercise ->
@@ -384,12 +404,16 @@ private fun ExercisesTab(database: GymTrackerDatabase) {
     }
     selected?.let { exercise ->
         val machine = machines.firstOrNull { it.name == exercise.name }
-        if (machine != null) WorkoutDialog(database, machine, machines) { selected = null }
+        if (machine != null) WorkoutDialog(database, machine, machines, userId, userName) { selected = null }
     }
 }
 
 @Composable
-private fun RoutinesTab(database: GymTrackerDatabase) {
+private fun RoutinesTab(
+    database: GymTrackerDatabase,
+    userId: Long,
+    userName: String
+) {
     LaunchedEffect(Unit) {
         val current = database.machineDao().getAllMachines().value.orEmpty()
         exerciseSeeds.forEachIndexed { index, exercise ->
@@ -586,7 +610,7 @@ private fun RoutinesTab(database: GymTrackerDatabase) {
     }
 
     sessionRoutine?.let { routine ->
-        RoutineSessionDialog(database, routine, machines) { sessionRoutine = null }
+        RoutineSessionDialog(database, routine, machines, userId, userName) { sessionRoutine = null }
     }
 }
 
@@ -758,12 +782,16 @@ private fun readRankGroups(prefs: android.content.SharedPreferences): List<RankG
     prefs.getStringSet("ranked_groups", emptySet()).orEmpty().mapNotNull(::decodeRankGroup)
 
 @Composable
-private fun RankedTab(database: GymTrackerDatabase, prefs: android.content.SharedPreferences) {
+private fun RankedTab(
+    database: GymTrackerDatabase,
+    prefs: android.content.SharedPreferences,
+    userId: Long,
+    userName: String
+) {
     val context = LocalContext.current
     val weekStart = remember { getWeekStartMillis() }
-    val displayName = prefs.getString("profile_name", null)?.takeIf { it.isNotBlank() } ?: "Tú"
     val machines by database.machineDao().getAllMachines().observeAsState(emptyList())
-    var currentPlayer by remember { mutableStateOf(FriendScore(displayName, 0L, weekStart)) }
+    var currentPlayer by remember { mutableStateOf(FriendScore(userName, 0L, weekStart)) }
     var groups by remember { mutableStateOf(readRankGroups(prefs)) }
     var selectedGroupId by remember { mutableStateOf(groups.firstOrNull()?.id) }
     LaunchedEffect(selectedGroupId) {
@@ -781,7 +809,7 @@ private fun RankedTab(database: GymTrackerDatabase, prefs: android.content.Share
     }
 
     LaunchedEffect(database, weekStart, machines) {
-        val weeklySets = database.workoutSetDao().getAllWorkoutSetsForUser(1L).filter { it.date >= weekStart }
+        val weeklySets = database.workoutSetDao().getAllWorkoutSetsForUser(userId).filter { it.date >= weekStart }
         val machineNames = machines.associate { it.id to it.name }
         val allMachineScores = weeklySets.groupBy { it.machineId }.map { (machineId, exerciseSets) ->
             MachinePerformance(
@@ -791,7 +819,7 @@ private fun RankedTab(database: GymTrackerDatabase, prefs: android.content.Share
             )
         }.sortedByDescending { it.score }
         currentPlayer = FriendScore(
-            name = displayName,
+            name = userName,
             score = allMachineScores.sumOf { it.score },
             weekStart = weekStart,
             machines = allMachineScores.take(5)
@@ -818,9 +846,9 @@ private fun RankedTab(database: GymTrackerDatabase, prefs: android.content.Share
             (nextTier.minimumScore - currentTier.minimumScore).toFloat()).coerceIn(0f, 1f)
     }
     val leaderboard = (selectedGroup?.memberCodes.orEmpty().mapNotNull(::parseRankCode)
-        .filter { it.weekStart == weekStart && it.name != displayName } + currentPlayer)
+        .filter { it.weekStart == weekStart && it.name != userName } + currentPlayer)
         .sortedByDescending { it.score }
-    val players = remember(leaderboard, displayName) {
+    val players = remember(leaderboard, userName) {
         leaderboard.map { player ->
             PlayerMachineScores(player.name, player.machines.associateBy { entry -> entry.name })
         }
@@ -954,7 +982,7 @@ private fun RankedTab(database: GymTrackerDatabase, prefs: android.content.Share
                         if (entry.machines.isNotEmpty()) {
                             Text("Máquinas destacadas", style = androidx.compose.material3.MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
                             entry.machines.forEach { machine ->
-                                val position = machineRank(players, displayName, machine.name)
+                                val position = machineRank(players, userName, machine.name)
                                 Text(
                                     "${machine.name} · #${position.rank} de ${position.total} · mejor ${machine.bestWeight} kg",
                                     style = androidx.compose.material3.MaterialTheme.typography.bodySmall
@@ -1005,7 +1033,10 @@ private fun RankedTab(database: GymTrackerDatabase, prefs: android.content.Share
 }
 
 @Composable
-private fun ProgressTab(database: GymTrackerDatabase) {
+private fun ProgressTab(
+    database: GymTrackerDatabase,
+    userId: Long
+) {
     val machines by database.machineDao().getAllMachines().observeAsState(emptyList())
     var sessionCount by remember { mutableIntStateOf(0) }
     var bestWeight by remember { mutableIntStateOf(0) }
@@ -1016,7 +1047,7 @@ private fun ProgressTab(database: GymTrackerDatabase) {
         var best = 0
         var sets = 0
         machines.forEach { machine ->
-            val machineSets = database.workoutSetDao().getWorkoutSetsForMachine(1L, machine.id)
+            val machineSets = database.workoutSetDao().getWorkoutSetsForMachine(userId, machine.id)
             records += machineSets.size
             sets += machineSets.sumOf { it.setsCompleted }
             best = maxOf(best, machineSets.maxOfOrNull { it.weightKg } ?: 0)
@@ -1052,11 +1083,27 @@ private fun ProgressTab(database: GymTrackerDatabase) {
 }
 
 @Composable
-private fun ProfileTab(darkTheme: Boolean, prefs: android.content.SharedPreferences, onThemeChange: (Boolean) -> Unit) {
-    var name by remember { mutableStateOf(prefs.getString("profile_name", "") ?: "") }
-    var weight by remember { mutableStateOf(prefs.getString("profile_weight", "") ?: "") }
-    var height by remember { mutableStateOf(prefs.getString("profile_height", "") ?: "") }
-    var goal by remember { mutableStateOf(prefs.getString("profile_goal", "Aumentar fuerza") ?: "Aumentar fuerza") }
+private fun ProfileTab(
+    database: GymTrackerDatabase,
+    darkTheme: Boolean,
+    prefs: android.content.SharedPreferences,
+    userId: Long,
+    userName: String,
+    onLogout: () -> Unit,
+    onThemeChange: (Boolean) -> Unit
+) {
+    var user by remember { mutableStateOf<UserEntity?>(null) }
+    var name by remember(user) { mutableStateOf(user?.name ?: "") }
+    var weight by remember(user) { mutableStateOf(user?.weightKg?.toString() ?: "") }
+    var height by remember(user) { mutableStateOf(user?.heightCm?.toString() ?: "") }
+    var goal by remember(user) { mutableStateOf(user?.fitnessGoal ?: "Aumentar fuerza") }
+    var saving by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
+
+    LaunchedEffect(userId) {
+        user = database.userDao().getUserById(userId)
+    }
 
     LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item { Text("Perfil", style = androidx.compose.material3.MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold) }
@@ -1065,13 +1112,60 @@ private fun ProfileTab(darkTheme: Boolean, prefs: android.content.SharedPreferen
                 Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Image(painterResource(R.drawable.profile_reference), null, modifier = Modifier.size(120.dp).clip(CircleShape), contentScale = ContentScale.Crop)
                     Spacer(Modifier.height(12.dp))
-                    OutlinedTextField(value = name, onValueChange = { name = it; prefs.edit().putString("profile_name", it).apply() }, label = { Text("Nombre") }, modifier = Modifier.fillMaxWidth())
+                    Text("Hola, ${user?.name ?: userName}", style = androidx.compose.material3.MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Text(
+                        if (user?.provider == "google") "Cuenta de Google" else "Correo electrónico",
+                        style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                        color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(user?.email ?: "", style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
                     Spacer(Modifier.height(8.dp))
-                    OutlinedTextField(value = weight, onValueChange = { weight = it; prefs.edit().putString("profile_weight", it).apply() }, label = { Text("Peso corporal kg") }, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Nombre") }, modifier = Modifier.fillMaxWidth())
                     Spacer(Modifier.height(8.dp))
-                    OutlinedTextField(value = height, onValueChange = { height = it; prefs.edit().putString("profile_height", it).apply() }, label = { Text("Altura cm") }, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = weight, onValueChange = { weight = it }, label = { Text("Peso corporal kg") }, modifier = Modifier.fillMaxWidth())
                     Spacer(Modifier.height(8.dp))
-                    OutlinedTextField(value = goal, onValueChange = { goal = it; prefs.edit().putString("profile_goal", it).apply() }, label = { Text("Objetivo") }, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = height, onValueChange = { height = it }, label = { Text("Altura cm") }, modifier = Modifier.fillMaxWidth())
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(value = goal, onValueChange = { goal = it }, label = { Text("Objetivo") }, modifier = Modifier.fillMaxWidth())
+                    Spacer(Modifier.height(8.dp))
+                    Button(
+                        onClick = {
+                            val current = user
+                            if (current != null) {
+                                scope.launch {
+                                    saving = true
+                                    database.userDao().updateUser(
+                                        current.copy(
+                                            name = name.trim().ifBlank { current.name },
+                                            weightKg = weight.toDoubleOrNull(),
+                                            heightCm = height.toIntOrNull(),
+                                            fitnessGoal = goal.ifBlank { "Aumentar fuerza" }
+                                        )
+                                    )
+                                    saving = false
+                                    message = "Cambios guardados."
+                                }
+                            }
+                        },
+                        enabled = user != null && !saving,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(if (saving) "Guardando..." else "Guardar cambios")
+                    }
+                    if (message.isNotEmpty()) {
+                        Text(message, style = androidx.compose.material3.MaterialTheme.typography.bodySmall, color = androidx.compose.material3.MaterialTheme.colorScheme.primary)
+                    }
+                }
+            }
+        }
+        item {
+            Card(modifier = Modifier.fillMaxWidth(), shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp)) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Cuenta", fontWeight = FontWeight.SemiBold)
+                    Text("Cerrar sesión para volver a la pantalla de acceso. Tus datos quedan guardados en esta cuenta.", style = androidx.compose.material3.MaterialTheme.typography.bodySmall, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
+                    TextButton(onClick = onLogout) {
+                        Text("Cerrar sesión", color = androidx.compose.material3.MaterialTheme.colorScheme.error)
+                    }
                 }
             }
         }
@@ -1109,20 +1203,21 @@ private fun RoutineSessionDialog(
     database: GymTrackerDatabase,
     routine: Pair<String, List<String>>,
     machines: List<MachineEntity>,
+    userId: Long,
+    userName: String,
     onClose: () -> Unit
 ) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("gym_tracker", Context.MODE_PRIVATE) }
     val weekStart = remember { getWeekStartMillis() }
-    val displayName = prefs.getString("profile_name", null)?.takeIf { it.isNotBlank() } ?: "Tú"
     val groups = remember(prefs) { readRankGroups(prefs) }
     val selectedGroupId = prefs.getString("ranked_selected_group", null)
     val group = remember(groups, selectedGroupId) {
         groups.firstOrNull { it.id == selectedGroupId } ?: groups.firstOrNull()
     }
-    val friendScores = remember(group, weekStart, displayName) {
+    val friendScores = remember(group, weekStart, userName) {
         group?.memberCodes.orEmpty().mapNotNull(::parseRankCode)
-            .filter { it.weekStart == weekStart && it.name != displayName }
+            .filter { it.weekStart == weekStart && it.name != userName }
     }
     val machineNames = remember(machines) { machines.associate { it.id to it.name } }
 
@@ -1148,9 +1243,9 @@ private fun RoutineSessionDialog(
         statusMessage = ""
         if (machine != null) {
             baseSets = database.workoutSetDao()
-                .getAllWorkoutSetsForUser(1L)
+                .getAllWorkoutSetsForUser(userId)
                 .filter { it.date >= weekStart }
-            val previousSet = database.workoutSetDao().getWorkoutSetsForMachine(1L, machine.id).firstOrNull()
+            val previousSet = database.workoutSetDao().getWorkoutSetsForMachine(userId, machine.id).firstOrNull()
             previousWeight = previousSet?.weightKg ?: 0
             weight = previousSet?.weightKg?.toString() ?: "60"
         }
@@ -1162,7 +1257,7 @@ private fun RoutineSessionDialog(
     val validEntry = enteredWeight >= 0 && enteredReps >= 1 && enteredSets >= 1
     val previewEntry = if (validEntry) {
         WorkoutSetEntity(
-            userId = 1L,
+            userId = userId,
             machineId = machine?.id ?: 0L,
             weightKg = enteredWeight,
             reps = enteredReps,
@@ -1175,13 +1270,13 @@ private fun RoutineSessionDialog(
         val allSets = if (currentEntry == null) baseSets else baseSets + currentEntry
         weeklyMachineScores(allSets, machineNames)
     }
-    val players = remember(friendScores, ownMachines, displayName) {
+    val players = remember(friendScores, ownMachines, userName) {
         friendScores.map { player ->
             PlayerMachineScores(player.name, player.machines.associateBy { entry -> entry.name })
-        } + PlayerMachineScores(displayName, ownMachines)
+        } + PlayerMachineScores(userName, ownMachines)
     }
-    val position = remember(players, displayName, machine?.name) {
-        machineRank(players, displayName, machine?.name ?: "")
+    val position = remember(players, userName, machine?.name) {
+        machineRank(players, userName, machine?.name ?: "")
     }
     val comparisonText = when {
         group == null -> "Sin grupo: crea una escuadra en Ranked para comparar."
@@ -1212,7 +1307,7 @@ private fun RoutineSessionDialog(
                         saving = true
                         scope.launch {
                             val latestWeight = database.workoutSetDao()
-                                .getWorkoutSetsForMachine(1L, machine.id)
+                                .getWorkoutSetsForMachine(userId, machine.id)
                                 .firstOrNull()?.weightKg
                             database.workoutSetDao().insertWorkoutSet(entry)
                             savedEntry = entry
@@ -1315,20 +1410,21 @@ private fun WorkoutDialog(
     database: GymTrackerDatabase,
     machine: MachineEntity,
     machines: List<MachineEntity>,
+    userId: Long,
+    userName: String,
     onClose: () -> Unit
 ) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("gym_tracker", Context.MODE_PRIVATE) }
     val weekStart = remember { getWeekStartMillis() }
-    val displayName = prefs.getString("profile_name", null)?.takeIf { it.isNotBlank() } ?: "Tú"
     val groups = remember(prefs) { readRankGroups(prefs) }
     val selectedGroupId = prefs.getString("ranked_selected_group", null)
     val group = remember(groups, selectedGroupId) {
         groups.firstOrNull { it.id == selectedGroupId } ?: groups.firstOrNull()
     }
-    val friendScores = remember(group, weekStart, displayName) {
+    val friendScores = remember(group, weekStart, userName) {
         group?.memberCodes.orEmpty().mapNotNull(::parseRankCode)
-            .filter { it.weekStart == weekStart && it.name != displayName }
+            .filter { it.weekStart == weekStart && it.name != userName }
     }
     val machineNames = remember(machines) { machines.associate { it.id to it.name } }
 
@@ -1342,7 +1438,7 @@ private fun WorkoutDialog(
 
     LaunchedEffect(machine.id, weekStart) {
         baseSets = database.workoutSetDao()
-            .getAllWorkoutSetsForUser(1L)
+            .getAllWorkoutSetsForUser(userId)
             .filter { it.date >= weekStart }
         savedEntry = null
         saving = false
@@ -1354,7 +1450,7 @@ private fun WorkoutDialog(
     val validEntry = enteredWeight >= 0 && enteredReps >= 1 && enteredSets >= 1
     val previewEntry = if (validEntry) {
         WorkoutSetEntity(
-            userId = 1L,
+            userId = userId,
             machineId = machine.id,
             weightKg = enteredWeight,
             reps = enteredReps,
@@ -1367,13 +1463,13 @@ private fun WorkoutDialog(
         val allSets = if (currentEntry == null) baseSets else baseSets + currentEntry
         weeklyMachineScores(allSets, machineNames)
     }
-    val players = remember(friendScores, ownMachines, displayName) {
+    val players = remember(friendScores, ownMachines, userName) {
         friendScores.map { player ->
             PlayerMachineScores(player.name, player.machines.associateBy { entry -> entry.name })
-        } + PlayerMachineScores(displayName, ownMachines)
+        } + PlayerMachineScores(userName, ownMachines)
     }
-    val position = remember(players, displayName, machine.name) {
-        machineRank(players, displayName, machine.name)
+    val position = remember(players, userName, machine.name) {
+        machineRank(players, userName, machine.name)
     }
     val comparisonText = when {
         group == null -> "Sin grupo: crea una escuadra en Ranked para comparar."

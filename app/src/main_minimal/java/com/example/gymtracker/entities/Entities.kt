@@ -22,7 +22,13 @@ data class UserEntity(
     // Goals and preferences
     val fitnessGoal: String? = "Build muscle", // Build muscle, lose fat, maintain, endurance
     val avatarUrl: String?, // Coil ImageLoader supports this
-    
+
+    // Auth / account
+    val passwordHash: String = "",
+    val provider: String = "email", // email or google
+    val googleId: String? = null,
+    val createdAt: Long = 0L,
+
     // User settings
     val useRoundsSystem: Boolean = true, // Toggle for round-based vs weight-based ranking
 )

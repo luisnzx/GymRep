@@ -13,6 +13,7 @@ import androidx.compose.runtime.setValue
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.example.gymtracker.database.GymTrackerDatabase
+import com.example.gymtracker.ui.AuthScreen
 import com.example.gymtracker.ui.HomeScreen
 
 class MainActivity : ComponentActivity() {
@@ -22,6 +23,9 @@ class MainActivity : ComponentActivity() {
         val prefs = getSharedPreferences("gym_tracker", MODE_PRIVATE)
         setContent {
             var darkTheme by remember { mutableStateOf(prefs.getBoolean("dark_theme", true)) }
+            var currentUserId by remember {
+                mutableStateOf<Long?>(prefs.getLong("current_user_id", -1L).takeIf { it > 0 })
+            }
 
             DisposableEffect(prefs) {
                 val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
@@ -44,7 +48,30 @@ class MainActivity : ComponentActivity() {
                 window.navigationBarColor = if (darkTheme) android.graphics.Color.BLACK else android.graphics.Color.WHITE
             }
 
-            HomeScreen(database = database)
+            val userId = currentUserId
+            if (userId != null) {
+                HomeScreen(
+                    database = database,
+                    userId = userId,
+                    onLogout = {
+                        prefs.edit().remove("current_user_id").apply()
+                        currentUserId = null
+                    }
+                )
+            } else {
+                AuthScreen(
+                    database = database,
+                    darkTheme = darkTheme,
+                    onThemeChange = { enabled ->
+                        prefs.edit().putBoolean("dark_theme", enabled).apply()
+                        darkTheme = enabled
+                    },
+                    onAuthenticated = { id ->
+                        prefs.edit().putLong("current_user_id", id).apply()
+                        currentUserId = id
+                    }
+                )
+            }
         }
     }
 }

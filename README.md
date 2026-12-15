@@ -1,17 +1,17 @@
 # GymTracker
 
-App de gimnasio para Android. Versión actual: **2.2.0**.
+App de gimnasio para Android. Versión actual: **2.3.0**.
 
 ## Instalación
 
-1. Descarga el APK desde la última release (**v2.2.0**) o desde [`apk/GymTracker-2.2.0-machine-ranks.apk`](apk/GymTracker-2.2.0-machine-ranks.apk).
+1. Descarga el APK desde la última release (**v2.3.0**) o desde [`apk/GymTracker-2.3.0-auth.apk`](apk/GymTracker-2.3.0-auth.apk).
 2. En Android, permite instalar apps de orígenes desconocidos para la app que estés usando.
 3. Abre el APK y espera a que termine la instalación.
 
 SHA-256 del APK actual:
 
 ```text
-1525e3082e286becb33c93c8bbb166d8f5917a4a09f8ba5f02888280e4e32ca7
+f20c5868d503f3e7c763bce473b8c7d47c72308783d65e164b3bf14c40f80504
 ```
 
 El APK es una build **debug** (con el keystore de debug). Está pensada para uso personal y para que tus amigos la instalen directamente. Si el teléfono bloquea la instalación por firma porque ya había una versión anterior, desinstala esa versión y vuelve a instalar; eso borrará los datos locales de la app en el teléfono.
@@ -21,12 +21,13 @@ El APK es una build **debug** (con el keystore de debug). Está pensada para uso
 - Tema oscuro por defecto y modo claro opcional desde Perfil.
 - Tipografías y colores de la interfaz actual: Anton, Manrope y JetBrains Mono; paleta Ink/Ocre/Lima/Hueso.
 - Registro de series con peso, repeticiones y series.
+- **Cuentas**: registro e inicio de sesión con correo y contraseña, o con la cuenta de Google del dispositivo. El perfil guarda nombre, peso, altura y objetivo, y permite cerrar sesión.
 - **Rango por máquina**: al registrar una serie ves tu posición en ese ejercicio dentro del grupo seleccionado, con los RP de la semana y tu peso máximo.
 - Registro en vivo: la posición se actualiza mientras cambias peso/repeticiones/series, antes de guardar.
 - Rutinas, progreso y una pestaña Ranked con ligas/escuadras por códigos.
 - El cálculo de RP es `peso × repeticiones × series` de la semana, igual que el ranking general.
 
-Los amigos comparten su código semanal y tú lo agregas al grupo. El ranking es local, por semana y por grupo; no hay cuenta ni sincronización automática. Si no hay grupo o nadie más tiene ese ejercicio, la app no inventa una posición: te lo indica.
+Los amigos comparten su código semanal y tú lo agregas al grupo. El ranking es local, por semana y por grupo; los datos de la cuenta quedan guardados en el teléfono y no hay sincronización automática entre dispositivos. Si no hay grupo o nadie más tiene ese ejercicio, la app no inventa una posición: te lo indica.
 
 ## Compilar desde cero
 

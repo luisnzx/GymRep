@@ -6,6 +6,8 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverter
 import androidx.room.TypeConverters
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import com.example.gymtracker.dao.*
 import com.example.gymtracker.entities.*
 
@@ -14,7 +16,7 @@ import com.example.gymtracker.entities.*
  */
 @Database(
     entities = [UserEntity::class, MachineEntity::class, WorkoutSetEntity::class, UsageLogEntity::class],
-    version = 1,
+    version = 2,
     exportSchema = true
 )
 @TypeConverters(StringListConverters::class)
@@ -31,7 +33,16 @@ abstract class GymTrackerDatabase : RoomDatabase() {
     companion object {
         @Volatile
         private var INSTANCE: GymTrackerDatabase? = null
-        
+
+        private val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE users ADD COLUMN passwordHash TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE users ADD COLUMN provider TEXT NOT NULL DEFAULT 'email'")
+                db.execSQL("ALTER TABLE users ADD COLUMN googleId TEXT")
+                db.execSQL("ALTER TABLE users ADD COLUMN createdAt INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
         fun getDatabase(context: Context): GymTrackerDatabase {
             return INSTANCE ?: synchronized(this) {
                 Room.databaseBuilder(
@@ -39,7 +50,7 @@ abstract class GymTrackerDatabase : RoomDatabase() {
                     GymTrackerDatabase::class.java,
                     "gymtracker_db"
                 )
-                    .fallbackToDestructiveMigration()
+                    .addMigrations(MIGRATION_1_2)
                     .build()
                     .also { INSTANCE = it }
             }

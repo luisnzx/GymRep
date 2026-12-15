@@ -1,0 +1,10 @@
+<resources>
+    <style name="Theme.GymTracker" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:fontFamily">@font/manrope</item>
+        <item name="android:colorAccent">#FF6B35</item>
+        <item name="android:statusBarColor">#0B0C09</item>
+        <item name="android:navigationBarColor">#0B0C09</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowBackground">#0B0C09</item>
+    </style>
+</resources>

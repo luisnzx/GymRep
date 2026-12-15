@@ -1,0 +1,100 @@
+package com.example.gymtracker.entities
+
+import androidx.room.Entity
+import androidx.room.PrimaryKey
+import androidx.room.TypeConverter
+
+// ==================== USER ENTITY ====================
+@Entity(tableName = "users")
+data class UserEntity(
+    @PrimaryKey(autoGenerate = true)
+    val id: Long = 0L,
+    
+    val email: String, // Using email as unique identifier for login
+    val name: String,
+    val phone: String?,
+    
+    // Health metrics
+    val heightCm: Int? = null,
+    val weightKg: Double? = null,
+    val age: Int? = null,
+    
+    // Goals and preferences
+    val fitnessGoal: String? = "Build muscle", // Build muscle, lose fat, maintain, endurance
+    val avatarUrl: String?, // Coil ImageLoader supports this
+    
+    // User settings
+    val useRoundsSystem: Boolean = true, // Toggle for round-based vs weight-based ranking
+)
+
+// ==================== MACHINE ENTITY ====================
+@Entity(tableName = "machines")
+data class MachineEntity(
+    @PrimaryKey(autoGenerate = true)
+    val id: Long = 0L,
+    
+    val name: String, // e.g., "Leg Press", "Chest Press", "Lat Pulldown"
+    val category: String, // Upper body, lower body, core, cardio
+    
+    // Machine specs (used for ranking calculations)
+    val maxWeightCapacityKg: Int = 500, // For strength normalization
+    val muscleGroups: List<String> = emptyList(), // e.g., ["quadriceps", "glutes"]
+    
+    // Display settings
+    val iconName: String = "", // Material icon name for display
+    val sortOrder: Int = 999 // Lower = more important
+)
+
+// ==================== WORKOUT SET ENTITY ====================
+@Entity(tableName = "workout_sets")
+data class WorkoutSetEntity(
+    @PrimaryKey(autoGenerate = true)
+    val id: Long = 0L,
+    
+    val userId: Long, // Foreign key to UserEntity
+    val machineId: Long, // Foreign key to MachineEntity
+    
+    // Set details
+    val weightKg: Int,
+    val reps: Int? = null, // For reps-based machines (pull-ups)
+    val setsCompleted: Int = 1,
+    val date: Long, // Unix timestamp
+    
+    // Ranking data
+    val isPersonalRecord: Boolean = false,
+    val roundNumber: Int = 1 // If rounds are enabled
+    
+)
+
+// ==================== USAGE LOG ENTITY ====================
+@Entity(tableName = "usage_logs")
+data class UsageLogEntity(
+    @PrimaryKey(autoGenerate = true)
+    val id: Long = 0L,
+    
+    val userId: Long,
+    val machineId: Long,
+    
+    // Summary of the session
+    val date: Long,
+    val setsDone: Int,
+    val totalWeightUsedKg: Double, // Sum of all sets * weight
+    
+    // Ranking contribution (cached for leaderboard efficiency)
+    val strengthScore: Float = 0f, // Normalized score for ranking
+    val isPersonalBest: Boolean = false // Did this beat their PR?
+)
+
+// ==================== Type Converters ====================
+class StringListConverters {
+    
+    @TypeConverter
+    fun fromListToString(value: List<String>): String {
+        return value.joinToString(",")
+    }
+    
+    @TypeConverter
+    fun fromStringToList(value: String): List<String> {
+        return if (value.isEmpty()) emptyList() else value.split(",")
+    }
+}

@@ -321,7 +321,7 @@ fun AuthScreen(
                         }
 
                         Text(
-                            text = "Google usa la cuenta que tengas en el dispositivo.",
+                            text = "Google usa la cuenta que tengas en el dispositivo. Al entrar se crea o enlaza tu cuenta y se guardan tus entrenamientos y rangos en el teléfono.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center

@@ -1,17 +1,17 @@
 # GymTracker
 
-App de gimnasio para Android. Versión actual: **2.3.0**.
+App de gimnasio para Android. Versión actual: **2.4.0**.
 
 ## Instalación
 
-1. Descarga el APK desde la última release (**v2.3.0**) o desde [`apk/GymTracker-2.3.0-auth.apk`](apk/GymTracker-2.3.0-auth.apk).
+1. Descarga el APK desde la última release (**v2.4.0**) o desde [`apk/GymTracker-2.4.0-google-backup.apk`](apk/GymTracker-2.4.0-google-backup.apk).
 2. En Android, permite instalar apps de orígenes desconocidos para la app que estés usando.
 3. Abre el APK y espera a que termine la instalación.
 
 SHA-256 del APK actual:
 
 ```text
-f20c5868d503f3e7c763bce473b8c7d47c72308783d65e164b3bf14c40f80504
+13720b4ca8a8ff8af167d444701964521405acdf48e4dae0e727fa7104f8f0f2
 ```
 
 El APK es una build **debug** (con el keystore de debug). Está pensada para uso personal y para que tus amigos la instalen directamente. Si el teléfono bloquea la instalación por firma porque ya había una versión anterior, desinstala esa versión y vuelve a instalar; eso borrará los datos locales de la app en el teléfono.
@@ -22,6 +22,7 @@ El APK es una build **debug** (con el keystore de debug). Está pensada para uso
 - Tipografías y colores de la interfaz actual: Anton, Manrope y JetBrains Mono; paleta Ink/Ocre/Lima/Hueso.
 - Registro de series con peso, repeticiones y series.
 - **Cuentas**: registro e inicio de sesión con correo y contraseña, o con la cuenta de Google del dispositivo. El perfil guarda nombre, peso, altura y objetivo, y permite cerrar sesión.
+- **Copia de seguridad**: la base de datos y las preferencias quedan incluidas en la copia de seguridad de Android. Con la copia activada y cuenta de Google, el sistema puede restaurar tus entrenamientos y rangos al reinstalar.
 - **Rango por máquina**: al registrar una serie ves tu posición en ese ejercicio dentro del grupo seleccionado, con los RP de la semana y tu peso máximo.
 - Registro en vivo: la posición se actualiza mientras cambias peso/repeticiones/series, antes de guardar.
 - Rutinas, progreso y una pestaña Ranked con ligas/escuadras por códigos.

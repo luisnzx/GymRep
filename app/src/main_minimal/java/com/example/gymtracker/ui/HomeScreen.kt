@@ -1163,7 +1163,8 @@ private fun ProfileTab(
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Cuenta", fontWeight = FontWeight.SemiBold)
                     Text("Cerrar sesión para volver a la pantalla de acceso. Tus datos quedan guardados en esta cuenta.", style = androidx.compose.material3.MaterialTheme.typography.bodySmall, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
-                    TextButton(onClick = onLogout) {
+                                        Text("Tus series y rutinas personales quedan asociados a esta cuenta. Con la copia de seguridad de Android activada, Google puede guardarlos y restauarlos al reinstalar la app.", style = androidx.compose.material3.MaterialTheme.typography.bodySmall, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
+                                        TextButton(onClick = onLogout) {
                         Text("Cerrar sesión", color = androidx.compose.material3.MaterialTheme.colorScheme.error)
                     }
                 }

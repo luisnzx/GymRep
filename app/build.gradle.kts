@@ -14,12 +14,17 @@ val defaultWebClientID: String = run {
     } else {
         val json = JsonSlurper().parse(googleServicesFile) as Map<*, *>
         val clients = (json["client"] as? List<*>).orEmpty()
-        clients.asSequence()
-            .mapNotNull { it as? Map<*, *> }
-            .flatMap { (it["oauth_client"] as? List<*>).orEmpty().asSequence() }
-            .mapNotNull { it as? Map<*, *> }
-            .firstOrNull { it["client_type"] == 3 }
-            ?.get("client_id") as? String
+        val appClient = clients.mapNotNull { it as? Map<*, *> }.firstOrNull { client ->
+            val info = client["client_info"] as? Map<*, *>
+            val android = info?.get("android_client_info") as? Map<*, *>
+            android?.get("package_name") == "com.example.gymtracker"
+        }
+        val webClient = appClient?.let { client ->
+            (client["oauth_client"] as? List<*>).orEmpty()
+                .mapNotNull { it as? Map<*, *> }
+                .firstOrNull { it["client_type"] == 3 }
+        }
+        webClient?.get("client_id") as? String
             ?: ""
     }
 }
@@ -32,8 +37,8 @@ android {
         applicationId = "com.example.gymtracker"
         minSdk = 26
         targetSdk = 34
-        versionCode = 16
-        versionName = "2.5.0"
+        versionCode = 17
+                versionName = "2.5.1"
 
         buildConfigField("String", "DEFAULT_WEB_CLIENT_ID", "\"$defaultWebClientID\"")
 

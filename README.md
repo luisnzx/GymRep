@@ -1,10 +1,10 @@
 # GymTracker
 
-App de gimnasio para Android. Versión actual: **2.5.0** (Firebase Auth).
+App de gimnasio para Android. Versión actual: **2.5.1** (Firebase Auth).
 
 ## Instalación
 
-1. APK desde la release **v2.5.0** o desde [`apk/GymTracker-2.5.0-firebase-auth.apk`](apk/GymTracker-2.5.0-firebase-auth.apk).
+1. APK desde la release **v2.5.1** o desde [`apk/GymTracker-2.5.1-google-fix.apk`](apk/GymTracker-2.5.1-google-fix.apk).
 2. En Android, permite instalar apps de orígenes desconocidos para la app que estés usando.
 3. Abre el APK y espera a que termine la instalación.
 
@@ -13,19 +13,19 @@ Nota: para el botón de Google hace falta una cuenta Google configurada en el di
 SHA-256 del APK actual:
 
 ```text
-b6e84daf26cdbe96e0e9ffce33bfdc760fd3d19290f2dd34afe868b3ccf37aaa
+ebe9482e08e59f06f14f2605cd0861cb75a6927f1705a62bcbc51d9743afe158
 ```
 
 El APK es una build **debug** (con el keystore de debug). Está pensada para uso personal y para que tus amigos la instalen directamente. Si el teléfono bloquea la instalación por firma porque ya había una versión anterior, desinstala esa versión y vuelve a instalar; eso borrará los datos locales de la app en el teléfono.
 
 ## Firebase Auth (Google)
 
-El botón de Google usa Credential Manager + Firebase Auth. El build lee `app/google-services.json` y mete el cliente OAuth tipo web (`client_type: 3`) en `BuildConfig.DEFAULT_WEB_CLIENT_ID`; no hay que editar strings a mano.
+El botón de Google usa Credential Manager + Firebase Auth. El build lee `app/google-services.json` y mete el cliente OAuth tipo web (`client_type: 3`) en `BuildConfig.DEFAULT_WEB_CLIENT_ID`; no hay que editar strings a mano. Desde 2.5.1 elige el cliente del package `com.example.gymtracker`, no el primero del JSON, para que funcione aunque el archivo incluya varias apps.
 
 Estado:
-- Google: configurado con el cliente OAuth tipo web del JSON actual. El build deja de mostrar el error de web client; en el emulador no hay cuenta Google, así que aparece "No credentials available". Con una cuenta Google en el dispositivo debe completarse el flujo, pero no lo he probado con una cuenta real.
+- Google: configurado con el cliente OAuth tipo web del JSON actual. 2.5.1 ya no muestra error de web client; en el emulador no hay cuenta Google, así que aparece "No credentials available". Con una cuenta Google en el dispositivo debe completarse el flujo, pero no lo he probado con una cuenta real.
 - Email/contraseña: sigue siendo local para no romper cuentas existentes.
-- Firestore/sincronización: no incluido; es la siguiente fase.
+- Firestore/sincronización: no incluido; los datos quedan en la base local y en la copia de seguridad de Android.
 
 El JSON actual ya incluye un cliente OAuth tipo web y el build lo usa. Si regeneras el JSON, repite estos pasos:
 1. Project settings > tu app Android > add fingerprint. Añade el SHA-1/256; obténlos con `.\gradlew.bat signingReport` desde la raíz del proyecto.

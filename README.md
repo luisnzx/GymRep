@@ -13,7 +13,7 @@ Nota: todavía no hay release publicado de 2.5.0 porque Google necesita el `goog
 SHA-256 del APK actual:
 
 ```text
-9c585cd11edf20575bb0f8b80419a376c2d3a9047ae9ac84855b84a29bee5105
+c4a0c5e6ca3aacc7eb8d1d174dccb2911078fd93a5864f6ea634ccbaf2f5e08a
 ```
 
 El APK es una build **debug** (con el keystore de debug). Está pensada para uso personal y para que tus amigos la instalen directamente. Si el teléfono bloquea la instalación por firma porque ya había una versión anterior, desinstala esa versión y vuelve a instalar; eso borrará los datos locales de la app en el teléfono.

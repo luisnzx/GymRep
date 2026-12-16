@@ -1,19 +1,19 @@
 # GymTracker
 
-App de gimnasio para Android. Versión de trabajo: **2.5.0** (Firebase Auth).
+App de gimnasio para Android. Versión actual: **2.5.0** (Firebase Auth).
 
 ## Instalación
 
-1. APK de trabajo 2.5.0: [`apk/GymTracker-2.5.0-firebase-auth.apk`](apk/GymTracker-2.5.0-firebase-auth.apk).
+1. APK desde la release **v2.5.0** o desde [`apk/GymTracker-2.5.0-firebase-auth.apk`](apk/GymTracker-2.5.0-firebase-auth.apk).
 2. En Android, permite instalar apps de orígenes desconocidos para la app que estés usando.
 3. Abre el APK y espera a que termine la instalación.
 
-Nota: todavía no hay release publicado de 2.5.0 porque Google necesita el `google-services.json` actualizado con su cliente OAuth. El APK de trabajo incluye el flujo email local y la integración Firebase/Credential Manager; el botón de Google mostrará un aviso hasta que se regenere el JSON y se rebuild.
+Nota: para el botón de Google hace falta una cuenta Google configurada en el dispositivo. El email/contraseña sigue funcionando sin ella.
 
 SHA-256 del APK actual:
 
 ```text
-c4a0c5e6ca3aacc7eb8d1d174dccb2911078fd93a5864f6ea634ccbaf2f5e08a
+b6e84daf26cdbe96e0e9ffce33bfdc760fd3d19290f2dd34afe868b3ccf37aaa
 ```
 
 El APK es una build **debug** (con el keystore de debug). Está pensada para uso personal y para que tus amigos la instalen directamente. Si el teléfono bloquea la instalación por firma porque ya había una versión anterior, desinstala esa versión y vuelve a instalar; eso borrará los datos locales de la app en el teléfono.
@@ -23,15 +23,14 @@ El APK es una build **debug** (con el keystore de debug). Está pensada para uso
 El botón de Google usa Credential Manager + Firebase Auth. El build lee `app/google-services.json` y mete el cliente OAuth tipo web (`client_type: 3`) en `BuildConfig.DEFAULT_WEB_CLIENT_ID`; no hay que editar strings a mano.
 
 Estado:
-- Google: implementado y compilado. Con el JSON actual no hay cliente OAuth, así que la app muestra el aviso de configuración pendiente.
-- Email/contraseña: sigue siendo local por ahora para no romper cuentas existentes.
+- Google: configurado con el cliente OAuth tipo web del JSON actual. El build deja de mostrar el error de web client; en el emulador no hay cuenta Google, así que aparece "No credentials available". Con una cuenta Google en el dispositivo debe completarse el flujo, pero no lo he probado con una cuenta real.
+- Email/contraseña: sigue siendo local para no romper cuentas existentes.
 - Firestore/sincronización: no incluido; es la siguiente fase.
 
-Para que Google funcione:
-1. Firebase Console > Build > Authentication > Sign-in method > Google > habilitar > guardar.
-2. Project settings > tu app Android > add fingerprint. Añade el SHA-1/256; obténlos con `.\gradlew.bat signingReport` desde la raíz del proyecto.
-3. Project settings > tu app Android > descargar `google-services.json` y reemplazar `app/google-services.json`. El JSON debe incluir un `oauth_client` con `client_type: 3` y el package `com.example.gymtracker`.
-4. Sync Project with Gradle Files y rebuild. El build tomará el web client ID automáticamente.
+El JSON actual ya incluye un cliente OAuth tipo web y el build lo usa. Si regeneras el JSON, repite estos pasos:
+1. Project settings > tu app Android > add fingerprint. Añade el SHA-1/256; obténlos con `.\gradlew.bat signingReport` desde la raíz del proyecto.
+2. Project settings > tu app Android > descargar `google-services.json` y reemplazar `app/google-services.json`. El JSON debe incluir un `oauth_client` con `client_type: 3` y el package `com.example.gymtracker`.
+3. Sync Project with Gradle Files y rebuild. El build tomará el web client ID automáticamente.
 
 Notas:
 - `google-services.json` está en `.gitignore`; no lo subas al repo público.
@@ -42,7 +41,7 @@ Notas:
 - Tema oscuro por defecto y modo claro opcional desde Perfil.
 - Tipografías y colores de la interfaz actual: Anton, Manrope y JetBrains Mono; paleta Ink/Ocre/Lima/Hueso.
 - Registro de series con peso, repeticiones y series.
-- **Cuentas**: registro e inicio de sesión con correo y contraseña, o con la cuenta de Google del dispositivo. El perfil guarda nombre, peso, altura y objetivo, y permite cerrar sesión.
+- **Cuentas**: registro e inicio de sesión con correo y contraseña, o con Google vía Firebase Auth/Credential Manager. El perfil guarda nombre, peso, altura y objetivo, y permite cerrar sesión.
 - **Copia de seguridad**: la base de datos y las preferencias quedan incluidas en la copia de seguridad de Android. Con la copia activada y cuenta de Google, el sistema puede restaurar tus entrenamientos y rangos al reinstalar.
 - **Rango por máquina**: al registrar una serie ves tu posición en ese ejercicio dentro del grupo seleccionado, con los RP de la semana y tu peso máximo.
 - Registro en vivo: la posición se actualiza mientras cambias peso/repeticiones/series, antes de guardar.

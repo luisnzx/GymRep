@@ -10,11 +10,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.credentials.ClearCredentialStateRequest
+import androidx.credentials.CredentialManager
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.lifecycleScope
 import com.example.gymtracker.database.GymTrackerDatabase
 import com.example.gymtracker.ui.AuthScreen
 import com.example.gymtracker.ui.HomeScreen
+import com.google.firebase.auth.FirebaseAuth
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -54,9 +59,16 @@ class MainActivity : ComponentActivity() {
                     database = database,
                     userId = userId,
                     onLogout = {
-                        prefs.edit().remove("current_user_id").apply()
-                        currentUserId = null
-                    }
+                                            FirebaseAuth.getInstance().signOut()
+                                            lifecycleScope.launch {
+                                                runCatching {
+                                                    CredentialManager.create(this@MainActivity)
+                                                        .clearCredentialState(ClearCredentialStateRequest())
+                                                }
+                                            }
+                                            prefs.edit().remove("current_user_id").apply()
+                                            currentUserId = null
+                                        }
                 )
             } else {
                 AuthScreen(

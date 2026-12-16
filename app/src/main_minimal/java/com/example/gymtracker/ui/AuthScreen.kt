@@ -1,13 +1,7 @@
 package com.example.gymtracker.ui
 
-import android.Manifest
-import android.accounts.AccountManager
 import android.content.Context
-import android.content.pm.PackageManager
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,7 +18,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.FitnessCenter
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.FilterChip
@@ -46,19 +39,46 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.content.ContextCompat
+import androidx.credentials.CredentialManager
+import androidx.credentials.CustomCredential
+import androidx.credentials.GetCredentialRequest
+import androidx.credentials.exceptions.GetCredentialException
+import com.example.gymtracker.BuildConfig
 import com.example.gymtracker.data.AuthException
 import com.example.gymtracker.data.AuthManager
 import com.example.gymtracker.database.GymTrackerDatabase
+import com.google.android.libraries.identity.googleid.GetGoogleIdOption
+import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.GoogleAuthProvider
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.tasks.await
 
-private data class GoogleAccount(val email: String, val displayName: String?)
-
-private fun readGoogleAccounts(context: Context): List<GoogleAccount> {
-    val manager = AccountManager.get(context)
-    return manager.getAccountsByType("com.google").map { account ->
-        GoogleAccount(account.name, null)
+private suspend fun signInWithGoogleId(
+    context: Context,
+    credentialManager: CredentialManager,
+    firebaseAuth: FirebaseAuth,
+    webClientId: String
+): com.google.firebase.auth.FirebaseUser {
+    if (webClientId.isBlank()) {
+        throw AuthException("Falta configurar el web client ID de Google. Habilita Google en Firebase y descarga google-services.json actualizado.")
     }
+    val googleIdOption = GetGoogleIdOption.Builder()
+        .setServerClientId(webClientId)
+        .setFilterByAuthorizedAccounts(false)
+        .build()
+    val request = GetCredentialRequest.Builder().addCredentialOption(googleIdOption).build()
+    val result = credentialManager.getCredential(context = context, request = request)
+    val credential = result.credential
+    if (credential !is CustomCredential ||
+        credential.type != GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL
+    ) {
+        throw AuthException("La credencial no es de Google.")
+    }
+    val googleIdTokenCredential = GoogleIdTokenCredential.createFrom(credential.data)
+    val firebaseCredential = GoogleAuthProvider.getCredential(googleIdTokenCredential.idToken, null)
+    val signInResult = firebaseAuth.signInWithCredential(firebaseCredential).await()
+    return signInResult.user ?: throw AuthException("Firebase no devolvió el usuario.")
 }
 
 @Composable
@@ -71,6 +91,9 @@ fun AuthScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val authManager = remember(database) { AuthManager(database) }
+    val firebaseAuth = remember { FirebaseAuth.getInstance() }
+    val credentialManager = remember(context) { CredentialManager.create(context) }
+    val webClientId = BuildConfig.DEFAULT_WEB_CLIENT_ID
 
     var isRegister by remember { mutableStateOf(false) }
     var name by remember { mutableStateOf("") }
@@ -79,55 +102,33 @@ fun AuthScreen(
     var confirmPassword by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(false) }
-    var googleAccounts by remember { mutableStateOf<List<GoogleAccount>>(emptyList()) }
-    var showAccountPicker by remember { mutableStateOf(false) }
 
-    val signInWithGoogle: suspend (GoogleAccount) -> Unit = { account ->
-        loading = true
-        error = null
-        try {
-            val user = authManager.loginOrRegisterGoogle(account.email, account.displayName)
-            onAuthenticated(user.id)
-        } catch (e: AuthException) {
-            error = e.message
-        } catch (e: Exception) {
-            error = "No se pudo iniciar sesión con Google."
-        } finally {
-            loading = false
-        }
-    }
-
-    fun readAccountsAndSignIn() {
-        val accounts = readGoogleAccounts(context)
-        if (accounts.isEmpty()) {
-            error = "No hay cuentas de Google en este dispositivo."
-        } else if (accounts.size == 1) {
-            scope.launch { signInWithGoogle(accounts.first()) }
-        } else {
-            googleAccounts = accounts
-            showAccountPicker = true
-        }
-    }
-
-    val permissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        if (granted) {
-            readAccountsAndSignIn()
-        } else {
-            error = "Permiso denegado: no se pueden leer las cuentas de Google."
-        }
-    }
-
-    fun onGoogleClick() {
-        val granted = ContextCompat.checkSelfPermission(
-            context,
-            Manifest.permission.GET_ACCOUNTS
-        ) == PackageManager.PERMISSION_GRANTED
-        if (granted) {
-            readAccountsAndSignIn()
-        } else {
-            permissionLauncher.launch(Manifest.permission.GET_ACCOUNTS)
+    val onGoogleClick = {
+        scope.launch {
+            loading = true
+            error = null
+            try {
+                val firebaseUser = signInWithGoogleId(
+                    context = context,
+                    credentialManager = credentialManager,
+                    firebaseAuth = firebaseAuth,
+                    webClientId = webClientId
+                )
+                val userEmail = firebaseUser.email
+                if (userEmail.isNullOrBlank()) {
+                    throw AuthException("La cuenta de Google no tiene correo.")
+                }
+                val user = authManager.loginOrRegisterGoogle(userEmail, firebaseUser.displayName)
+                onAuthenticated(user.id)
+            } catch (e: GetCredentialException) {
+                error = e.message ?: "No se pudo iniciar sesión con Google."
+            } catch (e: AuthException) {
+                error = e.message
+            } catch (e: Exception) {
+                error = "No se pudo iniciar sesión con Google."
+            } finally {
+                loading = false
+            }
         }
     }
 
@@ -321,7 +322,7 @@ fun AuthScreen(
                         }
 
                         Text(
-                            text = "Google usa la cuenta que tengas en el dispositivo. Al entrar se crea o enlaza tu cuenta y se guardan tus entrenamientos y rangos en el teléfono.",
+                            text = "Google usa Credential Manager y Firebase Auth. Al entrar se crea o enlaza tu cuenta y se guardan tus entrenamientos y rangos en el teléfono.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center
@@ -356,34 +357,5 @@ fun AuthScreen(
                 }
             }
         }
-    }
-
-    if (showAccountPicker) {
-        AlertDialog(
-            onDismissRequest = { showAccountPicker = false },
-            title = { Text("Elegí tu cuenta de Google") },
-            text = {
-                Column {
-                    googleAccounts.forEach { account ->
-                        Text(
-                            text = account.email,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 8.dp)
-                                .clickable {
-                                    showAccountPicker = false
-                                    scope.launch { signInWithGoogle(account) }
-                                },
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                    }
-                }
-            },
-            confirmButton = {
-                androidx.compose.material3.TextButton(onClick = { showAccountPicker = false }) {
-                    Text("Cancelar")
-                }
-            }
-        )
     }
 }

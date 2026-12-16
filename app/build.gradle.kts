@@ -1,7 +1,27 @@
+import groovy.json.JsonSlurper
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("kotlin-kapt")
+    id("com.google.gms.google-services")
+}
+
+val googleServicesFile = rootProject.file("app/google-services.json")
+val defaultWebClientID: String = run {
+    if (!googleServicesFile.exists()) {
+        ""
+    } else {
+        val json = JsonSlurper().parse(googleServicesFile) as Map<*, *>
+        val clients = (json["client"] as? List<*>).orEmpty()
+        clients.asSequence()
+            .mapNotNull { it as? Map<*, *> }
+            .flatMap { (it["oauth_client"] as? List<*>).orEmpty().asSequence() }
+            .mapNotNull { it as? Map<*, *> }
+            .firstOrNull { it["client_type"] == 3 }
+            ?.get("client_id") as? String
+            ?: ""
+    }
 }
 
 android {
@@ -12,8 +32,10 @@ android {
         applicationId = "com.example.gymtracker"
         minSdk = 26
         targetSdk = 34
-        versionCode = 15
-        versionName = "2.4.0"
+        versionCode = 16
+        versionName = "2.5.0"
+
+        buildConfigField("String", "DEFAULT_WEB_CLIENT_ID", "\"$defaultWebClientID\"")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -39,6 +61,7 @@ android {
     
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     composeOptions {
@@ -111,4 +134,12 @@ dependencies {
     
     // Coroutines for background tasks
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.7.3")
+
+    // Firebase Authentication + Credential Manager
+    implementation(platform("com.google.firebase:firebase-bom:32.7.0"))
+    implementation("com.google.firebase:firebase-auth")
+    implementation("androidx.credentials:credentials:1.3.0")
+    implementation("androidx.credentials:credentials-play-services-auth:1.3.0")
+    implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
 }

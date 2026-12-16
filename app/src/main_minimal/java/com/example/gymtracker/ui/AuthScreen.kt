@@ -63,10 +63,12 @@ private suspend fun signInWithGoogleId(
     if (webClientId.isBlank()) {
         throw AuthException("Falta configurar el web client ID de Google. Habilita Google en Firebase y descarga google-services.json actualizado.")
     }
-    val googleIdOption = GetGoogleIdOption.Builder()
-        .setServerClientId(webClientId)
-        .setFilterByAuthorizedAccounts(false)
-        .build()
+    // false para que aparezca la cuenta aunque no se haya usado antes en la app.
+        // Con true solo se ofrecen cuentas Google ya usadas; útil después del primer inicio.
+        val googleIdOption = GetGoogleIdOption.Builder()
+            .setServerClientId(webClientId)
+            .setFilterByAuthorizedAccounts(false)
+            .build()
     val request = GetCredentialRequest.Builder().addCredentialOption(googleIdOption).build()
     val result = credentialManager.getCredential(context = context, request = request)
     val credential = result.credential

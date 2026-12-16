@@ -1,12 +1,14 @@
 # GymTracker
 
-App de gimnasio para Android. Versión actual: **2.5.0**.
+App de gimnasio para Android. Versión de trabajo: **2.5.0** (Firebase Auth).
 
 ## Instalación
 
-1. Descarga el APK desde la última release (**v2.5.0**) o desde [`apk/GymTracker-2.5.0-firebase-auth.apk`](apk/GymTracker-2.5.0-firebase-auth.apk).
+1. APK de trabajo 2.5.0: [`apk/GymTracker-2.5.0-firebase-auth.apk`](apk/GymTracker-2.5.0-firebase-auth.apk).
 2. En Android, permite instalar apps de orígenes desconocidos para la app que estés usando.
 3. Abre el APK y espera a que termine la instalación.
+
+Nota: todavía no hay release publicado de 2.5.0 porque Google necesita el `google-services.json` actualizado con su cliente OAuth. El APK de trabajo incluye el flujo email local y la integración Firebase/Credential Manager; el botón de Google mostrará un aviso hasta que se regenere el JSON y se rebuild.
 
 SHA-256 del APK actual:
 

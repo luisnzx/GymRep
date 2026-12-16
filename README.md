@@ -22,6 +22,8 @@ El APK es una build **debug** (con el keystore de debug). Está pensada para uso
 
 - `./gradlew clean build` compila debug y release, pasa lint y genera los APKs en `app/build/outputs/apk/`.
 - Si Android Studio o una sincronización falla con `Task 'prepareKotlinBuildScriptModel' not found`, abre la carpeta raíz del proyecto (la que contiene `settings.gradle.kts`), no la subcarpeta `app/`, y usa **Sync Project with Gradle Files**. El build también registra esa tarea como compatibilidad (KTIJ-35330).
+- Si Android Studio falla en `:app:compileDebugJavaWithJavac` / `JdkImageTransform` con `jlink.exe` y `ModuleTarget is malformed: platformString missing delimiter: android`, es que usa JBR 21 y AGP 8.2 no lo soporta. `gradle.properties` fuerza JDK 17; si tu Android Studio sigue fallando, ajusta la ruta o cambia **Settings > Build, Execution, Deployment > Build Tools > Gradle > Gradle JDK** a un JDK 17. Luego **Sync Project with Gradle Files** y **Build > Clean Project**.
+- Las advertencias de Room sobre columnas no usadas y `exportSchema` no son errores; el build completó. Si quieres un log más limpio, anota los DAO con `@RewriteQueriesToDropUnusedColumns` y pon `exportSchema = false` en `@Database`.
 - Los iconos de ejercicios son JPG. Si los renombras a `.png` sin convertirlos, AAPT falla al compilar la release; se resolvió renombrando los archivos y manteniendo los mismos nombres de recurso.
 
 ## Firebase Auth (Google)

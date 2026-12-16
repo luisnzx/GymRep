@@ -13,3 +13,4 @@ keystore.properties
 /GymTracker-*.apk
 *.log
 .DS_Store
+google-services.json

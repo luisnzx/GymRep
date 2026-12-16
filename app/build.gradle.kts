@@ -37,8 +37,8 @@ android {
         applicationId = "com.example.gymtracker"
         minSdk = 26
         targetSdk = 34
-        versionCode = 17
-                versionName = "2.5.1"
+        versionCode = 18
+                versionName = "2.5.2"
 
         buildConfigField("String", "DEFAULT_WEB_CLIENT_ID", "\"$defaultWebClientID\"")
 
@@ -74,17 +74,23 @@ android {
     }
     
     sourceSets {
-        getByName("main") {
-            java.setSrcDirs(listOf("src/main_minimal/java"))
+            getByName("main") {
+                java.setSrcDirs(listOf("src/main_minimal/java"))
+            }
         }
-    }
 
-    packaging {
-        resources {
-            excludes += "/META-INF/{AL2.0,LGPL,v2}"
+        // Compatibilidad con algunas sincronizaciones de IDE/Android Studio que piden
+        // esta tarea en :app y no la encuentra el plugin de Kotlin (KTIJ-35330).
+        if (tasks.findByName("prepareKotlinBuildScriptModel") == null) {
+            tasks.register("prepareKotlinBuildScriptModel") { }
+        }
+
+        packaging {
+            resources {
+                excludes += "/META-INF/{AL2.0,LGPL,v2}"
+            }
         }
     }
-}
 
 
 dependencies {

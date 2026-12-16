@@ -1,10 +1,10 @@
 # GymTracker
 
-App de gimnasio para Android. Versión actual: **2.5.1** (Firebase Auth).
+App de gimnasio para Android. Versión actual: **2.5.2** (Firebase Auth).
 
 ## Instalación
 
-1. APK desde la release **v2.5.1** o desde [`apk/GymTracker-2.5.1-google-fix.apk`](apk/GymTracker-2.5.1-google-fix.apk).
+1. APK desde la release **v2.5.2** o desde [`apk/GymTracker-2.5.2-buildfix.apk`](apk/GymTracker-2.5.2-buildfix.apk).
 2. En Android, permite instalar apps de orígenes desconocidos para la app que estés usando.
 3. Abre el APK y espera a que termine la instalación.
 
@@ -13,10 +13,16 @@ Nota: para el botón de Google hace falta una cuenta Google configurada en el di
 SHA-256 del APK actual:
 
 ```text
-ebe9482e08e59f06f14f2605cd0861cb75a6927f1705a62bcbc51d9743afe158
+6564124d7a6f5c1d5eefe3ae7c960e8c6dcd1abd811c9102dab3e3fbf2e6ccb5
 ```
 
 El APK es una build **debug** (con el keystore de debug). Está pensada para uso personal y para que tus amigos la instalen directamente. Si el teléfono bloquea la instalación por firma porque ya había una versión anterior, desinstala esa versión y vuelve a instalar; eso borrará los datos locales de la app en el teléfono.
+
+## Compilación y problemas conocidos
+
+- `./gradlew clean build` compila debug y release, pasa lint y genera los APKs en `app/build/outputs/apk/`.
+- Si Android Studio o una sincronización falla con `Task 'prepareKotlinBuildScriptModel' not found`, abre la carpeta raíz del proyecto (la que contiene `settings.gradle.kts`), no la subcarpeta `app/`, y usa **Sync Project with Gradle Files**. El build también registra esa tarea como compatibilidad (KTIJ-35330).
+- Los iconos de ejercicios son JPG. Si los renombras a `.png` sin convertirlos, AAPT falla al compilar la release; se resolvió renombrando los archivos y manteniendo los mismos nombres de recurso.
 
 ## Firebase Auth (Google)
 

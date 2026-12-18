@@ -1,22 +1,26 @@
 # GymTracker
 
-App de gimnasio para Android. Versión actual: **2.9.2** (Firebase Auth, sincronización opcional con Firestore, registro por voz en español con Vosk offline con corrección de micrófono, vídeo de ejercicio en overlay y gráficos de progreso).
+App de gimnasio para Android. Versión actual: **3.0.0** (Firebase Auth, sincronización opcional con Firestore, onboarding de primer uso para adaptar la app a tu objetivo y tu rutina, registro por voz en español con Vosk offline con corrección de micrófono, vídeo de ejercicio en overlay y gráficos de progreso).
 
 ## Instalación
 
-1. APK actual **2.9.2** desde la release [v2.9.2](https://github.com/luisnzx/GymRep/releases/tag/v2.9.2) (adjunto `GymTracker-2.9.2.apk`). Copia local: `apk/GymTracker-2.9.2.apk`. Versiones anteriores: 2.9.1 (`apk/GymTracker-2.9.1.apk`), 2.7.1 (`apk/GymTracker-2.7.1-slots.apk`), 2.6.0 (`apk/GymTracker-2.6.0-sync.apk`) y 2.5.2 (`apk/GymTracker-2.5.2-buildfix.apk`).
+1. APK actual **3.0.0** desde la release [v3.0.0](https://github.com/luisnzx/GymRep/releases/tag/v3.0.0) (adjunto `GymTracker-3.0.0.apk`). Copia local: `apk/GymTracker-3.0.0.apk`. Versiones anteriores: 2.9.2 (`apk/GymTracker-2.9.2.apk`), 2.9.1 (`apk/GymTracker-2.9.1.apk`), 2.7.1 (`apk/GymTracker-2.7.1-slots.apk`), 2.6.0 (`apk/GymTracker-2.6.0-sync.apk`) y 2.5.2 (`apk/GymTracker-2.5.2-buildfix.apk`).
 2. En Android, permite instalar apps de orígenes desconocidos para la app que estés usando.
 3. Abre el APK y espera a que termine la instalación.
 
 Nota: para el botón de Google hace falta una cuenta Google configurada en el dispositivo. El email/contraseña sigue funcionando sin ella.
 
-SHA-256 del APK 2.9.2 (actual):
+SHA-256 del APK 3.0.0 (actual):
+
+```text
+f7aca9ce2482ed0e8a1f5a4697afd033223c1a9be36f61bba2357885683908b5
+```
+
+APK 2.9.2: `apk/GymTracker-2.9.2.apk`
 
 ```text
 801638a115320a0501962c4bfca17c742fe6a78be489e4ddfde03f7fb09c9b3b
 ```
-
-APK 2.9.1 con la corrección anterior de micrófono: `apk/GymTracker-2.9.1.apk`
 
 ```text
 30214d5ca3ded3aa77553eafaba09c9b5420726242ed6dc7680225ef13ddc4c0
@@ -93,6 +97,16 @@ Limitaciones:
 - El perfil es last-write-wins por `updatedAt`. Si editas el perfil en un dispositivo, guarda los cambios antes de sincronizar.
 - Si Firestore no está creado o las reglas no permiten el acceso, la sincronización falla y el error se muestra en Perfil. Los datos locales no se pierden.
 
+## Onboarding y plan personalizado (3.0.0)
+
+Al crear una cuenta nueva (email o Google) la app abre un formulario de tres pasos antes de mostrar el entrenamiento:
+
+1. **Objetivo**: ganar músculo, perder grasa, mantener o resistencia.
+2. **Experiencia**: principiante, intermedio o avanzado (0-6 meses, 6 meses-2 años, 2+ años).
+3. **Ritmo**: días por semana (2-6) y duración por sesión (30/45/60/90 min).
+
+Las respuestas se guardan en la base de datos local y, con cuenta de Google, también se sincronizan con Firestore. En **Perfil > TU PLAN > Editar** se pueden cambiar después; la pantalla de inicio muestra el plan activo (días, duración, objetivo, división y una nota de foco). Los usuarios existentes migran con `onboardingCompleted = true` y no vuelven a responder el formulario, pero pueden editar su plan.
+
 ## Registro por voz y vídeo de ejercicio
 
 **Registro por voz (2.9.x).** Se puede registrar una serie hablando en español en lugar de escribirla: el micrófono usa Vosk (`vosk-model-small-es-0.42`) empaquetado en la app, así que funciona sin conexión. Al pulsar el micrófono suena una pista de 8 s de silencio y empieza a escuchar; el texto reconocido se interpreta como peso, repeticiones y número de series y se carga en el formulario para que lo revises antes de guardar.
@@ -106,7 +120,7 @@ Limitaciones:
 
 ## Qué incluye
 
-- **Registro por voz**: di peso, repeticiones y series en español y la app los convierte en series con Vosk offline.
+- **Onboarding de primer uso**: tres preguntas (objetivo, experiencia, días/duración) que ajustan la tarjeta de plan, el texto de la rutina rápida y la sincronización del perfil.
 - **Vídeo de ejercicio**: overlay GIF de técnica para 62 de 63 ejercicios.
 - **Sincronización opcional con Firebase Firestore**: para cuentas de Google, envía y descarga series y perfil (requiere Firestore y reglas).
 - **Gráficos de progreso**: volumen de las últimas 8 semanas y evolución del mejor peso por ejercicio.

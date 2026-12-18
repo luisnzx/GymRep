@@ -16,7 +16,7 @@ import com.example.gymtracker.entities.*
  */
 @Database(
     entities = [UserEntity::class, MachineEntity::class, WorkoutSetEntity::class, UsageLogEntity::class],
-    version = 4,
+    version = 5,
     exportSchema = true
 )
 @TypeConverters(StringListConverters::class)
@@ -55,6 +55,15 @@ abstract class GymTrackerDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE users ADD COLUMN onboardingCompleted INTEGER NOT NULL DEFAULT 1")
+                db.execSQL("ALTER TABLE users ADD COLUMN experienceLevel TEXT")
+                db.execSQL("ALTER TABLE users ADD COLUMN daysPerWeek INTEGER NOT NULL DEFAULT 3")
+                db.execSQL("ALTER TABLE users ADD COLUMN sessionMinutes INTEGER NOT NULL DEFAULT 60")
+            }
+        }
+
         fun getDatabase(context: Context): GymTrackerDatabase {
             return INSTANCE ?: synchronized(this) {
                 Room.databaseBuilder(
@@ -62,7 +71,7 @@ abstract class GymTrackerDatabase : RoomDatabase() {
                     GymTrackerDatabase::class.java,
                     "gymtracker_db"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                     .build()
                     .also { INSTANCE = it }
             }

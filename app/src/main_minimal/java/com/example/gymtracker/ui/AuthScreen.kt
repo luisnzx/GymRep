@@ -47,6 +47,7 @@ import com.example.gymtracker.BuildConfig
 import com.example.gymtracker.data.AuthException
 import com.example.gymtracker.data.AuthManager
 import com.example.gymtracker.database.GymTrackerDatabase
+import com.example.gymtracker.entities.UserEntity
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.firebase.auth.FirebaseAuth
@@ -88,8 +89,8 @@ fun AuthScreen(
     database: GymTrackerDatabase,
     darkTheme: Boolean,
     onThemeChange: (Boolean) -> Unit,
-    onAuthenticated: (Long) -> Unit
-) {
+        onAuthenticated: (UserEntity) -> Unit
+    ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val authManager = remember(database) { AuthManager(database) }
@@ -121,7 +122,7 @@ fun AuthScreen(
                     throw AuthException("La cuenta de Google no tiene correo.")
                 }
                 val user = authManager.loginOrRegisterGoogle(userEmail, firebaseUser.displayName)
-                onAuthenticated(user.id)
+                                onAuthenticated(user)
             } catch (e: GetCredentialException) {
                 error = e.message ?: "No se pudo iniciar sesión con Google."
             } catch (e: AuthException) {
@@ -144,11 +145,11 @@ fun AuthScreen(
                     loading = true
                     try {
                         val user = if (isRegister) {
-                            authManager.registerEmail(name, email, password)
-                        } else {
-                            authManager.loginEmail(email, password)
-                        }
-                        onAuthenticated(user.id)
+                                                    authManager.registerEmail(name, email, password)
+                                                } else {
+                                                    authManager.loginEmail(email, password)
+                                                }
+                                                onAuthenticated(user)
                     } catch (e: AuthException) {
                         error = e.message
                     } catch (e: Exception) {

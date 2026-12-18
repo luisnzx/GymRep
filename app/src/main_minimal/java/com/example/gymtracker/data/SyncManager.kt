@@ -247,7 +247,10 @@ class SyncManager(
             age = snapshot.getLong("age")?.toInt() ?: local.age,
             fitnessGoal = snapshot.getString("fitnessGoal") ?: local.fitnessGoal,
             avatarUrl = snapshot.getString("avatarUrl") ?: local.avatarUrl,
-            useRoundsSystem = snapshot.getBoolean("useRoundsSystem") ?: local.useRoundsSystem
+            useRoundsSystem = snapshot.getBoolean("useRoundsSystem") ?: local.useRoundsSystem,
+            experienceLevel = snapshot.getString("experienceLevel") ?: local.experienceLevel,
+            daysPerWeek = snapshot.getLong("daysPerWeek")?.toInt() ?: local.daysPerWeek,
+            sessionMinutes = snapshot.getLong("sessionMinutes")?.toInt() ?: local.sessionMinutes
         )
         userDao.updateUser(updated)
         prefs.edit().putLong(KEY_PROFILE_AT, serverAt).apply()
@@ -265,6 +268,9 @@ class SyncManager(
         user.weightKg?.let { data["weightKg"] = it }
         user.age?.let { data["age"] = it.toLong() }
         data["fitnessGoal"] = user.fitnessGoal ?: ""
+        data["experienceLevel"] = user.experienceLevel ?: ""
+        data["daysPerWeek"] = user.daysPerWeek
+        data["sessionMinutes"] = user.sessionMinutes
         data["avatarUrl"] = user.avatarUrl ?: ""
         data["useRoundsSystem"] = user.useRoundsSystem
         data["updatedAt"] = System.currentTimeMillis()

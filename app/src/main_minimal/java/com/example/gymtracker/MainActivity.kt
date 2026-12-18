@@ -4,20 +4,31 @@ import android.content.SharedPreferences
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.credentials.ClearCredentialStateRequest
 import androidx.credentials.CredentialManager
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
+import com.example.gymtracker.data.SyncManager
 import com.example.gymtracker.database.GymTrackerDatabase
+import com.example.gymtracker.entities.UserEntity
 import com.example.gymtracker.ui.AuthScreen
 import com.example.gymtracker.ui.HomeScreen
+import com.example.gymtracker.ui.OnboardingScreen
 import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.launch
 
@@ -53,37 +64,85 @@ class MainActivity : ComponentActivity() {
                 window.navigationBarColor = if (darkTheme) android.graphics.Color.BLACK else android.graphics.Color.WHITE
             }
 
-            val userId = currentUserId
-            if (userId != null) {
-                HomeScreen(
-                    database = database,
-                    userId = userId,
-                    onLogout = {
-                                            FirebaseAuth.getInstance().signOut()
-                                            lifecycleScope.launch {
-                                                runCatching {
-                                                    CredentialManager.create(this@MainActivity)
-                                                        .clearCredentialState(ClearCredentialStateRequest())
-                                                }
-                                            }
-                                            prefs.edit().remove("current_user_id").apply()
-                                            currentUserId = null
+            var authUser by remember { mutableStateOf<UserEntity?>(null) }
+                        var userLoading by remember { mutableStateOf(currentUserId != null) }
+                        val syncManager = remember(database, prefs) { SyncManager(database, prefs) }
+
+                        LaunchedEffect(currentUserId) {
+                            if (currentUserId == null) {
+                                authUser = null
+                                userLoading = false
+                            } else {
+                                userLoading = true
+                                authUser = database.userDao().getUserById(currentUserId!!)
+                                userLoading = false
+                            }
+                        }
+
+                        val user = authUser
+                        when {
+                            currentUserId == null -> AuthScreen(
+                                database = database,
+                                darkTheme = darkTheme,
+                                onThemeChange = { enabled ->
+                                    prefs.edit().putBoolean("dark_theme", enabled).apply()
+                                    darkTheme = enabled
+                                },
+                                onAuthenticated = { authenticated ->
+                                    prefs.edit().putLong("current_user_id", authenticated.id).apply()
+                                    currentUserId = authenticated.id
+                                    authUser = authenticated
+                                    userLoading = false
+                                }
+                            )
+                            userLoading -> LoadingScreen()
+                            user == null -> LoadingScreen()
+                            !user.onboardingCompleted -> OnboardingScreen(
+                                database = database,
+                                initial = user,
+                                editing = false,
+                                darkTheme = darkTheme,
+                                onThemeChange = { enabled ->
+                                    prefs.edit().putBoolean("dark_theme", enabled).apply()
+                                    darkTheme = enabled
+                                },
+                                onComplete = { updated ->
+                                    authUser = updated
+                                    currentUserId = updated.id
+                                    userLoading = false
+                                },
+                                syncManager = syncManager
+                            )
+                            else -> HomeScreen(
+                                database = database,
+                                userId = user.id,
+                                onLogout = {
+                                    FirebaseAuth.getInstance().signOut()
+                                    lifecycleScope.launch {
+                                        runCatching {
+                                            CredentialManager.create(this@MainActivity)
+                                                .clearCredentialState(ClearCredentialStateRequest())
                                         }
-                )
-            } else {
-                AuthScreen(
-                    database = database,
-                    darkTheme = darkTheme,
-                    onThemeChange = { enabled ->
-                        prefs.edit().putBoolean("dark_theme", enabled).apply()
-                        darkTheme = enabled
-                    },
-                    onAuthenticated = { id ->
-                        prefs.edit().putLong("current_user_id", id).apply()
-                        currentUserId = id
-                    }
-                )
-            }
-        }
-    }
-}
+                                    }
+                                    prefs.edit().remove("current_user_id").apply()
+                                    currentUserId = null
+                                    authUser = null
+                                    userLoading = false
+                                }
+                            )
+                                                    }
+                                    }
+                                }
+                            }
+
+                            @Composable
+                            private fun LoadingScreen() {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .background(Color(0xFF0B0C09)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    CircularProgressIndicator(color = Color(0xFFFF6B35))
+                                }
+                            }

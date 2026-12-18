@@ -97,9 +97,11 @@ Estado:
 - Email/contraseña: sigue siendo local para no romper cuentas existentes.
 - Firestore/sincronización: incluida para cuentas de Google (ver más abajo). Las cuentas de correo siguen siendo locales.
 
+SHA de la upload key usada en 3.1.0: SHA-256 `e80be8f7b96f64d8a0bf06efc99976d59062be4ac4391198034b833d2e0b8e21` / SHA-1 `2c381d3cc383e50c6199cdaf41c18e447f91ac2a`. Antes de probar Google en un build release, registra ese SHA en Firebase > Project settings > tu app Android (o crea un cliente Android nuevo). Si usas Play App Signing, registra también el SHA del certificado de app signing que te muestre Play: es distinto del de la upload key. Sin el SHA correcto, Google Sign-In puede fallar con `DEVELOPER_ERROR`/`CONTAINS_INVALID_APK` aunque el correo/contraseña funcione. No se ha probado con una cuenta Google real.
+
 El JSON actual ya incluye un cliente OAuth tipo web y el build lo usa. Si regeneras el JSON, repite estos pasos:
-1. Project settings > tu app Android > add fingerprint. Añade el SHA-1/256; obténlos con `.\gradlew.bat signingReport` desde la raíz del proyecto.
-2. Project settings > tu app Android > descargar `google-services.json` y reemplazar `app/google-services.json`. El JSON debe incluir un `oauth_client` con `client_type: 3` y el package `com.example.gymtracker`.
+1. Project settings > tu app Android > add fingerprint. Añade el SHA-1/256; obténlos con `.\\gradlew.bat signingReport` desde la raíz del proyecto.
+2. Project settings > tu app Android > descargar `google-services.json` y reemplazar `app/google-services.json`. El JSON debe incluir un `oauth_client` con `client_type: 3` y el package `com.luisnzx.gymtracker`.
 3. Sync Project with Gradle Files y rebuild. El build tomará el web client ID automáticamente.
 
 Notas:

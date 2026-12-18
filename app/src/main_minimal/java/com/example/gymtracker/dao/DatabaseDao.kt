@@ -28,6 +28,9 @@ interface UserEntityDao {
     @Delete
     suspend fun deleteUser(user: UserEntity)
 
+    @Query("DELETE FROM users WHERE id = :userId")
+    suspend fun deleteUserById(userId: Long)
+
     @Query("SELECT * FROM users WHERE email = :email LIMIT 1")
     suspend fun getUserByEmail(email: String): UserEntity?
 
@@ -82,6 +85,9 @@ interface WorkoutSetEntityDao {
     
     @Delete
     suspend fun deleteWorkoutSet(workoutSet: WorkoutSetEntity)
+
+    @Query("DELETE FROM workout_sets WHERE userId = :userId")
+    suspend fun deleteWorkoutSetsForUser(userId: Long)
 
     @Transaction
     @Query("""
@@ -185,6 +191,9 @@ interface UsageLogEntityDao {
     
     @Update
     suspend fun updateUsageLog(log: UsageLogEntity)
+
+    @Query("DELETE FROM usage_logs WHERE userId = :userId")
+    suspend fun deleteUsageLogsForUser(userId: Long)
 
     @Transaction
     @Query("""

@@ -38,6 +38,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
@@ -259,7 +260,8 @@ fun GymAppTheme(darkTheme: Boolean, content: @Composable () -> Unit) {
 fun HomeScreen(
     database: GymTrackerDatabase,
     userId: Long,
-    onLogout: () -> Unit
+    onLogout: () -> Unit,
+    onDeleteAccount: () -> Unit
 ) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("gym_tracker", Context.MODE_PRIVATE) }
@@ -314,7 +316,7 @@ fun HomeScreen(
                             2 -> RoutinesTab(database, userId, userName, syncManager)
                             3 -> ProgressTab(database, userId)
                             4 -> RankedTab(database, prefs, userId, userName)
-                            5 -> ProfileTab(database, darkTheme, prefs, userId, userName, onLogout, syncManager, onEditPlan = { showPlanEditor = true }) { enabled -> darkTheme = enabled }
+                            5 -> ProfileTab(database, darkTheme, prefs, userId, userName, onLogout, syncManager, onEditPlan = { showPlanEditor = true }, onDeleteAccount = onDeleteAccount) { enabled -> darkTheme = enabled }
                         }
                     }
                 }
@@ -1322,9 +1324,11 @@ private fun ProfileTab(
     userName: String,
     onLogout: () -> Unit,
         syncManager: SyncManager,
-        onEditPlan: () -> Unit,
-        onThemeChange: (Boolean) -> Unit
-    ) {
+            onEditPlan: () -> Unit,
+            onDeleteAccount: () -> Unit,
+            onThemeChange: (Boolean) -> Unit
+        ) {
+            var showDeleteDialog by remember { mutableStateOf(false) }
     var user by remember { mutableStateOf<UserEntity?>(null) }
     var name by remember(user) { mutableStateOf(user?.name ?: "") }
     var weight by remember(user) { mutableStateOf(user?.weightKg?.toString() ?: "") }
@@ -1466,9 +1470,37 @@ private fun ProfileTab(
                     }
                 }
                 item {
-                    Card(modifier = Modifier.fillMaxWidth(), shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp)) {
-                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("Cuenta", fontWeight = FontWeight.SemiBold)
+                                    Card(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
+                                        colors = androidx.compose.material3.CardDefaults.cardColors(
+                                            containerColor = MaterialTheme.colorScheme.errorContainer
+                                        )
+                                    ) {
+                                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            Text("Eliminar cuenta", color = MaterialTheme.colorScheme.onErrorContainer, fontWeight = FontWeight.SemiBold)
+                                            Text(
+                                                "Se borrarán tus entrenamientos y tu plan en este teléfono y, si usas Google, en Firebase. Esta acción no se puede deshacer.",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onErrorContainer
+                                            )
+                                            Button(
+                                                onClick = { showDeleteDialog = true },
+                                                colors = ButtonDefaults.buttonColors(
+                                                    containerColor = MaterialTheme.colorScheme.error,
+                                                    contentColor = MaterialTheme.colorScheme.onError
+                                                ),
+                                                modifier = Modifier.fillMaxWidth()
+                                            ) {
+                                                Text("Eliminar cuenta")
+                                            }
+                                        }
+                                    }
+                                }
+                                item {
+                                    Card(modifier = Modifier.fillMaxWidth(), shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp)) {
+                                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            Text("Cuenta", fontWeight = FontWeight.SemiBold)
                     Text("Cerrar sesión para volver a la pantalla de acceso. Tus datos quedan guardados en esta cuenta.", style = androidx.compose.material3.MaterialTheme.typography.bodySmall, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
                                         Text("Tus series y rutinas personales quedan asociados a esta cuenta. Con la copia de seguridad de Android activada, Google puede guardarlos y restauarlos al reinstalar la app.", style = androidx.compose.material3.MaterialTheme.typography.bodySmall, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
                                         TextButton(onClick = onLogout) {
@@ -1503,12 +1535,37 @@ private fun ProfileTab(
                 }
             }
         }
-    }
-}
+            }
 
-@Composable
-private fun SeriesStepper(
-    count: Int,
+            if (showDeleteDialog) {
+                AlertDialog(
+                    onDismissRequest = { showDeleteDialog = false },
+                    title = { Text("Eliminar cuenta") },
+                    text = {
+                        Text("Se borrarán tus series, tu plan y tus datos sincronizados. Esta acción no se puede deshacer.")
+                    },
+                    confirmButton = {
+                        TextButton(
+                            onClick = {
+                                showDeleteDialog = false
+                                onDeleteAccount()
+                            }
+                        ) {
+                            Text("Eliminar", color = MaterialTheme.colorScheme.error)
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showDeleteDialog = false }) {
+                            Text("Cancelar")
+                        }
+                    }
+                )
+            }
+            }
+
+            @Composable
+            private fun SeriesStepper(
+                count: Int,
     enabled: Boolean,
     onCountChange: (Int) -> Unit,
     modifier: Modifier = Modifier

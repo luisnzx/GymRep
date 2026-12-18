@@ -3,6 +3,7 @@ package com.example.gymtracker.data
 import android.content.SharedPreferences
 import com.example.gymtracker.database.GymTrackerDatabase
 import com.example.gymtracker.entities.MachineEntity
+import com.example.gymtracker.entities.UserEntity
 import com.example.gymtracker.entities.WorkoutSetEntity
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
@@ -280,6 +281,48 @@ class SyncManager(
             .putLong(KEY_PROFILE_AT, System.currentTimeMillis())
             .putBoolean(KEY_PROFILE_DIRTY, false)
             .apply()
+    }
+
+    suspend fun deleteAccount(user: UserEntity): Result {
+        val uid = currentUid()
+        return try {
+            if (uid != null) {
+                deleteSets(uid)
+                db.collection("users").document(uid).delete().await()
+            }
+            if (user.provider == "google") {
+                FirebaseAuth.getInstance().currentUser?.let { it.delete().await() }
+            }
+            database.workoutSetDao().deleteWorkoutSetsForUser(user.id)
+            database.usageLogDao().deleteUsageLogsForUser(user.id)
+            database.userDao().deleteUserById(user.id)
+            prefs.edit()
+                .remove(KEY_LAST_PULL)
+                .remove(KEY_LAST_PUSH)
+                .remove(KEY_LAST_OK)
+                .remove(KEY_ERROR)
+                .remove(KEY_PROFILE_AT)
+                .remove(KEY_PROFILE_DIRTY)
+                .apply()
+            Result()
+        } catch (e: Exception) {
+            Result(error = errorText(e))
+        }
+    }
+
+    private suspend fun deleteSets(uid: String) {
+        val collection = db.collection("users").document(uid).collection("sets")
+        while (true) {
+            val batch = db.batch()
+            var deleted = 0
+            val snapshot = collection.limit(400).get().await()
+            for (doc in snapshot.documents) {
+                batch.delete(doc.reference)
+                deleted++
+            }
+            if (deleted > 0) batch.commit().await()
+            if (deleted < 400) break
+        }
     }
 
     private fun currentUid(): String? = FirebaseAuth.getInstance().currentUser?.uid

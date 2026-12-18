@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Política de privacidad — GymTracker</title>
+<style>
+  :root { --bg:#0f1115; --card:#171a21; --text:#e9edf2; --muted:#a7b0bd; --accent:#ff7a1a; }
+  @media (prefers-color-scheme: light) {
+    :root { --bg:#ffffff; --card:#f4f6f8; --text:#14181d; --muted:#55606b; --accent:#d95f00; }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.65 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+  main { max-width:820px; margin:0 auto; padding:32px 20px 64px; }
+  h1 { font-size:2rem; line-height:1.2; margin:0 0 8px; }
+  h2 { font-size:1.25rem; margin:32px 0 8px; }
+  p, li { color:var(--muted); }
+  strong { color:var(--text); }
+  .meta { color:var(--muted); font-size:.95rem; margin:0 0 24px; }
+  .card { background:var(--card); border:1px solid rgba(128,128,128,.18); border-radius:14px; padding:18px 20px; margin:18px 0; }
+  a { color:var(--accent); }
+  code { background:rgba(128,128,128,.15); padding:1px 5px; border-radius:4px; }
+  .updated { font-size:.9rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Política de privacidad de GymTracker</h1>
+  <p class="meta">Última actualización: 18 de diciembre de 2026</p>
+
+  <div class="card">
+    <p><strong>Responsable:</strong> GymTracker (desarrollador individual, GitHub: <a href="https://github.com/luisnzx/GymRep">github.com/luisnzx/GymRep</a>).</p>
+    <p><strong>Contacto para privacidad:</strong> mediante el issue del repositorio indicado. No se recoge un correo electrónico de contacto dentro de la app.</p>
+  </div>
+
+  <h2>Qué datos recoge la app</h2>
+  <p>GymTracker está diseñada para registrar entrenamientos en el teléfono. Los datos se guardan localmente en una base de datos del dispositivo (Room). Si el usuario inicia sesión con Google, la app puede sincronizar el perfil y los entrenamientos en Firebase Firestore.</p>
+  <ul>
+    <li><strong>Cuenta:</strong> correo electrónico y nombre asociados a la cuenta de Google, identificador de usuario de Firebase.</li>
+    <li><strong>Entrenamientos:</strong> rutinas, ejercicios, series, repeticiones, pesos, duración y notas que el usuario introduce.</li>
+    <li><strong>Ajustes:</strong> objetivo, experiencia, días por semana, duración de la sesión, apariencia y preferencias de la app.</li>
+    <li><strong>Técnicos:</strong> registros de proceso necesarios para que la app funcione (por ejemplo, el identificador de cuenta). No se instalan anuncios ni se usan herramientas de perfilado publicitario.</li>
+  </ul>
+  <p>La app no solicita contactos, ubicación, imágenes del dispositivo ni archivos del usuario. El modo de voz utiliza el micrófono solo mientras el usuario lo activa y procesa el audio localmente para reconocer comandos de entrenamiento; la grabación no se sube a un servidor.</p>
+
+  <h2>Para qué se usa</h2>
+  <ul>
+    <li>Guardar y consultar los entrenamientos y el progreso del usuario.</li>
+    <li>Sincronizar los datos entre dispositivos cuando el usuario inicia sesión con Google y activa la sincronización.</li>
+    <li>Mostrar el plan personalizado y los recordatorios internos de la app.</li>
+  </ul>
+  <p>No se venden datos ni se ceden a terceros para fines publicitarios. Firebase (Google) actúa como proveedor de infraestructura de autenticación y almacenamiento; sus propias políticas de privacidad pueden aplicarse a esa infraestructura.</p>
+
+  <h2>Base legal y conservación (usuarios en España/UE)</h2>
+  <p>El tratamiento se basa en la ejecución del servicio y, cuando proceda, en el consentimiento del usuario. Los datos se conservan mientras la cuenta exista y la app esté en uso. Si el usuario elimina la cuenta, se borran los datos locales y, cuando sea posible, los datos sincronizados en Firestore; si el usuario autoriza el borrado de la cuenta de Google, también se elimina el usuario de Firebase Authentication.</p>
+
+  <h2>Derechos</h2>
+  <p>El usuario puede acceder, rectificar, suprimir, limitar u oponerse al tratamiento, y retirar su consentimiento, según corresponda, desde la app (Perfil → Eliminar cuenta) o contactando con el responsable. Si no obtiene respuesta satisfactoria, puede acudir a la autoridad de protección de datos de su país.</p>
+
+  <h2>Seguridad</h2>
+  <p>Se utilizan conexiones cifradas (HTTPS/TLS), Firebase Authentication y almacenamiento local del dispositivo. Ninguna aplicación puede garantizar una seguridad absoluta; el usuario debería usar una cuenta y un dispositivo protegidos con bloqueo.</p>
+
+  <h2>Menores</h2>
+  <p>La app está pensada para adolescentes y adultos. No se dirige a menores de 13 años y no se recogen deliberadamente datos de menores. Si un menor menor de 13 años utiliza la app, el padre, la madre o el responsable legal pueden contactar para solicitar la eliminación de sus datos.</p>
+
+  <h2>Cambios</h2>
+  <p>Puede actualizar esta política para reflejar cambios en la app o en la normativa. La fecha de última actualización indicará la versión vigente.</p>
+
+  <h2>Contacto</h2>
+  <p>Para preguntas o solicitudes de privacidad: <a href="https://github.com/luisnzx/GymRep/issues">github.com/luisnzx/GymRep/issues</a>.</p>
+</main>
+</body>
+</html>

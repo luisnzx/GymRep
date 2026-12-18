@@ -1,16 +1,30 @@
 # GymTracker
 
-App de gimnasio para Android. Versión actual: **3.0.0** (Firebase Auth, sincronización opcional con Firestore, onboarding de primer uso para adaptar la app a tu objetivo y tu rutina, registro por voz en español con Vosk offline con corrección de micrófono, vídeo de ejercicio en overlay y gráficos de progreso).
+App de gimnasio para Android. Versión actual: **3.1.0** (Firebase Auth, sincronización opcional con Firestore, onboarding de primer uso para adaptar la app a tu objetivo y tu rutina, registro por voz en español con Vosk offline con corrección de micrófono, vídeo de ejercicio en overlay, gráficos de progreso y eliminación de cuenta desde la app).
 
 ## Instalación
 
-1. APK actual **3.0.0** desde la release [v3.0.0](https://github.com/luisnzx/GymRep/releases/tag/v3.0.0) (adjunto `GymTracker-3.0.0.apk`). Copia local: `apk/GymTracker-3.0.0.apk`. Versiones anteriores: 2.9.2 (`apk/GymTracker-2.9.2.apk`), 2.9.1 (`apk/GymTracker-2.9.1.apk`), 2.7.1 (`apk/GymTracker-2.7.1-slots.apk`), 2.6.0 (`apk/GymTracker-2.6.0-sync.apk`) y 2.5.2 (`apk/GymTracker-2.5.2-buildfix.apk`).
+1. APK actual **3.1.0** (firmado con la upload key) desde la release [v3.1.0](https://github.com/luisnzx/GymRep/releases/tag/v3.1.0): `GymTracker-3.1.0.apk`. Copia local: `apk/GymTracker-3.1.0.apk`. Para Play, el formato es el AAB `GymTracker-3.1.0.aab` (mismo release).
 2. En Android, permite instalar apps de orígenes desconocidos para la app que estés usando.
 3. Abre el APK y espera a que termine la instalación.
 
+**Cambio de package importante:** 3.1.0 usa `com.luisnzx.gymtracker` porque `com.example.*` está restringido en Google Play. 3.0.0 y anteriores usan `com.example.gymtracker`, así que 3.1.0 no actualiza en sitio: hay que desinstalar la anterior e instalar 3.1.0. Las cuentas de correo locales perderán sus entrenamientos; las cuentas de Google pueden recuperar el perfil/series por sincronización si el proyecto Firebase sigue configurado. El primer inicio de 3.1.0 pedirá el onboarding de nuevo.
+
 Nota: para el botón de Google hace falta una cuenta Google configurada en el dispositivo. El email/contraseña sigue funcionando sin ella.
 
-SHA-256 del APK 3.0.0 (actual):
+SHA-256 del APK 3.1.0 (actual):
+
+```text
+1f311cba0afeababddcef5cecd57ba3ce2c1da999ddfba1e6daaab92e26d109d
+```
+
+SHA-256 del AAB 3.1.0 (Play):
+
+```text
+f245b48851528c8d02cd48d69e524fe9732cc752d7b4aa7f6bb2d67003cb9ccc
+```
+
+APK 3.0.0 (debug, anterior): `apk/GymTracker-3.0.0.apk`
 
 ```text
 f7aca9ce2482ed0e8a1f5a4697afd033223c1a9be36f61bba2357885683908b5
@@ -46,7 +60,25 @@ APK 2.5.2: `apk/GymTracker-2.5.2-buildfix.apk`
 
 El APK 2.9.x pesa unos 107 MB porque incluye el modelo de voz en español (~38 MB) para el reconocimiento offline.
 
-El APK es una build **debug** (con el keystore de debug). Está pensada para uso personal y para que tus amigos la instalen directamente. Si el teléfono bloquea la instalación por firma porque ya había una versión anterior, desinstala esa versión y vuelve a instalar; eso borrará los datos locales de la app en el teléfono.
+El APK 3.1.0 está firmado con una **upload key** generada para Play (`gymtracker-upload.jks`, fuera del repo). El APK 3.0.0 y anteriores son builds **debug** (keystore de debug), pensadas para uso personal y para que amigos las instalen directamente. Si el teléfono bloquea la instalación por firma porque ya había una versión anterior con otra firma, desinstala esa versión y vuelve a instalar; eso borrará los datos locales de la app en el teléfono.
+
+Guarda `gymtracker-upload.jks` y su contraseña fuera del repo y haz copia de seguridad: si la pierdes, no podrás publicar actualizaciones con el mismo package en Play sin recuperar la key o usar Play App Signing.
+
+## Publicación en Google Play
+
+Preparado para Play, pero **no subido todavía** (falta cuenta de desarrollador de Play y carga manual/automatizada):
+
+- AAB de firma de upload: `apk/GymTracker-3.1.0.aab` (72,074,698 bytes), versionCode 29, targetSdk 36.
+- APK directo: `apk/GymTracker-3.1.0.apk`, con la misma firma.
+- Package: `com.luisnzx.gymtracker` (obligatorio; `com.example` está restringido).
+- Subir el AAB en Play Console > producción/nueva app, completar ficha, contenido, seguridad de datos, política de privacidad y tarjeta de prueba si aplica.
+- Política de privacidad pública: `privacy.html` en este repo. URL provisional para el formulario: `https://raw.githubusercontent.com/luisnzx/GymRep/main/privacy.html` (activa GitHub Pages en Settings > Pages si quieres una URL más limpia).
+- Datos/seguridad: `play/data_safety.md`. Ficha y texto: `play/listing.md`.
+- Necesitas cuenta de desarrollador de Google Play (arancel único) y decidir si usas Play App Signing. Si lo usas, la upload key sigue siendo la que firma el AAB que subes; Play firma el APK de entrega con su clave.
+- Capturas de pantalla: mínimo 2 (idealmente 2-8) de Inicio, Onboarding y Perfil. El emulador está limitado; captura en un dispositivo real antes de enviar.
+- Antes de producción, prueba la primera instalación en un dispositivo físico con cuenta Google y otra con correo, y el flujo de eliminación de cuenta.
+
+Nota: el cambio de package implica reinstalación y pérdida de datos locales de cuentas de correo en 3.0.0. Si necesitas actualización sin pérdida, hay que elegir un package antes de la primera publicación y migrar 3.0.0; no se puede cambiar de package dentro de Play.
 
 ## Compilación y problemas conocidos
 
@@ -58,7 +90,7 @@ El APK es una build **debug** (con el keystore de debug). Está pensada para uso
 
 ## Firebase Auth (Google)
 
-El botón de Google usa Credential Manager + Firebase Auth. El build lee `app/google-services.json` y mete el cliente OAuth tipo web (`client_type: 3`) en `BuildConfig.DEFAULT_WEB_CLIENT_ID`; no hay que editar strings a mano. Desde 2.5.1 elige el cliente del package `com.example.gymtracker`, no el primero del JSON, para que funcione aunque el archivo incluya varias apps.
+El botón de Google usa Credential Manager + Firebase Auth. El build lee `app/google-services.json` y mete el cliente OAuth tipo web (`client_type: 3`) en `BuildConfig.DEFAULT_WEB_CLIENT_ID`; no hay que editar strings a mano. Desde 3.1.0 el package de la app es `com.luisnzx.gymtracker`; el JSON incluye ese cliente (y el antiguo `com.example.gymtracker` para compatibilidad).
 
 Estado:
 - Google: configurado con el cliente OAuth tipo web del JSON actual. 2.5.1 ya no muestra error de web client; en el emulador no hay cuenta Google, así que aparece "No credentials available". Con una cuenta Google en el dispositivo debe completarse el flujo, pero no lo he probado con una cuenta real.
@@ -142,7 +174,7 @@ Los amigos comparten su código semanal y tú lo agregas al grupo. El ranking es
 Requisitos:
 
 - JDK 17.
-- Android SDK con `compileSdk 34`.
+- Android SDK con `compileSdk 36` y `targetSdk 36`.
 - Gradle 8.14.3 (incluido el wrapper).
 
 Crear `local.properties` en la raíz del proyecto con la ruta del Android SDK, por ejemplo:

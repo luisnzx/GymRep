@@ -8,6 +8,11 @@ plugins {
 }
 
 val googleServicesFile = rootProject.file("app/google-services.json")
+val uploadStoreFile = file(System.getenv("UPLOAD_KEYSTORE") ?: "")
+val uploadStorePassword = System.getenv("UPLOAD_STORE_PASSWORD") ?: ""
+val uploadKeyAlias = System.getenv("UPLOAD_KEY_ALIAS") ?: "upload"
+val uploadKeyPassword = System.getenv("UPLOAD_KEY_PASSWORD") ?: ""
+val hasUploadKey = uploadStoreFile.exists() && uploadStorePassword.isNotEmpty() && uploadKeyPassword.isNotEmpty()
 val defaultWebClientID: String = run {
     if (!googleServicesFile.exists()) {
         ""
@@ -17,7 +22,7 @@ val defaultWebClientID: String = run {
         val appClient = clients.mapNotNull { it as? Map<*, *> }.firstOrNull { client ->
             val info = client["client_info"] as? Map<*, *>
             val android = info?.get("android_client_info") as? Map<*, *>
-            android?.get("package_name") == "com.example.gymtracker"
+            android?.get("package_name") == "com.example.gymtracker" || android?.get("package_name") == "com.luisnzx.gymtracker"
         }
         val webClient = appClient?.let { client ->
             (client["oauth_client"] as? List<*>).orEmpty()
@@ -31,29 +36,45 @@ val defaultWebClientID: String = run {
 
 android {
     namespace = "com.example.gymtracker"
-    compileSdk = 34
+    compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.example.gymtracker"
+        applicationId = "com.luisnzx.gymtracker"
         minSdk = 26
-        targetSdk = 34
-        versionCode = 28
-                versionName = "3.0.0"
+        targetSdk = 36
+        versionCode = 29
+                versionName = "3.1.0"
 
         buildConfigField("String", "DEFAULT_WEB_CLIENT_ID", "\"$defaultWebClientID\"")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
-    buildTypes {
-        release {
-            isMinifyEnabled = false
-            proguardFiles(
-                getDefaultProguardFile("proguard-android-optimize.txt"),
-                "proguard-rules.pro"
-            )
+    signingConfigs {
+            create("upload") {
+                if (hasUploadKey) {
+                    storeFile = uploadStoreFile
+                    storePassword = uploadStorePassword
+                    keyAlias = uploadKeyAlias
+                    keyPassword = uploadKeyPassword
+                }
+            }
         }
-    }
+
+        buildTypes {
+            release {
+                isMinifyEnabled = false
+                proguardFiles(
+                    getDefaultProguardFile("proguard-android-optimize.txt"),
+                    "proguard-rules.pro"
+                )
+                signingConfig = if (hasUploadKey) {
+                    signingConfigs.getByName("upload")
+                } else {
+                    signingConfigs.getByName("debug")
+                }
+            }
+        }
     
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

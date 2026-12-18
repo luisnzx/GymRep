@@ -2,6 +2,7 @@ package com.example.gymtracker
 
 import android.content.SharedPreferences
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -114,22 +115,43 @@ class MainActivity : ComponentActivity() {
                                 syncManager = syncManager
                             )
                             else -> HomeScreen(
-                                database = database,
-                                userId = user.id,
-                                onLogout = {
-                                    FirebaseAuth.getInstance().signOut()
-                                    lifecycleScope.launch {
-                                        runCatching {
-                                            CredentialManager.create(this@MainActivity)
-                                                .clearCredentialState(ClearCredentialStateRequest())
-                                        }
-                                    }
-                                    prefs.edit().remove("current_user_id").apply()
-                                    currentUserId = null
-                                    authUser = null
-                                    userLoading = false
-                                }
-                            )
+                                                database = database,
+                                                userId = user.id,
+                                                onLogout = {
+                                                    FirebaseAuth.getInstance().signOut()
+                                                    lifecycleScope.launch {
+                                                        runCatching {
+                                                            CredentialManager.create(this@MainActivity)
+                                                                .clearCredentialState(ClearCredentialStateRequest())
+                                                        }
+                                                    }
+                                                    prefs.edit().remove("current_user_id").apply()
+                                                    currentUserId = null
+                                                    authUser = null
+                                                    userLoading = false
+                                                },
+                                                onDeleteAccount = {
+                                                    val current = authUser
+                                                    if (current != null) {
+                                                        lifecycleScope.launch {
+                                                            val result = syncManager.deleteAccount(current)
+                                                            if (result.ok) {
+                                                                FirebaseAuth.getInstance().signOut()
+                                                                prefs.edit().remove("current_user_id").apply()
+                                                                currentUserId = null
+                                                                authUser = null
+                                                                userLoading = false
+                                                            } else {
+                                                                Toast.makeText(
+                                                                    this@MainActivity,
+                                                                    result.error ?: "No se pudo eliminar la cuenta",
+                                                                    Toast.LENGTH_LONG
+                                                                ).show()
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            )
                                                     }
                                     }
                                 }

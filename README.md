@@ -1,16 +1,22 @@
 # GymTracker
 
-App de gimnasio para Android. Versión actual: **2.9.1** (Firebase Auth, sincronización opcional con Firestore, registro por voz en español con Vosk offline, vídeo de ejercicio en overlay y gráficos de progreso).
+App de gimnasio para Android. Versión actual: **2.9.2** (Firebase Auth, sincronización opcional con Firestore, registro por voz en español con Vosk offline con corrección de micrófono, vídeo de ejercicio en overlay y gráficos de progreso).
 
 ## Instalación
 
-1. APK actual **2.9.1** desde la release [v2.9.1](https://github.com/luisnzx/GymRep/releases/tag/v2.9.1) (adjunto `GymTracker-2.9.1.apk`). Copia local: `apk/GymTracker-2.9.1.apk`. Versiones anteriores: 2.7.1 (`apk/GymTracker-2.7.1-slots.apk`), 2.6.0 (`apk/GymTracker-2.6.0-sync.apk`) y 2.5.2 (`apk/GymTracker-2.5.2-buildfix.apk`).
+1. APK actual **2.9.2** desde la release [v2.9.2](https://github.com/luisnzx/GymRep/releases/tag/v2.9.2) (adjunto `GymTracker-2.9.2.apk`). Copia local: `apk/GymTracker-2.9.2.apk`. Versiones anteriores: 2.9.1 (`apk/GymTracker-2.9.1.apk`), 2.7.1 (`apk/GymTracker-2.7.1-slots.apk`), 2.6.0 (`apk/GymTracker-2.6.0-sync.apk`) y 2.5.2 (`apk/GymTracker-2.5.2-buildfix.apk`).
 2. En Android, permite instalar apps de orígenes desconocidos para la app que estés usando.
 3. Abre el APK y espera a que termine la instalación.
 
 Nota: para el botón de Google hace falta una cuenta Google configurada en el dispositivo. El email/contraseña sigue funcionando sin ella.
 
-SHA-256 del APK 2.9.1 (actual):
+SHA-256 del APK 2.9.2 (actual):
+
+```text
+801638a115320a0501962c4bfca17c742fe6a78be489e4ddfde03f7fb09c9b3b
+```
+
+APK 2.9.1 con la corrección anterior de micrófono: `apk/GymTracker-2.9.1.apk`
 
 ```text
 30214d5ca3ded3aa77553eafaba09c9b5420726242ed6dc7680225ef13ddc4c0
@@ -34,7 +40,7 @@ APK 2.5.2: `apk/GymTracker-2.5.2-buildfix.apk`
 6564124d7a6f5c1d5eefe3ae7c960e8c6dcd1abd811c9102dab3e3fbf2e6ccb5
 ```
 
-El APK 2.9.1 pesa unos 107 MB porque incluye el modelo de voz en español (Vosk small) para el reconocimiento offline.
+El APK 2.9.x pesa unos 107 MB porque incluye el modelo de voz en español (~38 MB) para el reconocimiento offline.
 
 El APK es una build **debug** (con el keystore de debug). Está pensada para uso personal y para que tus amigos la instalen directamente. Si el teléfono bloquea la instalación por firma porque ya había una versión anterior, desinstala esa versión y vuelve a instalar; eso borrará los datos locales de la app en el teléfono.
 
@@ -93,6 +99,7 @@ Limitaciones:
 
 - Necesita el permiso de micrófono; la primera vez la app lo pedirá.
 - El modelo ocupa ~38 MB y explica por qué el APK pesa ~107 MB.
+- En 2.9.2 la captura usa `AudioSource.MIC` y muestra un nivel de audio; las versiones anteriores usaban `VOICE_RECOGNITION`, que en algunos móviles devolvía silencio.
 - Es un reconocedor pequeño y offline: entiende bien frases cortas con peso y repeticiones claras, pero revisa lo que ha entendido antes de guardar.
 
 **Vídeo de ejercicio (2.9.x).** Cada ejercicio abre un overlay con un GIF de la técnica (62 de 63 ejercicios; le falta "Cruce de poleas"). Se reproduce en pantalla sin salir de la app.

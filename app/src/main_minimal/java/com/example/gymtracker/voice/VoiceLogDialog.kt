@@ -28,6 +28,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -68,6 +69,7 @@ fun VoiceLogDialog(
     var error by remember { mutableStateOf("") }
     var lastSpeechAt by remember { mutableStateOf(System.currentTimeMillis()) }
     var silentHint by remember { mutableStateOf("") }
+    var level by remember { mutableFloatStateOf(0f) }
 
     fun parseCurrent(): List<ParsedSet> {
         val parsed = WorkoutSpeechParser.parse(transcript, machines, routines, currentExercise)
@@ -85,6 +87,7 @@ fun VoiceLogDialog(
         if (listening || preparing) return
         error = ""
         silentHint = ""
+        level = 0f
         lastSpeechAt = System.currentTimeMillis()
         preparing = true
         status = "Preparando modelo de voz…"
@@ -110,6 +113,7 @@ fun VoiceLogDialog(
                     onFinal = { text ->
                         scope.launch {
                             listening = false
+                            level = 0f
                             silentHint = ""
                             acceptTranscript(text)
                             if (entries.isEmpty()) status = "No entendí los datos. Repite o corrige el texto."
@@ -118,9 +122,13 @@ fun VoiceLogDialog(
                     onError = { message ->
                         scope.launch {
                             listening = false
+                            level = 0f
                             error = message
                             status = ""
                         }
+                    },
+                    onLevel = { value ->
+                        scope.launch { level = value }
                     }
                 )
             }.onFailure { e ->
@@ -160,7 +168,11 @@ fun VoiceLogDialog(
             delay(2000)
             if (!listening) break
             if (System.currentTimeMillis() - lastSpeechAt > 8000) {
-                silentHint = "Todavía no escucho nada. Habla más cerca del móvil (modelo español)."
+                silentHint = if (level <= 0.005f) {
+                    "No estoy captando audio. Revisa que el micrófono esté activo en los ajustes rápidos y que la app tenga permiso."
+                } else {
+                    "Todavía no te entiendo. Habla más cerca o más fuerte (modelo español)."
+                }
             }
         }
     }
@@ -190,7 +202,7 @@ fun VoiceLogDialog(
                     }
                 } else {
                     if (preparing) {
-                        LinearProgressIndicator(progress = progress, modifier = Modifier.fillMaxWidth())
+                        LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
                         Text("Descargando modelo de voz… ${(progress * 100).toInt()}%")
                     }
                     Text("Modelo: español (offline)", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -200,6 +212,7 @@ fun VoiceLogDialog(
                             if (listening) {
                                 val text = VoiceStt.stop()
                                 listening = false
+                                level = 0f
                                 acceptTranscript(text)
                                 if (entries.isEmpty()) status = "No entendí los datos. Repite o corrige el texto."
                             } else {
@@ -211,6 +224,16 @@ fun VoiceLogDialog(
                         Spacer(Modifier.width(8.dp))
                         if (listening) {
                             Text("● Escuchando", color = MaterialTheme.colorScheme.primary)
+                        }
+                    }
+                    if (listening) {
+                        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("Nivel:", style = MaterialTheme.typography.labelSmall)
+                            LinearProgressIndicator(
+                                progress = { level },
+                                modifier = Modifier.weight(1f).height(8.dp)
+                            )
+                            Text("${(level * 100).toInt()}%", style = MaterialTheme.typography.labelSmall)
                         }
                     }
                     if (silentHint.isNotEmpty()) {

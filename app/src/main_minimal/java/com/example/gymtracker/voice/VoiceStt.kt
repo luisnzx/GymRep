@@ -1,18 +1,22 @@
 package com.example.gymtracker.voice
 
 import android.content.Context
+import android.media.AudioFormat
+import android.media.AudioRecord
+import android.media.MediaRecorder
+import android.os.Handler
+import android.os.Looper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import org.vosk.Model
 import org.vosk.Recognizer
-import org.vosk.android.RecognitionListener
-import org.vosk.android.SpeechService
 import java.io.File
 import java.io.FileOutputStream
 import java.io.InputStream
 import java.net.HttpURLConnection
 import java.util.zip.ZipInputStream
+import kotlin.math.sqrt
 
 /**
  * Thin wrapper around the Vosk Android SDK with a bundled Spanish model.
@@ -20,14 +24,32 @@ import java.util.zip.ZipInputStream
  * The model is downloaded once on first use and kept in filesDir. Recognition runs
  * off the main thread; all callbacks are plain strings and the caller hops to the
  * main thread for Compose state.
+ *
+ * Uses a direct AudioRecord with AudioSource.MIC instead of Vosk's SpeechService:
+ * some devices deliver silence with AudioSource.VOICE_RECOGNITION, and this also
+ * releases the microphone properly when a session ends.
  */
 object VoiceStt {
     private const val MODEL_NAME = "vosk-model-small-es-0.42"
     private const val MODEL_URL = "https://alphacephei.com/vosk/models/$MODEL_NAME.zip"
+    private const val SAMPLE_RATE = 16000
 
     @Volatile private var model: Model? = null
-    private var service: SpeechService? = null
+
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val lock = Any()
+
+    @Volatile private var record: AudioRecord? = null
+    @Volatile private var reader: Thread? = null
+    @Volatile private var running = false
     @Volatile private var lastPartial = ""
+
+    private class Session(
+        val onPartial: (String) -> Unit,
+        val onFinal: (String) -> Unit,
+        val onError: (String) -> Unit,
+        val onLevel: (Float) -> Unit
+    )
 
     suspend fun ensureModel(context: Context, onProgress: (Int) -> Unit): Result<Unit> = withContext(Dispatchers.IO) {
         try {
@@ -107,59 +129,136 @@ object VoiceStt {
     fun start(
         onPartial: (String) -> Unit,
         onFinal: (String) -> Unit,
-        onError: (String) -> Unit
+        onError: (String) -> Unit,
+        onLevel: (Float) -> Unit
     ) {
-        val current = model
-        if (current == null) {
-            onError("El modelo de voz no está listo.")
-            return
-        }
-        try {
-            val recognizer = Recognizer(current, 16000.0f)
-            val speechService = SpeechService(recognizer, 16000.0f)
-            service = speechService
+        val session = Session(onPartial, onFinal, onError, onLevel)
+        synchronized(lock) {
+            if (running) {
+                mainHandler.post { session.onError("Ya hay una grabación en curso.") }
+                return
+            }
+            val m = model
+            if (m == null) {
+                mainHandler.post { session.onError("El modelo de voz no está listo.") }
+                return
+            }
+            val recognizer = try {
+                Recognizer(m, SAMPLE_RATE.toFloat())
+            } catch (e: Exception) {
+                mainHandler.post { session.onError(e.message ?: "No se pudo iniciar el reconocedor.") }
+                return
+            }
+            val minBuffer = AudioRecord.getMinBufferSize(
+                SAMPLE_RATE,
+                AudioFormat.CHANNEL_IN_MONO,
+                AudioFormat.ENCODING_PCM_16BIT
+            )
+            if (minBuffer <= 0) {
+                runCatching { recognizer.close() }
+                mainHandler.post { session.onError("No se pudo inicializar el micrófono.") }
+                return
+            }
+            val bufferSize = maxOf(minBuffer, 4096)
+            val recorder = try {
+                AudioRecord(
+                    MediaRecorder.AudioSource.MIC,
+                    SAMPLE_RATE,
+                    AudioFormat.CHANNEL_IN_MONO,
+                    AudioFormat.ENCODING_PCM_16BIT,
+                    bufferSize
+                )
+            } catch (e: Exception) {
+                runCatching { recognizer.close() }
+                mainHandler.post { session.onError("No se pudo abrir el micrófono.") }
+                return
+            }
+            if (recorder.state != AudioRecord.STATE_INITIALIZED) {
+                recorder.release()
+                runCatching { recognizer.close() }
+                mainHandler.post { session.onError("El micrófono está en uso o no está disponible.") }
+                return
+            }
+
+            record = recorder
+            running = true
             lastPartial = ""
-            speechService.startListening(object : RecognitionListener {
-                override fun onFinalResult(hypothesis: String?) {
-                    val text = extract(hypothesis)
-                    shutdown()
-                    onFinal(text)
-                }
 
-                override fun onResult(result: String) = Unit
-
-                override fun onPartialResult(hypothesis: String?) {
-                    lastPartial = extract(hypothesis)
-                    onPartial(lastPartial)
+            val data = ShortArray(bufferSize / 2)
+            val thread = Thread {
+                try {
+                    recorder.startRecording()
+                    while (running) {
+                        val read = recorder.read(data, 0, data.size)
+                        when {
+                            read > 0 -> {
+                                mainHandler.post { session.onLevel(rms(data, read)) }
+                                if (recognizer.acceptWaveForm(data, read)) {
+                                    val text = extract(recognizer.getFinalResult())
+                                    synchronized(lock) {
+                                        running = false
+                                        releaseRecordLocked()
+                                    }
+                                    mainHandler.post { session.onFinal(text) }
+                                    return@Thread
+                                }
+                                val partial = extract(recognizer.getPartialResult())
+                                if (partial != lastPartial) {
+                                    lastPartial = partial
+                                    mainHandler.post { session.onPartial(partial) }
+                                }
+                            }
+                            else -> throw IllegalStateException("Error leyendo audio ($read)")
+                        }
+                    }
+                } catch (e: Exception) {
+                    synchronized(lock) {
+                        running = false
+                        releaseRecordLocked()
+                    }
+                    mainHandler.post { session.onError(e.message ?: "Error de micrófono") }
+                } finally {
+                    synchronized(lock) {
+                        if (reader === Thread.currentThread()) reader = null
+                    }
                 }
-
-                override fun onError(e: Exception) {
-                    shutdown()
-                    onError(e.message ?: "Error de micrófono")
-                }
-
-                override fun onTimeout() {
-                    val text = lastPartial
-                    shutdown()
-                    onFinal(text)
-                }
-            })
-        } catch (e: Exception) {
-            shutdown()
-            onError(e.message ?: "No se pudo iniciar el micrófono")
+            }
+            reader = thread
+            thread.start()
         }
     }
 
     /** Stops the current session and returns the last partial transcript (may be empty). */
     fun stop(): String {
         val text = lastPartial
-        shutdown()
+        val threadToJoin = synchronized(lock) {
+            running = false
+            reader
+        }
+        try { record?.stop() } catch (_: Exception) {}
+        if (threadToJoin != null && threadToJoin !== Thread.currentThread()) {
+            try { threadToJoin.join(1500) } catch (_: InterruptedException) { Thread.currentThread().interrupt() }
+        }
+        synchronized(lock) { releaseRecordLocked() }
         return text
     }
 
-    private fun shutdown() {
-        service?.let { runCatching { it.stop() } }
-        service = null
+    private fun releaseRecordLocked() {
+        record?.let {
+            runCatching { it.stop() }
+            runCatching { it.release() }
+        }
+        record = null
+    }
+
+    private fun rms(samples: ShortArray, count: Int): Float {
+        if (count <= 0) return 0f
+        var sum = 0.0
+        for (i in 0 until count) {
+            val v = samples[i] / 32767.0
+            sum += v * v
+        }
+        return sqrt(sum / count).toFloat().coerceIn(0f, 1f)
     }
 
     private fun extract(hypothesis: String?): String {

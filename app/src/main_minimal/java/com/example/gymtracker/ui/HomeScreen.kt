@@ -266,9 +266,11 @@ fun HomeScreen(
         val syncManager = remember(database, prefs) { SyncManager(database, prefs) }
         var darkTheme by remember { mutableStateOf(prefs.getBoolean("dark_theme", true)) }
         var tab by remember { mutableIntStateOf(0) }
-    val currentUser by produceState<UserEntity?>(initialValue = null, database, userId) {
-        value = database.userDao().getUserById(userId)
-    }
+    var showPlanEditor by remember { mutableStateOf(false) }
+        var profileVersion by remember { mutableIntStateOf(0) }
+        val currentUser by produceState<UserEntity?>(initialValue = null, database, userId, profileVersion) {
+            value = database.userDao().getUserById(userId)
+        }
     val userName = currentUser?.name?.takeIf { it.isNotBlank() } ?: "Tú"
 
     LaunchedEffect(userId) {
@@ -278,28 +280,46 @@ fun HomeScreen(
     }
 
     GymAppTheme(darkTheme) {
-        Scaffold(bottomBar = {
-            NavigationBar {
-                NavigationBarItem(selected = tab == 0, onClick = { tab = 0 }, icon = { Icon(Icons.Default.Home, null) }, label = { Text("Inicio", fontSize = 10.sp, maxLines = 1, softWrap = false) })
-                NavigationBarItem(selected = tab == 1, onClick = { tab = 1 }, icon = { Icon(Icons.Default.FitnessCenter, null) }, label = { Text("Ejercicios", fontSize = 10.sp, maxLines = 1, softWrap = false) })
-                NavigationBarItem(selected = tab == 2, onClick = { tab = 2 }, icon = { Icon(Icons.Default.CalendarMonth, null) }, label = { Text("Rutinas", fontSize = 10.sp, maxLines = 1, softWrap = false) })
-                NavigationBarItem(selected = tab == 3, onClick = { tab = 3 }, icon = { Icon(Icons.Default.BarChart, null) }, label = { Text("Progreso", fontSize = 10.sp, maxLines = 1, softWrap = false) })
-                NavigationBarItem(selected = tab == 4, onClick = { tab = 4 }, icon = { Icon(Icons.Default.EmojiEvents, null) }, label = { Text("Ranked", fontSize = 10.sp, maxLines = 1, softWrap = false) })
-                NavigationBarItem(selected = tab == 5, onClick = { tab = 5 }, icon = { Icon(Icons.Default.Person, null) }, label = { Text("Perfil", fontSize = 10.sp, maxLines = 1, softWrap = false) })
-            }
-        }) { padding ->
-            Box(Modifier.fillMaxSize().padding(padding)) {
-                when (tab) {
-                                    0 -> HomeTab(database, userId, userName, syncManager)
-                                    1 -> ExercisesTab(database, userId, userName, syncManager)
-                                    2 -> RoutinesTab(database, userId, userName, syncManager)
-                                    3 -> ProgressTab(database, userId)
-                                    4 -> RankedTab(database, prefs, userId, userName)
-                                    5 -> ProfileTab(database, darkTheme, prefs, userId, userName, onLogout, syncManager) { enabled -> darkTheme = enabled }
-                                }
+            if (showPlanEditor && currentUser != null) {
+                OnboardingScreen(
+                    database = database,
+                    initial = currentUser!!,
+                    editing = true,
+                    darkTheme = darkTheme,
+                    onThemeChange = { enabled ->
+                        prefs.edit().putBoolean("dark_theme", enabled).apply()
+                        darkTheme = enabled
+                    },
+                    onComplete = {
+                        profileVersion += 1
+                        showPlanEditor = false
+                    },
+                    syncManager = syncManager
+                )
+            } else {
+                Scaffold(bottomBar = {
+                    NavigationBar {
+                        NavigationBarItem(selected = tab == 0, onClick = { tab = 0 }, icon = { Icon(Icons.Default.Home, null) }, label = { Text("Inicio", fontSize = 10.sp, maxLines = 1, softWrap = false) })
+                        NavigationBarItem(selected = tab == 1, onClick = { tab = 1 }, icon = { Icon(Icons.Default.FitnessCenter, null) }, label = { Text("Ejercicios", fontSize = 10.sp, maxLines = 1, softWrap = false) })
+                        NavigationBarItem(selected = tab == 2, onClick = { tab = 2 }, icon = { Icon(Icons.Default.CalendarMonth, null) }, label = { Text("Rutinas", fontSize = 10.sp, maxLines = 1, softWrap = false) })
+                        NavigationBarItem(selected = tab == 3, onClick = { tab = 3 }, icon = { Icon(Icons.Default.BarChart, null) }, label = { Text("Progreso", fontSize = 10.sp, maxLines = 1, softWrap = false) })
+                        NavigationBarItem(selected = tab == 4, onClick = { tab = 4 }, icon = { Icon(Icons.Default.EmojiEvents, null) }, label = { Text("Ranked", fontSize = 10.sp, maxLines = 1, softWrap = false) })
+                        NavigationBarItem(selected = tab == 5, onClick = { tab = 5 }, icon = { Icon(Icons.Default.Person, null) }, label = { Text("Perfil", fontSize = 10.sp, maxLines = 1, softWrap = false) })
+                    }
+                }) { padding ->
+                    Box(Modifier.fillMaxSize().padding(padding)) {
+                        when (tab) {
+                            0 -> HomeTab(database, userId, userName, currentUser, syncManager)
+                            1 -> ExercisesTab(database, userId, userName, syncManager)
+                            2 -> RoutinesTab(database, userId, userName, syncManager)
+                            3 -> ProgressTab(database, userId)
+                            4 -> RankedTab(database, prefs, userId, userName)
+                            5 -> ProfileTab(database, darkTheme, prefs, userId, userName, onLogout, syncManager, onEditPlan = { showPlanEditor = true }) { enabled -> darkTheme = enabled }
+                        }
+                    }
+                }
             }
         }
-    }
 }
 
 @Composable
@@ -307,8 +327,16 @@ private fun HomeTab(
     database: GymTrackerDatabase,
     userId: Long,
     userName: String,
+    user: UserEntity?,
     syncManager: SyncManager
 ) {
+    val plan = UserPlan.from(user)
+    val quickHint = when (plan.goal) {
+        FitnessGoal.FAT_LOSS -> "Fuerza + cardio, no solo cardio"
+        FitnessGoal.ENDURANCE -> "Más repeticiones y descansos cortos"
+        FitnessGoal.MAINTAIN -> "Mantén loads y constancia"
+        else -> "Empieza el primer ejercicio"
+    }
     val machines by database.machineDao().getAllMachines().observeAsState(emptyList())
     var selectedMachine by remember { mutableStateOf<MachineEntity?>(null) }
         var sessionCount by remember { mutableIntStateOf(0) }
@@ -339,28 +367,31 @@ private fun HomeTab(
 
     LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         item {
-            Text("Buen entrenamiento", style = androidx.compose.material3.MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-            Text("Tu sesión está lista", style = androidx.compose.material3.MaterialTheme.typography.bodyMedium, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        item {
-            Card(
-                onClick = {
-                    val machine = machines.firstOrNull()
-                    if (machine != null) selectedMachine = machine
-                },
-                colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.primary),
-                shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp)
-            ) {
-                Row(Modifier.fillMaxWidth().padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.PlayArrow, null, tint = androidx.compose.material3.MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(34.dp))
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text("Rutina rápida", color = androidx.compose.material3.MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.Bold)
-                        Text("Empieza el primer ejercicio", color = androidx.compose.material3.MaterialTheme.colorScheme.onPrimary, style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
+                    Text("Buen entrenamiento", style = androidx.compose.material3.MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                    Text("Tu sesión está lista", style = androidx.compose.material3.MaterialTheme.typography.bodyMedium, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                item {
+                    PlanOverviewCard(plan = plan)
+                }
+                item {
+                    Card(
+                        onClick = {
+                            val machine = machines.firstOrNull()
+                            if (machine != null) selectedMachine = machine
+                        },
+                        colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.primary),
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp)
+                    ) {
+                        Row(Modifier.fillMaxWidth().padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.PlayArrow, null, tint = androidx.compose.material3.MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(34.dp))
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text("Rutina rápida", color = androidx.compose.material3.MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.Bold)
+                                Text(quickHint, color = androidx.compose.material3.MaterialTheme.colorScheme.onPrimary, style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
+                            }
+                        }
                     }
                 }
-            }
-        }
         item {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Card(modifier = Modifier.weight(1f), shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp)) {
@@ -1290,9 +1321,10 @@ private fun ProfileTab(
     userId: Long,
     userName: String,
     onLogout: () -> Unit,
-    syncManager: SyncManager,
-    onThemeChange: (Boolean) -> Unit
-) {
+        syncManager: SyncManager,
+        onEditPlan: () -> Unit,
+        onThemeChange: (Boolean) -> Unit
+    ) {
     var user by remember { mutableStateOf<UserEntity?>(null) }
     var name by remember(user) { mutableStateOf(user?.name ?: "") }
     var weight by remember(user) { mutableStateOf(user?.weightKg?.toString() ?: "") }
@@ -1312,8 +1344,14 @@ private fun ProfileTab(
 
     LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item { Text("Perfil", style = androidx.compose.material3.MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold) }
-        item {
-            Card(modifier = Modifier.fillMaxWidth(), shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp)) {
+                item {
+                    PlanOverviewCard(
+                        plan = UserPlan.from(user),
+                        onEdit = onEditPlan
+                    )
+                }
+                item {
+                    Card(modifier = Modifier.fillMaxWidth(), shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp)) {
                 Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Image(painterResource(R.drawable.profile_reference), null, modifier = Modifier.size(120.dp).clip(CircleShape), contentScale = ContentScale.Crop)
                     Spacer(Modifier.height(12.dp))

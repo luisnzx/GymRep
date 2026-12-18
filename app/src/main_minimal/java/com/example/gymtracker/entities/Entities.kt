@@ -23,6 +23,12 @@ data class UserEntity(
     val fitnessGoal: String? = "Build muscle", // Build muscle, lose fat, maintain, endurance
     val avatarUrl: String?, // Coil ImageLoader supports this
 
+    // Onboarding / plan
+    val onboardingCompleted: Boolean = false,
+    val experienceLevel: String? = null, // beginner | intermediate | advanced
+    val daysPerWeek: Int = 3,
+    val sessionMinutes: Int = 60,
+
     // Auth / account
     val passwordHash: String = "",
     val provider: String = "email", // email or google

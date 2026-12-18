@@ -103,7 +103,7 @@ El JSON actual ya incluye un cliente OAuth tipo web y el build lo usa. Si regene
 3. Sync Project with Gradle Files y rebuild. El build tomará el web client ID automáticamente.
 
 Notas:
-- `google-services.json` está en `.gitignore`; no lo subas al repo público.
+- `google-services.json` está versionado en el repo (no es un secreto; contiene el API key y clientes OAuth). No lo publiques en issues públicos con credenciales reales; si regeneras el JSON, revisa que el package `com.luisnzx.gymtracker` y los SHA estén correctos.
 - Se usó Firebase BoM 32.7.0 para compatibilidad con Kotlin 1.9.21. BoM 34.12.0 trae Firebase Auth 24.0.1 compilado con metadata Kotlin 2.1 y falla con este proyecto; si quieres 34.x, sube Kotlin y el Compose compiler a 2.x juntos.
 
 ## Sincronización con Firestore (solo cuentas de Google)

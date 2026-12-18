@@ -1,0 +1,77 @@
+package com.example.gymtracker.ui
+
+/**
+ * Animaciones de ejercicios de Open Exercises Dataset (Laurent Wu), CC BY 4.0,
+ * servidas por kiebak3r/exercise-tutorials. Cada entrada apunta a una animación.
+ * Se muestra en un overlay dentro de la app; no se distribuye el archivo original.
+ */
+data class ExerciseVideo(val slug: String, val tip: String) {
+    val url: String get() = "https://kiebak3r.github.io/exercise-tutorials/media/$slug.gif"
+}
+
+val exerciseVideos: Map<String, ExerciseVideo> = mapOf(
+    "Sentadilla con barra" to ExerciseVideo("barbell-back-squat", "Pies a la anchura de los hombros, pecho arriba, baja hasta las rodillas y sube empujando el suelo."),
+    "Sentadilla búlgara" to ExerciseVideo("barbell-bulgarian-split-squat", "Pie de atrás en un banco, baja controlado con el peso en la pierna de delante y la rodilla hacia dentro."),
+    "Zancadas" to ExerciseVideo("dumbbell-forward-lunge", "Paso adelante, baja hasta que la rodilla de delante quede cerca del suelo sin inclinar la cadera."),
+    "Prensa de piernas" to ExerciseVideo("leg-press", "Empuja el pie contra la plataforma sin bloquear las rodillas; controla la bajada."),
+    "Hack squat en máquina" to ExerciseVideo("smith-machine-hack-squat", "Espalda contra el respaldo, baja controlado y sube empujando con todo el pie."),
+    "Sentadilla en Smith" to ExerciseVideo("smith-machine-squat", "Cadera atrás, rodillas siguen la punta de los pies, pecho arriba; no dejes que las rodillas se hundan."),
+    "Curl femoral" to ExerciseVideo("lying-leg-curl", "Tobas estables, baja el peso sin soltar la espalda y sube sin balancearte."),
+    "Curl femoral sentado" to ExerciseVideo("seated-leg-curl", "Caderas pegadas al asiento, baja las piernas controlado y sube sin rodar."),
+    "Extensión de cuádriceps" to ExerciseVideo("leg-extension", "Extiende la rodilla hasta estabilizarla, controla la bajada y no bloquees con fuerza."),
+    "Aductores en máquina" to ExerciseVideo("machine-hip-adduction", "Empuja las piernas hacia la abarcera sin inclinar el tronco; vuelve despacio."),
+    "Abductores en máquina" to ExerciseVideo("machine-hip-abduction", "Separa las piernas sin arquear la espalda; controla el retorno."),
+    "Gemelos en prensa" to ExerciseVideo("machine-calf-press", "Apoya toda la planta, sube hasta estirar la pantorrilla sin bloquear la rodilla."),
+    "Gemelos sentado con mancuerna" to ExerciseVideo("dumbbell-seated-calf-raise", "Espalda recta, sube sobre la punta del pie y baja lento; las piernas no se mueven."),
+    "Peso muerto" to ExerciseVideo("barbell-deadlift", "Cadera atrás, espalda neutra, agarra la barra y sube empujando el suelo."),
+    "Peso muerto rumano" to ExerciseVideo("barbell-romanian-deadlift", "Rodillas semiblandas, cadera atrás, baja la barra por las piernas hasta el nivel de los tobillos."),
+    "Hip thrust" to ExerciseVideo("barbell-hip-thrust", "Codos en el suelo, empuja con los talones y cierra los glúteos arriba; no archiques la lumbar."),
+    "Puente de glúteos" to ExerciseVideo("glute-bridge", "Pies a la anchura de cadera, sube la cadera y aprieta los glúteos arriba."),
+    "Patada de glúteo" to ExerciseVideo("machine-glute-kickback", "Cadera estable, extiende la pierna sin rotar el pelvis; baja controlado."),
+    "Press de banca" to ExerciseVideo("barbell-bench-press", "Ojos bajo la barra, escápulas atrás, baja a la cintura y sube empujando."),
+    "Press de pecho en máquina" to ExerciseVideo("machine-chest-press", "Hombros atrás y abajo, empuja la palanca sin despegar el lomo."),
+    "Press inclinado en máquina" to ExerciseVideo("smith-machine-incline-bench-press", "Pecho en la inclinación, empuja sin despegar los hombros; controla la bajada."),
+    "Pec deck" to ExerciseVideo("pec-deck-fly", "Codos a la altura del pecho, junta los brazos sin bloquear; vuelve despacio."),
+    "Press declinado en máquina" to ExerciseVideo("machine-decline-chest-press", "Pie firme, empuja la palanca sin arquear la lumbar; baja controlado."),
+    "Press de banca inclinado" to ExerciseVideo("barbell-incline-bench-press", "Pies firmes, escápulas atrás, baja la barra al pecho y sube."),
+    "Press con mancuernas" to ExerciseVideo("dumbbell-bench-press", "Escápulas atrás, baja las mancuernas a los lados sin caer los hombros."),
+    "Aperturas con mancuernas" to ExerciseVideo("dumbbell-fly", "Codos ligeramente doblados, abre los brazos sin llevarlos por encima del hombro."),
+    "Flexiones" to ExerciseVideo("push-up", "Cuerpo en línea, codos a 45 grados, baja el pecho y sube empujando el suelo."),
+    "Jalón al pecho" to ExerciseVideo("lat-pulldown", "Tronco upright, tira de la barra al pecho con los dorsales, sin lanzarte."),
+    "Jalón agarre neutro" to ExerciseVideo("neutral-grip-lat-pulldown", "Agarre neutro, tira al pecho controlado, sin arquear la lumbar."),
+    "Remo con mancuernas y pecho apoyado" to ExerciseVideo("dumbbell-incline-row", "Pecho apoyado, tira la mancuerna hacia la cadera con el dorsal, sin rotar."),
+    "Remo T en máquina" to ExerciseVideo("machine-t-bar-row", "Espalda recta, tira del dibujo hacia el costado y aprieta los omóplatos."),
+    "Remo bajo en polea" to ExerciseVideo("cable-seated-row", "Torso estable, tira del mangual a la cintura, sin balancear."),
+    "Jalón supino en polea" to ExerciseVideo("cable-straight-arm-pulldown", "Tira de la barra por encima con brazos estirados y controla la bajada."),
+    "Pullover en máquina" to ExerciseVideo("machine-pullover", "Brazos estirados, lleva la barra por detrás sin dolor de hombro."),
+    "Extensión lumbar en máquina" to ExerciseVideo("machine-back-extension", "Cadera fija, extiende el tronco sin hiperextender; baja controlado."),
+    "Remo con barra" to ExerciseVideo("barbell-bent-over-row", "Cadera atrás, espalda neutra, tira de la barra al abdomen sin balancear."),
+    "Remo sentado" to ExerciseVideo("cable-seated-row", "Hombros atrás, tira del mangual al abdomen, sin arquear la lumbar."),
+    "Dominadas" to ExerciseVideo("pull-up", "Agarre completo, sube la barbilla por encima de la barra, sin balanceo."),
+    "Encogimientos" to ExerciseVideo("barbell-shrug", "Sube los hombros hacia las orejas, mantén y baja despacio; no gires."),
+    "Press de hombros" to ExerciseVideo("dumbbell-seated-shoulder-press", "Core firme, empuja la barra por encima de la cabeza; no arquees la lumbar."),
+    "Elevaciones laterales" to ExerciseVideo("dumbbell-lateral-raise", "Codos ligeramente doblados, sube hasta la altura de los hombros, no más."),
+    "Elevaciones frontales" to ExerciseVideo("dumbbell-front-raise", "Brazos extendidos, sube la barra a la altura de los ojos, sin balancear."),
+    "Pájaros" to ExerciseVideo("dumbbell-reverse-fly", "Codos doblados, abre los brazos por detrás sin arquear la lumbar."),
+    "Face pull" to ExerciseVideo("cable-face-pull", "Tira de la cuerda a la frente con rotación externa y codos altos."),
+    "Curl de bíceps" to ExerciseVideo("barbell-curl", "Codos pegados al tronco, sube la barra sin balancear y baja controlado."),
+    "Curl martillo" to ExerciseVideo("dumbbell-hammer-curl", "Agarre neutro, codos fijos, sube y baja sin mover los hombros."),
+    "Curl concentrado" to ExerciseVideo("dumbbell-concentration-curl", "Codo apoyado en el muslo, sube y baja lento; sin trampa."),
+    "Curl con barra" to ExerciseVideo("barbell-curl", "Codos pegados al tronco, sube la barra sin balancear y baja controlado."),
+    "Extensión de tríceps" to ExerciseVideo("machine-triceps-extension", "Codos estables, extiende los brazos sin arquear la espalda."),
+    "Fondos" to ExerciseVideo("bench-dip", "Codos atrás, baja el cuerpo sin caer los hombros y sube empujando."),
+    "Press francés" to ExerciseVideo("dumbbell-overhead-triceps-extension", "Brazos por detrás de la cabeza, extiende sin romper la muñeca."),
+    "Patada de tríceps" to ExerciseVideo("cable-triceps-pushdown", "Codos fijos, empuja el mangual hacia abajo sin mover los hombros."),
+    "Plancha" to ExerciseVideo("high-plank", "Cuerpo en línea, glúteos y abdomen firmes, respira; no dejes caer la cadera."),
+    "Crunch" to ExerciseVideo("cable-kneeling-crunch", "Rodillas dobladas, lleva el pecho hacia las rodillas sin arrastrar el cuello."),
+    "Elevación de piernas" to ExerciseVideo("hanging-leg-raise", "Lumbar pegada al suelo, sube las piernas sin balancear y baja controlado."),
+    "Russian twist" to ExerciseVideo("russian-twist", "Gira el tronco con los oblicuos, no con los brazos; controla el rango."),
+    "Ab wheel" to ExerciseVideo("ab-wheel-rollout", "Manos en el rueda, extiende controlado sin perder la posición de plancha."),
+    "Burpees" to ExerciseVideo("burpee", "Plancha, flexiona y salta; coordina el salto y las manos sin torcer la espalda."),
+    "Saltar a la cuerda" to ExerciseVideo("jump-rope", "Saltos cortos con las puntas y codos flojos; no saltes con las rodillas rígidas."),
+    "Mountain climbers" to ExerciseVideo("mountain-climber", "Plancha, lleva la rodilla al pecho alternando con la cadera estable."),
+    "Kettlebell swing" to ExerciseVideo("kettlebell-swing", "Cadera atrás, proyecta con los glúteos, no con los brazos; muñecas neutras."),
+    "Pull over" to ExerciseVideo("machine-pullover", "Brazos estirados, lleva la barra por detrás sin dolor de hombro."),
+)
+
+fun videoFor(exerciseName: String): ExerciseVideo? = exerciseVideos[exerciseName]

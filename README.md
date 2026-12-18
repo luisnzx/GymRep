@@ -1,20 +1,40 @@
 # GymTracker
 
-App de gimnasio para Android. Versión actual: **2.5.2** (Firebase Auth).
+App de gimnasio para Android. Versión actual: **2.9.1** (Firebase Auth, sincronización opcional con Firestore, registro por voz en español con Vosk offline, vídeo de ejercicio en overlay y gráficos de progreso).
 
 ## Instalación
 
-1. APK desde la release **v2.5.2** o desde [`apk/GymTracker-2.5.2-buildfix.apk`](apk/GymTracker-2.5.2-buildfix.apk).
+1. APK actual **2.9.1** desde la release [v2.9.1](https://github.com/luisnzx/GymRep/releases/tag/v2.9.1) (adjunto `GymTracker-2.9.1.apk`). Copia local: `apk/GymTracker-2.9.1.apk`. Versiones anteriores: 2.7.1 (`apk/GymTracker-2.7.1-slots.apk`), 2.6.0 (`apk/GymTracker-2.6.0-sync.apk`) y 2.5.2 (`apk/GymTracker-2.5.2-buildfix.apk`).
 2. En Android, permite instalar apps de orígenes desconocidos para la app que estés usando.
 3. Abre el APK y espera a que termine la instalación.
 
 Nota: para el botón de Google hace falta una cuenta Google configurada en el dispositivo. El email/contraseña sigue funcionando sin ella.
 
-SHA-256 del APK actual:
+SHA-256 del APK 2.9.1 (actual):
+
+```text
+30214d5ca3ded3aa77553eafaba09c9b5420726242ed6dc7680225ef13ddc4c0
+```
+
+APK 2.7.1 con campos independientes por serie: `apk/GymTracker-2.7.1-slots.apk`
+
+```text
+69af06b596a76002de1c43fdba745414a3dc84ab4f0a01ae27f9bb7b11ca6ef0
+```
+
+APK 2.6.0 con sincronización y gráficos: `apk/GymTracker-2.6.0-sync.apk`
+
+```text
+1dfd41d27d05570322d9e80264844b9779054b8a5bce87b3b7915d2cb903d56d
+```
+
+APK 2.5.2: `apk/GymTracker-2.5.2-buildfix.apk`
 
 ```text
 6564124d7a6f5c1d5eefe3ae7c960e8c6dcd1abd811c9102dab3e3fbf2e6ccb5
 ```
+
+El APK 2.9.1 pesa unos 107 MB porque incluye el modelo de voz en español (Vosk small) para el reconocimiento offline.
 
 El APK es una build **debug** (con el keystore de debug). Está pensada para uso personal y para que tus amigos la instalen directamente. Si el teléfono bloquea la instalación por firma porque ya había una versión anterior, desinstala esa versión y vuelve a instalar; eso borrará los datos locales de la app en el teléfono.
 
@@ -33,7 +53,7 @@ El botón de Google usa Credential Manager + Firebase Auth. El build lee `app/go
 Estado:
 - Google: configurado con el cliente OAuth tipo web del JSON actual. 2.5.1 ya no muestra error de web client; en el emulador no hay cuenta Google, así que aparece "No credentials available". Con una cuenta Google en el dispositivo debe completarse el flujo, pero no lo he probado con una cuenta real.
 - Email/contraseña: sigue siendo local para no romper cuentas existentes.
-- Firestore/sincronización: no incluido; los datos quedan en la base local y en la copia de seguridad de Android.
+- Firestore/sincronización: incluida para cuentas de Google (ver más abajo). Las cuentas de correo siguen siendo locales.
 
 El JSON actual ya incluye un cliente OAuth tipo web y el build lo usa. Si regeneras el JSON, repite estos pasos:
 1. Project settings > tu app Android > add fingerprint. Añade el SHA-1/256; obténlos con `.\gradlew.bat signingReport` desde la raíz del proyecto.
@@ -44,19 +64,57 @@ Notas:
 - `google-services.json` está en `.gitignore`; no lo subas al repo público.
 - Se usó Firebase BoM 32.7.0 para compatibilidad con Kotlin 1.9.21. BoM 34.12.0 trae Firebase Auth 24.0.1 compilado con metadata Kotlin 2.1 y falla con este proyecto; si quieres 34.x, sube Kotlin y el Compose compiler a 2.x juntos.
 
+## Sincronización con Firestore (solo cuentas de Google)
+
+La app 2.7.0 puede sincronizar las series y el perfil con Firestore cuando el usuario inició sesión con Google. Las cuentas de correo/contraseña siguen siendo locales.
+
+Para usarla:
+
+1. En el proyecto Firebase `gymrep-1be83`, abre **Firestore Database** y crea la base de datos (modo nativo) si aún no existe.
+2. Despliega `firestore.rules` (Firebase Console > Firestore > Reglas, o `firebase deploy --only firestore`). Sin reglas, la app mostrará un error de permiso al sincronizar.
+3. Cierra sesión y vuelve a entrar con Google, o pulsa **Sincronizar ahora** en Perfil.
+
+Qué se sincroniza:
+
+- **Series**: un documento por serie en `users/{uid}/sets`, usando el `syncId` de la app como id del documento. Si un ejercicio no existe en el dispositivo, se crea por nombre. Incluye `repsPerSetCsv` cuando hay repeticiones distintas por serie.
+- **Perfil**: nombre, correo, peso, altura, edad, objetivo y uso de rondas, con `updatedAt`.
+- La primera sincronización descarga todo; después es incremental con 24 h de solape y deduplicación por `syncId`.
+- Las series son append-only: no se sincronizan ediciones ni borrados (la app no permite editar o borrar series).
+
+Limitaciones:
+
+- Solo cuentas de Google (Firebase Auth). Correo/contraseña es local.
+- El perfil es last-write-wins por `updatedAt`. Si editas el perfil en un dispositivo, guarda los cambios antes de sincronizar.
+- Si Firestore no está creado o las reglas no permiten el acceso, la sincronización falla y el error se muestra en Perfil. Los datos locales no se pierden.
+
+## Registro por voz y vídeo de ejercicio
+
+**Registro por voz (2.9.x).** Se puede registrar una serie hablando en español en lugar de escribirla: el micrófono usa Vosk (`vosk-model-small-es-0.42`) empaquetado en la app, así que funciona sin conexión. Al pulsar el micrófono suena una pista de 8 s de silencio y empieza a escuchar; el texto reconocido se interpreta como peso, repeticiones y número de series y se carga en el formulario para que lo revises antes de guardar.
+
+- Necesita el permiso de micrófono; la primera vez la app lo pedirá.
+- El modelo ocupa ~38 MB y explica por qué el APK pesa ~107 MB.
+- Es un reconocedor pequeño y offline: entiende bien frases cortas con peso y repeticiones claras, pero revisa lo que ha entendido antes de guardar.
+
+**Vídeo de ejercicio (2.9.x).** Cada ejercicio abre un overlay con un GIF de la técnica (62 de 63 ejercicios; le falta "Cruce de poleas"). Se reproduce en pantalla sin salir de la app.
+
 ## Qué incluye
 
+- **Registro por voz**: di peso, repeticiones y series en español y la app los convierte en series con Vosk offline.
+- **Vídeo de ejercicio**: overlay GIF de técnica para 62 de 63 ejercicios.
+- **Sincronización opcional con Firebase Firestore**: para cuentas de Google, envía y descarga series y perfil (requiere Firestore y reglas).
+- **Gráficos de progreso**: volumen de las últimas 8 semanas y evolución del mejor peso por ejercicio.
 - Tema oscuro por defecto y modo claro opcional desde Perfil.
 - Tipografías y colores de la interfaz actual: Anton, Manrope y JetBrains Mono; paleta Ink/Ocre/Lima/Hueso.
+- **Repeticiones por serie**: al registrar, cada serie tiene su propio campo ("Serie 1", "Serie 2"...). Cambia "Series" y se ajustan los campos; al añadir series se rellenan con 10. El volumen, el ranking y el progreso suman las repeticiones reales de cada serie.
 - Registro de series con peso, repeticiones y series.
 - **Cuentas**: registro e inicio de sesión con correo y contraseña, o con Google vía Firebase Auth/Credential Manager. El perfil guarda nombre, peso, altura y objetivo, y permite cerrar sesión.
 - **Copia de seguridad**: la base de datos y las preferencias quedan incluidas en la copia de seguridad de Android. Con la copia activada y cuenta de Google, el sistema puede restaurar tus entrenamientos y rangos al reinstalar.
 - **Rango por máquina**: al registrar una serie ves tu posición en ese ejercicio dentro del grupo seleccionado, con los RP de la semana y tu peso máximo.
 - Registro en vivo: la posición se actualiza mientras cambias peso/repeticiones/series, antes de guardar.
 - Rutinas, progreso y una pestaña Ranked con ligas/escuadras por códigos.
-- El cálculo de RP es `peso × repeticiones × series` de la semana, igual que el ranking general.
+- El cálculo de RP es `peso × suma de repeticiones de las series` de la semana (si todas las series tienen el mismo número de repeticiones, equivale a `peso × repeticiones × series`), igual que el ranking general.
 
-Los amigos comparten su código semanal y tú lo agregas al grupo. El ranking es local, por semana y por grupo; los datos de la cuenta quedan guardados en el teléfono y no hay sincronización automática entre dispositivos. Si no hay grupo o nadie más tiene ese ejercicio, la app no inventa una posición: te lo indica.
+Los amigos comparten su código semanal y tú lo agregas al grupo. El ranking es local, por semana y por grupo; con cuenta de Google existe sincronización opcional con Firestore, y las cuentas de correo quedan locales. Si no hay grupo o nadie más tiene ese ejercicio, la app no inventa una posición: te lo indica.
 
 ## Compilar desde cero
 

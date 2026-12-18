@@ -68,9 +68,27 @@ data class WorkoutSetEntity(
     
     // Ranking data
     val isPersonalRecord: Boolean = false,
-    val roundNumber: Int = 1 // If rounds are enabled
+    val roundNumber: Int = 1, // If rounds are enabled
+    val syncId: String = "", // Firestore id; empty for legacy local-only sets
+    val repsPerSetCsv: String = "" // Reps per set, e.g. "8,10,12"; empty means reps × setsCompleted
     
 )
+
+fun parseRepsPerSet(csv: String?): List<Int> =
+    csv?.split(",")?.mapNotNull { it.trim().toIntOrNull() }.orEmpty()
+
+fun formatRepsPerSet(reps: List<Int>): String = reps.joinToString(",")
+
+fun WorkoutSetEntity.totalReps(): Int {
+    val perSet = parseRepsPerSet(repsPerSetCsv)
+    return if (perSet.size == setsCompleted && perSet.isNotEmpty() && perSet.all { it > 0 }) {
+        perSet.sum()
+    } else {
+        (reps ?: 1) * setsCompleted
+    }
+}
+
+fun WorkoutSetEntity.volumeKg(): Long = weightKg.toLong() * totalReps()
 
 // ==================== USAGE LOG ENTITY ====================
 @Entity(tableName = "usage_logs")

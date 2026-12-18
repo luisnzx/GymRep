@@ -37,8 +37,8 @@ android {
         applicationId = "com.example.gymtracker"
         minSdk = 26
         targetSdk = 34
-        versionCode = 18
-                versionName = "2.5.2"
+        versionCode = 26
+                versionName = "2.9.1"
 
         buildConfigField("String", "DEFAULT_WEB_CLIENT_ID", "\"$defaultWebClientID\"")
 
@@ -70,7 +70,7 @@ android {
     }
 
     composeOptions {
-        kotlinCompilerExtensionVersion = "1.5.6"
+        kotlinCompilerExtensionVersion = "1.5.14"
     }
     
     sourceSets {
@@ -133,6 +133,9 @@ dependencies {
     implementation("com.airbnb.android:lottie-compose:6.2.0")
     
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+
+    // Offline Spanish speech recognition
+    implementation("com.alphacephei:vosk-android:0.3.75")
     
     // Testing
     testImplementation("junit:junit:4.13.2")
@@ -150,6 +153,7 @@ dependencies {
     // Firebase Authentication + Credential Manager
     implementation(platform("com.google.firebase:firebase-bom:32.7.0"))
     implementation("com.google.firebase:firebase-auth")
+    implementation("com.google.firebase:firebase-firestore")
     implementation("androidx.credentials:credentials:1.3.0")
     implementation("androidx.credentials:credentials-play-services-auth:1.3.0")
     implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")

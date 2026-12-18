@@ -48,10 +48,13 @@ interface MachineEntityDao {
     suspend fun getMachineById(machineId: Long): MachineEntity?
     
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertMachine(machine: MachineEntity)
+    suspend fun insertMachine(machine: MachineEntity): Long
     
     @Update
     suspend fun updateMachine(machine: MachineEntity)
+
+    @Query("SELECT * FROM machines WHERE name = :name LIMIT 1")
+    suspend fun getMachineByName(name: String): MachineEntity?
 
     @Query("SELECT * FROM machines WHERE category = :category ORDER BY sortOrder ASC")
     suspend fun getMachinesByCategory(category: String): List<MachineEntity>
@@ -160,6 +163,15 @@ interface WorkoutSetEntityDao {
 
     @Query("DELETE FROM workout_sets")
     suspend fun clearAllWorkoutSets()
+
+    @Query("SELECT * FROM workout_sets WHERE userId = :userId AND syncId = :syncId LIMIT 1")
+    suspend fun getSetBySyncId(userId: Long, syncId: String): WorkoutSetEntity?
+
+    @Query("SELECT * FROM workout_sets WHERE userId = :userId ORDER BY date ASC")
+    suspend fun getAllWorkoutSetsForUserAll(userId: Long): List<WorkoutSetEntity>
+
+    @Update
+    suspend fun updateWorkoutSet(workoutSet: WorkoutSetEntity)
 }
 
 /**

@@ -1,0 +1,293 @@
+package com.example.gymtracker.data
+
+import android.content.SharedPreferences
+import com.example.gymtracker.database.GymTrackerDatabase
+import com.example.gymtracker.entities.MachineEntity
+import com.example.gymtracker.entities.WorkoutSetEntity
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.FirebaseFirestoreException
+import com.google.firebase.firestore.SetOptions
+import kotlinx.coroutines.tasks.await
+import java.util.UUID
+
+/**
+ * Syncs the local Room database to Firestore for Google signed-in users.
+ *
+ * Design:
+ * - Workout sets are append-only. Every set gets a stable syncId used as the
+ *   Firestore document id, so the same set is written exactly once and a
+ *   retried write is idempotent.
+ * - Each document stores the machine name/category, not just the local machine
+ *   id, so a second device can create the machine before inserting the set.
+ * - Pulls are incremental with a 24h overlap (duplicates are filtered by
+ *   syncId) and full when there is no watermark or the last sync is old.
+ * - Profile fields are last-write-wins based on a server-side updatedAt
+ *   timestamp. Edits made locally are not overwritten while the profile is dirty.
+ */
+class SyncManager(
+    private val database: GymTrackerDatabase,
+    private val prefs: SharedPreferences
+) {
+    private val db = FirebaseFirestore.getInstance()
+    private val setDao = database.workoutSetDao()
+    private val machineDao = database.machineDao()
+    private val userDao = database.userDao()
+
+    companion object {
+        private const val KEY_LAST_PULL = "sync_last_pull"
+        private const val KEY_LAST_PUSH = "sync_last_push"
+        private const val KEY_LAST_OK = "sync_last_ok"
+        private const val KEY_ERROR = "sync_error"
+        private const val KEY_PROFILE_AT = "sync_profile_at"
+        private const val KEY_PROFILE_DIRTY = "sync_profile_dirty"
+        private const val FULL_SYNC_MS = 30L * 24 * 60 * 60 * 1000
+        private const val OVERLAP_MS = 24L * 60 * 60 * 1000
+        private const val BATCH_SIZE = 400
+    }
+
+    data class Result(
+        val skipped: Boolean = false,
+        val pulledSets: Int = 0,
+        val pushedSets: Int = 0,
+        val profileUpdated: Boolean = false,
+        val error: String? = null
+    ) {
+        val ok: Boolean get() = error == null
+    }
+
+    fun isAvailable(): Boolean = FirebaseAuth.getInstance().currentUser != null
+
+    fun lastSyncMillis(): Long = prefs.getLong(KEY_LAST_OK, 0L)
+
+    fun lastError(): String? = prefs.getString(KEY_ERROR, null)
+
+    /**
+     * Full bidirectional sync. includeProfile=false is used on app start so
+     * editing a profile locally can never be reverted by a stale pull.
+     */
+    suspend fun syncAll(userId: Long, includeProfile: Boolean): Result {
+        val uid = currentUid() ?: return Result(skipped = true)
+        return try {
+            val pulled = pullSets(uid, userId)
+            var profileUpdated = false
+            if (includeProfile) {
+                profileUpdated = pullProfile(uid, userId)
+                pushProfile(uid, userId)
+            }
+            val pushed = pushSets(uid, userId)
+            prefs.edit()
+                .putLong(KEY_LAST_OK, System.currentTimeMillis())
+                .remove(KEY_ERROR)
+                .apply()
+            Result(pulledSets = pulled, pushedSets = pushed, profileUpdated = profileUpdated)
+        } catch (e: Exception) {
+            val message = errorText(e)
+            prefs.edit().putString(KEY_ERROR, message).apply()
+            Result(error = message)
+        }
+    }
+
+    /** Push only, used after logging a set so the rest of the UI stays instant. */
+    suspend fun pushPendingSets(userId: Long): Result {
+        val uid = currentUid() ?: return Result(skipped = true)
+        return try {
+            val pushed = pushSets(uid, userId)
+            prefs.edit()
+                .putLong(KEY_LAST_OK, System.currentTimeMillis())
+                .remove(KEY_ERROR)
+                .apply()
+            Result(pushedSets = pushed)
+        } catch (e: Exception) {
+            val message = errorText(e)
+            prefs.edit().putString(KEY_ERROR, message).apply()
+            Result(error = message)
+        }
+    }
+
+    suspend fun pushProfile(userId: Long): Result {
+        val uid = currentUid() ?: return Result(skipped = true)
+        return try {
+            pushProfile(uid, userId)
+            prefs.edit()
+                .putLong(KEY_LAST_OK, System.currentTimeMillis())
+                .remove(KEY_ERROR)
+                .apply()
+            Result()
+        } catch (e: Exception) {
+            val message = errorText(e)
+            prefs.edit().putString(KEY_ERROR, message).apply()
+            Result(error = message)
+        }
+    }
+
+    private suspend fun pullSets(uid: String, userId: Long): Int {
+        val lastPull = prefs.getLong(KEY_LAST_PULL, 0L)
+        val full = lastPull == 0L || System.currentTimeMillis() - lastPull > FULL_SYNC_MS
+        val start = if (full) 0L else lastPull - OVERLAP_MS
+
+        val snapshot = db.collection("users").document(uid).collection("sets")
+            .whereGreaterThanOrEqualTo("date", start)
+            .get()
+            .await()
+
+        var inserted = 0
+        for (doc in snapshot.documents) {
+            val syncId = doc.getString("syncId") ?: doc.id
+            if (syncId.isBlank()) continue
+            if (setDao.getSetBySyncId(userId, syncId) != null) continue
+
+            val machineName = doc.getString("machineName") ?: continue
+            val weight = doc.getLong("weightKg")?.toInt() ?: continue
+            val existingMachine = machineDao.getMachineByName(machineName)
+            val machineId = if (existingMachine != null) {
+                existingMachine.id
+            } else {
+                machineDao.insertMachine(
+                    MachineEntity(
+                        name = machineName,
+                        category = doc.getString("machineCategory") ?: "Otro",
+                        iconName = doc.getString("machineIcon") ?: "",
+                        sortOrder = 999
+                    )
+                )
+            }
+
+            setDao.insertWorkoutSet(
+                WorkoutSetEntity(
+                    userId = userId,
+                    machineId = machineId,
+                    weightKg = weight,
+                    reps = doc.getLong("reps")?.toInt(),
+                    setsCompleted = (doc.getLong("setsCompleted") ?: 1L).toInt(),
+                    repsPerSetCsv = doc.getString("repsPerSetCsv") ?: "",
+                    date = doc.getLong("date") ?: 0L,
+                    isPersonalRecord = doc.getBoolean("isPersonalRecord") ?: false,
+                    roundNumber = (doc.getLong("roundNumber") ?: 1L).toInt(),
+                    syncId = syncId
+                )
+            )
+            inserted++
+        }
+
+        prefs.edit().putLong(KEY_LAST_PULL, maxOf(lastPull, System.currentTimeMillis())).apply()
+        return inserted
+    }
+
+    private suspend fun pushSets(uid: String, userId: Long): Int {
+        assignMissingSyncIds(userId)
+
+        val lastPush = prefs.getLong(KEY_LAST_PUSH, 0L)
+        val full = lastPush == 0L || System.currentTimeMillis() - lastPush > FULL_SYNC_MS
+        val start = if (full) 0L else lastPush - OVERLAP_MS
+
+        val pending = setDao.getAllWorkoutSetsForUserAll(userId)
+            .filter { it.syncId.isNotEmpty() && it.date >= start }
+            .sortedBy { it.date }
+
+        if (pending.isEmpty()) {
+            prefs.edit().putLong(KEY_LAST_PUSH, maxOf(lastPush, System.currentTimeMillis())).apply()
+            return 0
+        }
+
+        val ref = db.collection("users").document(uid).collection("sets")
+        var written = 0
+        var offset = 0
+        while (offset < pending.size) {
+            val chunk = pending.subList(offset, minOf(offset + BATCH_SIZE, pending.size))
+            val batch = db.batch()
+            for (set in chunk) {
+                val machine = machineDao.getMachineById(set.machineId)
+                val data = HashMap<String, Any>()
+                data["syncId"] = set.syncId
+                data["machineName"] = machine?.name ?: "Ejercicio ${set.machineId}"
+                data["machineCategory"] = machine?.category ?: "Otro"
+                data["machineIcon"] = machine?.iconName ?: ""
+                data["weightKg"] = set.weightKg.toLong()
+                set.reps?.let { data["reps"] = it.toLong() }
+                data["setsCompleted"] = set.setsCompleted.toLong()
+                data["repsPerSetCsv"] = set.repsPerSetCsv
+                data["date"] = set.date
+                data["roundNumber"] = set.roundNumber.toLong()
+                data["isPersonalRecord"] = set.isPersonalRecord
+                data["updatedAt"] = System.currentTimeMillis()
+                batch.set(ref.document(set.syncId), data)
+            }
+            batch.commit().await()
+            written += chunk.size
+            offset += chunk.size
+        }
+
+        prefs.edit().putLong(KEY_LAST_PUSH, maxOf(lastPush, pending.last().date)).apply()
+        return written
+    }
+
+    private suspend fun assignMissingSyncIds(userId: Long) {
+        val legacy = setDao.getAllWorkoutSetsForUserAll(userId).filter { it.syncId.isBlank() }
+        if (legacy.isEmpty()) return
+        for (set in legacy) {
+            setDao.updateWorkoutSet(set.copy(syncId = UUID.randomUUID().toString()))
+        }
+    }
+
+    private suspend fun pullProfile(uid: String, userId: Long): Boolean {
+        if (prefs.getBoolean(KEY_PROFILE_DIRTY, false)) return false
+        val snapshot = db.collection("users").document(uid).get().await()
+        if (!snapshot.exists()) return false
+
+        val serverAt = snapshot.getLong("updatedAt") ?: 0L
+        if (serverAt <= prefs.getLong(KEY_PROFILE_AT, 0L)) return false
+
+        val local = userDao.getUserById(userId) ?: return false
+        val updated = local.copy(
+            name = snapshot.getString("name") ?: local.name,
+            phone = snapshot.getString("phone") ?: local.phone,
+            heightCm = snapshot.getLong("heightCm")?.toInt() ?: local.heightCm,
+            weightKg = snapshot.getDouble("weightKg") ?: local.weightKg,
+            age = snapshot.getLong("age")?.toInt() ?: local.age,
+            fitnessGoal = snapshot.getString("fitnessGoal") ?: local.fitnessGoal,
+            avatarUrl = snapshot.getString("avatarUrl") ?: local.avatarUrl,
+            useRoundsSystem = snapshot.getBoolean("useRoundsSystem") ?: local.useRoundsSystem
+        )
+        userDao.updateUser(updated)
+        prefs.edit().putLong(KEY_PROFILE_AT, serverAt).apply()
+        return true
+    }
+
+    private suspend fun pushProfile(uid: String, userId: Long) {
+        val user = userDao.getUserById(userId) ?: return
+        val data = HashMap<String, Any>()
+        data["name"] = user.name
+        data["email"] = user.email
+        data["provider"] = user.provider
+        data["phone"] = user.phone ?: ""
+        user.heightCm?.let { data["heightCm"] = it.toLong() }
+        user.weightKg?.let { data["weightKg"] = it }
+        user.age?.let { data["age"] = it.toLong() }
+        data["fitnessGoal"] = user.fitnessGoal ?: ""
+        data["avatarUrl"] = user.avatarUrl ?: ""
+        data["useRoundsSystem"] = user.useRoundsSystem
+        data["updatedAt"] = System.currentTimeMillis()
+
+        db.collection("users").document(uid).set(data, SetOptions.merge()).await()
+        prefs.edit()
+            .putLong(KEY_PROFILE_AT, System.currentTimeMillis())
+            .putBoolean(KEY_PROFILE_DIRTY, false)
+            .apply()
+    }
+
+    private fun currentUid(): String? = FirebaseAuth.getInstance().currentUser?.uid
+
+    private fun errorText(e: Exception): String {
+        return when (e) {
+            is FirebaseFirestoreException -> when (e.code) {
+                FirebaseFirestoreException.Code.PERMISSION_DENIED ->
+                    "Permiso denegado en Firestore. Activa Firestore en Firebase y despliega las reglas de seguridad."
+                FirebaseFirestoreException.Code.UNAVAILABLE ->
+                    "Sin conexión con Firestore. Revisa tu internet e inténtalo otra vez."
+                else -> "Error de Firestore (${e.code}): ${e.message?.takeIf { it.length < 140 } ?: "sin detalle"}"
+            }
+            else -> e.message?.takeIf { it.length < 160 } ?: "No se pudo sincronizar."
+        }
+    }
+}

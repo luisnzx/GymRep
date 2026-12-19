@@ -1,54 +1,439 @@
 <!doctype html>
-<html lang="es">
+<html lang="es" data-lang="es">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>GymTracker — beta</title>
+<title>GymTracker — registra tu entreno y ver tu progreso</title>
+<meta name="description" content="App Android beta para registrar series, peso y rutinas, con plan y progreso. Gratis, sin anuncios, APK directo.">
+<meta name="theme-color" content="#0B0C09">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=JetBrains+Mono:wght@400;700&family=Manrope:wght@400;600;800&display=swap" rel="stylesheet">
+<script>
+  try {
+    var saved = localStorage.getItem('gt-lang');
+    if (saved === 'en' || saved === 'es') document.documentElement.lang = saved;
+  } catch (e) {}
+</script>
 <style>
-  :root { --bg:#12140e; --card:#1b1d17; --text:#f2ede4; --muted:#a7ab9c; --accent:#ff6b35; --lime:#d8ff3e; }
-  * { box-sizing:border-box; }
-  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.6 Manrope, system-ui, Segoe UI, Roboto, sans-serif; }
-  main { max-width:760px; margin:0 auto; padding:40px 20px 64px; }
-  h1 { font-size:2rem; line-height:1.1; margin:0 0 8px; letter-spacing:-.5px; }
-  h2 { font-size:1.1rem; margin:32px 0 8px; }
-  p, li { color:var(--muted); }
-  strong { color:var(--text); }
-  .tag { display:inline-block; font-size:.75rem; letter-spacing:.08em; text-transform:uppercase; color:var(--lime); border:1px solid #353d14; padding:4px 8px; border-radius:999px; }
-  .card { background:var(--card); border:1px solid #2a2d24; border-radius:14px; padding:18px 20px; margin:18px 0; }
-  .btn { display:inline-block; background:var(--accent); color:#1a0c07; font-weight:700; text-decoration:none; padding:12px 18px; border-radius:10px; }
-  .muted { color:var(--muted); font-size:.9rem; }
-  a { color:var(--lime); }
-  code { background:#0b0c09; padding:1px 5px; border-radius:4px; }
+  :root {
+    --bg: #0B0C09;
+    --surface: #12140E;
+    --text: #F2EDE4;
+    --muted: #A7AB9C;
+    --line: #2A2D24;
+    --orange: #FF6B35;
+    --lime: #D8FF3E;
+    --radius: 14px;
+    --wrap: min(1200px, 100% - 48px);
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 400 16px/1.6 Manrope, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  img { max-width: 100%; display: block; }
+  a { color: inherit; }
+  ::selection { background: var(--lime); color: #0B0C09; }
+  .wrap { width: var(--wrap); margin-inline: auto; }
+  .skip {
+    position: absolute; left: 16px; top: -60px; z-index: 20;
+    background: var(--lime); color: #0B0C09; padding: 10px 14px;
+    font-weight: 800; text-decoration: none; border-radius: 0 0 8px 8px;
+  }
+  .skip:focus { top: 0; }
+  :focus-visible { outline: 2px solid var(--lime); outline-offset: 3px; }
+
+  .nav {
+    width: var(--wrap); margin-inline: auto;
+    display: flex; align-items: center; justify-content: space-between; gap: 20px;
+    padding: 20px 0;
+  }
+  .brand {
+    font-family: Anton, Impact, sans-serif; font-size: 1.35rem; letter-spacing: .02em;
+    text-decoration: none; line-height: 1; text-transform: uppercase;
+  }
+  .nav-right { display: flex; align-items: center; gap: 14px; }
+  .beta-tag {
+    font-family: "JetBrains Mono", monospace; font-size: 10px; font-weight: 700;
+    letter-spacing: .14em; text-transform: uppercase;
+    color: var(--lime); border: 1px solid #353d14; padding: 6px 9px; border-radius: 999px;
+  }
+  .lang { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
+  .lang button {
+    appearance: none; border: 0; background: transparent; color: var(--muted);
+    font: 700 11px/1 "JetBrains Mono", monospace; letter-spacing: .08em;
+    padding: 11px 13px; cursor: pointer; min-height: 44px;
+  }
+  .lang button[aria-pressed="true"] { background: var(--lime); color: #0B0C09; }
+  .lang button + button { border-left: 1px solid var(--line); }
+
+  .hero {
+    width: var(--wrap); margin-inline: auto;
+    display: grid; grid-template-columns: 1.05fr .95fr; gap: 56px;
+    align-items: center; padding: 48px 0 64px;
+  }
+  .eyebrow {
+    font: 700 11px/1.4 "JetBrains Mono", monospace; letter-spacing: .16em;
+    text-transform: uppercase; color: var(--lime); margin: 0 0 18px;
+  }
+  h1 {
+    font-family: Anton, Impact, sans-serif; font-weight: 400;
+    font-size: clamp(2.9rem, 6vw, 5.4rem); line-height: .94; letter-spacing: -.015em;
+    margin: 0 0 24px; text-transform: uppercase;
+  }
+  .lede { margin: 0 0 28px; max-width: 46ch; color: var(--muted); font-size: 1.06rem; }
+  .actions { display: flex; flex-wrap: wrap; gap: 12px; margin: 0 0 18px; }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-height: 48px; padding: 13px 20px; border-radius: 10px;
+    font-weight: 800; text-decoration: none; font-size: .98rem;
+    border: 1px solid transparent; cursor: pointer;
+    transition: transform .16s ease, background-color .16s ease, color .16s ease, border-color .16s ease;
+  }
+  .btn.primary { background: var(--orange); color: #1A0C07; }
+  .btn.ghost { background: transparent; color: var(--text); border-color: var(--line); }
+  .btn:hover { transform: translateY(1px); }
+  .btn:active { transform: translateY(0); }
+  .btn.lime { background: var(--lime); color: #0B0C09; }
+  .meta { margin: 0; color: var(--muted); font: 400 12px/1.5 "JetBrains Mono", monospace; letter-spacing: .02em; }
+
+  .shot { display: flex; justify-content: center; }
+  .phone {
+    width: min(100%, 300px);
+    border: 1px solid var(--line); border-radius: 28px; overflow: hidden;
+    background: var(--surface);
+  }
+  .phone-bar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 14px; border-bottom: 1px solid var(--line);
+    font: 700 9px/1 "JetBrains Mono", monospace; letter-spacing: .14em; color: var(--muted);
+  }
+  .phone-bar .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--lime); }
+  .phone img { width: 100%; height: auto; }
+
+  .facts {
+    list-style: none; margin: 0; padding: 22px 0 0; border-top: 1px solid var(--line);
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px;
+  }
+  .facts li {
+    font: 700 11px/1.4 "JetBrains Mono", monospace; letter-spacing: .12em;
+    text-transform: uppercase; color: var(--muted);
+  }
+  .facts li strong { display: block; color: var(--text); font-size: 13px; letter-spacing: .04em; }
+
+  section { padding: 96px 0; }
+  .statement { padding: 120px 0; }
+  .statement h2, .features h2, .testers h2 {
+    font-family: Anton, Impact, sans-serif; font-weight: 400;
+    font-size: clamp(2.1rem, 4.4vw, 4rem); line-height: 1; letter-spacing: -.01em;
+    text-transform: uppercase; margin: 0 0 24px; max-width: 20ch;
+  }
+  .statement h2 mark, .testers h2 mark { background: var(--lime); color: #0B0C09; padding: 0 .12em; }
+  .statement p { max-width: 58ch; color: var(--muted); margin: 0; font-size: 1.08rem; }
+
+  .features { border-top: 1px solid var(--line); }
+  .features .head { margin-bottom: 44px; }
+  .features .grid { display: grid; grid-template-columns: repeat(12, 1fr); gap: 32px 24px; }
+  .feature { border-top: 1px solid var(--line); padding-top: 20px; }
+  .feature .num {
+    font: 700 11px/1 "JetBrains Mono", monospace; letter-spacing: .14em;
+    color: var(--orange); margin: 0 0 22px;
+  }
+  .feature h3 {
+    font-family: Anton, Impact, sans-serif; font-weight: 400; text-transform: uppercase;
+    font-size: clamp(1.5rem, 2.4vw, 2.1rem); line-height: 1; margin: 0 0 14px; letter-spacing: .005em;
+  }
+  .feature p { margin: 0; color: var(--muted); max-width: 42ch; }
+  .f1 { grid-column: span 7; }
+  .f2 { grid-column: span 5; }
+  .f3 { grid-column: span 12; }
+  .f3 p { max-width: 70ch; }
+
+  .testers { background: var(--lime); color: #0B0C09; padding: 96px 0; }
+  .testers .eyebrow { color: #2a3310; }
+  .testers h2 { color: #0B0C09; max-width: 22ch; }
+  .testers p { max-width: 62ch; color: #22290f; margin: 0 0 32px; font-size: 1.08rem; }
+  .steps { list-style: none; margin: 0 0 36px; padding: 0; display: grid; gap: 14px; max-width: 70ch; }
+  .steps li { display: grid; grid-template-columns: 44px 1fr; gap: 16px; align-items: start; font-weight: 700; }
+  .steps li span {
+    font: 700 11px/1 "JetBrains Mono", monospace; letter-spacing: .1em;
+    border: 1px solid #2a3310; border-radius: 999px; padding: 9px 0; text-align: center;
+  }
+  .testers .actions { margin: 0; }
+  .testers .btn.primary { background: #0B0C09; color: var(--lime); }
+  .testers .btn.ghost { background: transparent; color: #0B0C09; border-color: #2a3310; }
+  .testers .note { margin: 24px 0 0; font: 400 12px/1.6 "JetBrains Mono", monospace; color: #2c3414; }
+
+  footer { border-top: 1px solid var(--line); padding: 48px 0 64px; }
+  .foot-grid { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 32px; }
+  .foot-grid p { color: var(--muted); margin: 12px 0 0; max-width: 38ch; }
+  .foot-grid h2 { font: 700 11px/1.4 "JetBrains Mono", monospace; letter-spacing: .14em; text-transform: uppercase; color: var(--text); margin: 0 0 12px; }
+  .foot-grid ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+  .foot-grid a { color: var(--muted); text-decoration: none; }
+  .foot-grid a:hover { color: var(--lime); }
+  .credit { margin: 36px 0 0; color: var(--muted); font-size: 12px; }
+
+  @media (max-width: 940px) {
+    .hero { grid-template-columns: 1fr; gap: 40px; padding-top: 32px; }
+    .shot { order: 2; }
+    .phone { width: min(78%, 300px); }
+    .facts { grid-template-columns: 1fr; gap: 12px; }
+    .f1, .f2, .f3 { grid-column: span 12; }
+    .foot-grid { grid-template-columns: 1fr 1fr; }
+  }
+  @media (max-width: 620px) {
+    .nav { flex-wrap: wrap; gap: 12px; }
+    .beta-tag { display: none; }
+    section { padding: 72px 0; }
+    .statement { padding: 88px 0; }
+    .testers { padding: 72px 0; }
+    .foot-grid { grid-template-columns: 1fr; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    * { transition: none !important; animation: none !important; }
+  }
 </style>
 </head>
-<body>
-<main>
-  <span class="tag">Beta · free</span>
-  <h1>Entrena, registra y progresa.</h1>
-  <p>GymTracker es una app simple para registrar series, peso y rutinas, y ver tu progreso. Estoy buscando testers para usarla 2 semanas y mejorarla con feedback real.</p>
+<body id="top">
+<a class="skip" href="#main" data-i18n="skip">Saltar al contenido</a>
 
-  <div class="card">
-    <p><strong>Prueba la beta</strong></p>
-    <p><a class="btn" href="https://github.com/luisnzx/GymRep/releases/latest">Bajar el APK de beta</a></p>
-    <p class="muted">Android 8 o superior. Es una build de beta: puede tener errores. Back up antes de cambiar de versión.</p>
+<header class="nav">
+  <a class="brand" href="#top" aria-label="GymTracker">GymTracker</a>
+  <div class="nav-right">
+    <span class="beta-tag" data-i18n="beta">Beta</span>
+    <div class="lang" role="group" aria-label="Idioma / Language">
+      <button type="button" data-lang-btn="es" aria-pressed="true">ES</button>
+      <button type="button" data-lang-btn="en" aria-pressed="false">EN</button>
+    </div>
   </div>
+</header>
 
-  <h2>Cómo probar</h2>
-  <ol>
-    <li>Abre el APK y permite instalar apps de tu navegador/gestor de archivos si Android lo pide.</li>
-    <li>Abre la app, crea cuenta (correo o Google) y responde el plan corto.</li>
-    <li>Registra una sesión real (aunque sea un ejercicio y una serie).</li>
-    <li>Usa 2 semanas y intenta al menos 3 sesiones.</li>
-    <li>Envíame feedback: dispositivo, versión de Android, qué hiciste, qué pasó y qué esperabas.</li>
-  </ol>
+<main id="main">
+  <section class="hero" aria-labelledby="hero-title">
+    <div class="copy">
+      <p class="eyebrow" data-i18n="eyebrow">App Android · Beta · Gratis</p>
+      <h1 id="hero-title" data-i18n="h1">Registra tu entreno.<br>Ve tu progreso.</h1>
+      <p class="lede" data-i18n="lede">Un registro rápido de series, peso y rutinas, con un plan para tu objetivo y progreso que se puede leer. Sin suscripción y sin anuncios.</p>
+      <div class="actions">
+        <a class="btn primary" href="https://github.com/luisnzx/GymRep/releases/latest" data-i18n="download">Bajar el beta</a>
+        <a class="btn ghost" href="#testers" data-i18n="tester">Quiero probar</a>
+      </div>
+      <p class="meta" data-i18n="meta">Android 8+ · APK directo · sin espera</p>
+    </div>
+    <div class="shot">
+      <div class="phone">
+        <div class="phone-bar"><span>GymTracker</span><span class="dot" aria-hidden="true"></span></div>
+        <img id="appShot" src="beta/screenshot.webp" alt="Pantalla de inicio de sesión de GymTracker">
+      </div>
+    </div>
+  </section>
 
-  <div class="card">
-    <p><strong>Feedback y acceso</strong></p>
-    <p>Si quieres ser tester, escribe a <a href="https://github.com/luisnzx/GymRep/issues">abrir un issue</a> o al canal [Discord/Telegram/WhatsApp]. Incluye tu correo o cuenta de Google para invitarte.</p>
-  </div>
+  <ul class="wrap facts" aria-label="Características / Facts">
+    <li><strong>Gratis</strong>Sin suscripción</li>
+    <li><strong>Sin anuncios</strong>Ni seguimiento publicitario</li>
+    <li><strong>Android 8+</strong>APK directo</li>
+  </ul>
 
-  <h2>Notas</h2>
-  <p class="muted">App independiente, no afiliada a Google ni a ningún gimnasio. Los datos se guardan en el teléfono y, si activas la sincronización, en Firebase. No tiene anuncios. Política de privacidad y términos: <a href="privacy.html">privacy</a> · <a href="terms.html">terms</a>.</p>
+  <section class="statement" aria-labelledby="statement-title">
+    <div class="wrap">
+      <p class="eyebrow" data-i18n="statementEyebrow">El punto</p>
+      <h2 id="statement-title" data-i18n="statementH2">Registrar debería ser lo <mark>último</mark> que pienses en el gimnasio.</h2>
+      <p data-i18n="statementP">Un par de toques y la serie queda guardada. GymTracker guarda el peso, las repeticiones y el plan para que no tengas que recordarlos.</p>
+    </div>
+  </section>
+
+  <section class="features" aria-labelledby="features-title">
+    <div class="wrap">
+      <div class="head">
+        <p class="eyebrow" data-i18n="featuresEyebrow">Lo que hace</p>
+        <h2 id="features-title" data-i18n="featuresH2">Poca fricción. Mucho dato.</h2>
+      </div>
+      <div class="grid">
+        <article class="feature f1">
+          <p class="num">01</p>
+          <h3 data-i18n="f1t">Registro rápido</h3>
+          <p data-i18n="f1p">Series, repeticiones, peso y voz en español. Lo esencial, con controles grandes y sin campos vacíos.</p>
+        </article>
+        <article class="feature f2">
+          <p class="num">02</p>
+          <h3 data-i18n="f2t">Un plan para tu objetivo</h3>
+          <p data-i18n="f2p">Dime qué quieres lograr y cuántos días entrena; la app arma la rutina y el foco.</p>
+        </article>
+        <article class="feature f3">
+          <p class="num">03</p>
+          <h3 data-i18n="f3t">Progreso que se lee</h3>
+          <p data-i18n="f3p">Historial, gráficos y rangos sin ruido. Ver tu progreso no debería ser un trabajo.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="testers" id="testers" aria-labelledby="testers-title">
+    <div class="wrap">
+      <p class="eyebrow" data-i18n="testersEyebrow">Beta</p>
+      <h2 id="testers-title" data-i18n="testersH2">Dos semanas. Tres sesiones.</h2>
+      <p data-i18n="testersP">Queremos que la uses en un gimnasio real. Crea cuenta, responde el plan y registra al menos tres sesiones; después cuéntanos qué funciona y qué estorba.</p>
+      <ol class="steps">
+        <li><span aria-hidden="true">01</span><span data-i18n="step1">Crea cuenta y responde el plan corto.</span></li>
+        <li><span aria-hidden="true">02</span><span data-i18n="step2">Registra tres sesiones reales.</span></li>
+        <li><span aria-hidden="true">03</span><span data-i18n="step3">Envíanos qué falló y qué estiró.</span></li>
+      </ol>
+      <div class="actions">
+        <a class="btn primary" href="https://github.com/luisnzx/GymRep/issues/new" data-i18n="cta">Pedir acceso</a>
+        <a class="btn ghost" href="https://github.com/luisnzx/GymRep/releases/latest" data-i18n="download2">Bajar el beta</a>
+      </div>
+      <p class="note" data-i18n="note">Build beta · APK directo · datos en el teléfono (y en Firebase si activas la sincronización).</p>
+    </div>
+  </section>
 </main>
+
+<footer>
+  <div class="wrap">
+    <div class="foot-grid">
+      <div>
+        <a class="brand" href="#top" aria-label="GymTracker">GymTracker</a>
+        <p data-i18n="footerText">App independiente. No afiliada a Google ni a ningún gimnasio.</p>
+      </div>
+      <div>
+        <h2>Beta</h2>
+        <ul>
+          <li><a href="https://github.com/luisnzx/GymRep/releases/latest" data-i18n="dl">Bajar el beta</a></li>
+          <li><a href="https://github.com/luisnzx/GymRep/issues/new" data-i18n="feedback">Feedback</a></li>
+          <li><a href="https://github.com/luisnzx/GymRep">GitHub</a></li>
+        </ul>
+      </div>
+      <div>
+        <h2>Legal</h2>
+        <ul>
+          <li><a href="privacy.html" data-i18n="privacy">Privacidad</a></li>
+          <li><a href="terms.html" data-i18n="terms">Términos</a></li>
+          <li><a href="licenses.html" data-i18n="licenses">Licencias</a></li>
+          <li><a href="delete-account.html" data-i18n="delete">Eliminar cuenta</a></li>
+        </ul>
+      </div>
+    </div>
+    <p class="credit" data-i18n="credit">Captura de pantalla: build beta de GymTracker.</p>
+  </div>
+</footer>
+
+<script>
+  const I18N = {
+    es: {
+      skip: "Saltar al contenido",
+      title: "GymTracker — registra tu entreno y ver tu progreso",
+      description: "App Android beta para registrar series, peso y rutinas, con plan y progreso. Gratis, sin anuncios, APK directo.",
+      beta: "Beta",
+      eyebrow: "App Android · Beta · Gratis",
+      h1: "Registra tu entreno.<br>Ve tu progreso.",
+      lede: "Un registro rápido de series, peso y rutinas, con un plan para tu objetivo y progreso que se puede leer. Sin suscripción y sin anuncios.",
+      download: "Bajar el beta",
+      download2: "Bajar el beta",
+      tester: "Quiero probar",
+      meta: "Android 8+ · APK directo · sin espera",
+      statementEyebrow: "El punto",
+      statementH2: "Registrar debería ser lo <mark>último</mark> que pienses en el gimnasio.",
+      statementP: "Un par de toques y la serie queda guardada. GymTracker guarda el peso, las repeticiones y el plan para que no tengas que recordarlos.",
+      featuresEyebrow: "Lo que hace",
+      featuresH2: "Poca fricción. Mucho dato.",
+      f1t: "Registro rápido",
+      f1p: "Series, repeticiones, peso y voz en español. Lo esencial, con controles grandes y sin campos vacíos.",
+      f2t: "Un plan para tu objetivo",
+      f2p: "Dime qué quieres lograr y cuántos días entrena; la app arma la rutina y el foco.",
+      f3t: "Progreso que se lee",
+      f3p: "Historial, gráficos y rangos sin ruido. Ver tu progreso no debería ser un trabajo.",
+      testersEyebrow: "Beta",
+      testersH2: "Dos semanas. Tres sesiones.",
+      testersP: "Queremos que la uses en un gimnasio real. Crea cuenta, responde el plan y registra al menos tres sesiones; después cuéntanos qué funciona y qué estorba.",
+      step1: "Crea cuenta y responde el plan corto.",
+      step2: "Registra tres sesiones reales.",
+      step3: "Envíanos qué falló y qué estiró.",
+      cta: "Pedir acceso",
+      note: "Build beta · APK directo · datos en el teléfono (y en Firebase si activas la sincronización).",
+      footerText: "App independiente. No afiliada a Google ni a ningún gimnasio.",
+      dl: "Bajar el beta",
+      feedback: "Feedback",
+      privacy: "Privacidad",
+      terms: "Términos",
+      licenses: "Licencias",
+      delete: "Eliminar cuenta",
+      credit: "Captura de pantalla: build beta de GymTracker.",
+      shotAlt: "Pantalla de inicio de sesión de GymTracker"
+    },
+    en: {
+      skip: "Skip to content",
+      title: "GymTracker — log your workout and see your progress",
+      description: "Free Android beta app for logging sets, weight and routines, with a plan and progress. No subscription, no ads, direct APK.",
+      beta: "Beta",
+      eyebrow: "Android app · Beta · Free",
+      h1: "Log your workout.<br>See your progress.",
+      lede: "A fast log for sets, weight and routines, with a plan for your goal and progress you can actually read. No subscription, no ads.",
+      download: "Download the beta",
+      download2: "Download the beta",
+      tester: "Become a tester",
+      meta: "Android 8+ · direct APK · no waiting list",
+      statementEyebrow: "The point",
+      statementH2: "Logging should be the <mark>last</mark> thing you think about at the gym.",
+      statementP: "A couple of taps and the set is saved. GymTracker keeps the weight, reps and plan so you don't have to remember them.",
+      featuresEyebrow: "What it does",
+      featuresH2: "Little friction. Real data.",
+      f1t: "Fast logging",
+      f1p: "Sets, reps, weight and Spanish voice. The essentials, with big controls and no empty fields.",
+      f2t: "A plan for your goal",
+      f2p: "Tell it what you want to train and how many days a week; it builds the routine and the focus.",
+      f3t: "Progress you can read",
+      f3p: "History, charts and ranks without noise. Checking your progress shouldn't be a job.",
+      testersEyebrow: "Beta",
+      testersH2: "Two weeks. Three sessions.",
+      testersP: "We want you using it in a real gym. Create an account, answer the short plan and log at least three sessions; then tell us what works and what gets in the way.",
+      step1: "Create an account and answer the short plan.",
+      step2: "Log three real sessions.",
+      step3: "Tell us what broke and what got in the way.",
+      cta: "Request access",
+      note: "Beta build · direct APK · data on the phone (and Firebase if you turn on sync).",
+      footerText: "Independent app. Not affiliated with Google or any gym.",
+      dl: "Download the beta",
+      feedback: "Feedback",
+      privacy: "Privacy",
+      terms: "Terms",
+      licenses: "Licenses",
+      delete: "Delete account",
+      credit: "Screenshot: GymTracker beta build.",
+      shotAlt: "GymTracker login screen"
+    }
+  };
+
+  function applyLang(lang) {
+    const dict = I18N[lang] || I18N.es;
+    document.documentElement.lang = lang;
+    document.documentElement.dataset.lang = lang;
+    document.title = dict.title;
+    const meta = document.querySelector('meta[name="description"]');
+    if (meta) meta.setAttribute("content", dict.description);
+    document.querySelectorAll("[data-i18n]").forEach(function (el) {
+      const value = dict[el.getAttribute("data-i18n")];
+      if (value != null) el.innerHTML = value;
+    });
+    const shot = document.getElementById("appShot");
+    if (shot) shot.alt = dict.shotAlt;
+    document.querySelectorAll("[data-lang-btn]").forEach(function (btn) {
+      btn.setAttribute("aria-pressed", String(btn.getAttribute("data-lang-btn") === lang));
+    });
+    try { localStorage.setItem("gt-lang", lang); } catch (e) {}
+  }
+
+  document.addEventListener("DOMContentLoaded", function () {
+    const initial = (document.documentElement.lang === "en") ? "en" : "es";
+    applyLang(initial);
+    document.querySelectorAll("[data-lang-btn]").forEach(function (btn) {
+      btn.addEventListener("click", function () { applyLang(btn.getAttribute("data-lang-btn")); });
+    });
+  });
+</script>
 </body>
 </html>

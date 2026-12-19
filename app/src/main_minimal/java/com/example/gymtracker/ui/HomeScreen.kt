@@ -54,6 +54,8 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -258,8 +260,7 @@ fun HomeScreen(
                         NavigationBarItem(selected = tab == 1, onClick = { tab = 1 }, icon = { Icon(Icons.Default.FitnessCenter, null) }, label = { Text(localized("Ejercicios"), fontSize = 10.sp, maxLines = 1, softWrap = false) })
                         NavigationBarItem(selected = tab == 2, onClick = { tab = 2 }, icon = { Icon(Icons.Default.CalendarMonth, null) }, label = { Text(localized("Rutinas"), fontSize = 10.sp, maxLines = 1, softWrap = false) })
                         NavigationBarItem(selected = tab == 3, onClick = { tab = 3 }, icon = { Icon(Icons.Default.BarChart, null) }, label = { Text(localized("Progreso"), fontSize = 10.sp, maxLines = 1, softWrap = false) })
-                        NavigationBarItem(selected = tab == 4, onClick = { tab = 4 }, icon = { Icon(Icons.Default.EmojiEvents, null) }, label = { Text(if (LocalAppLanguage.current == AppLanguage.ENGLISH) localized("Ranked") else "Posiciones", fontSize = 10.sp, maxLines = 1, softWrap = false) })
-                        NavigationBarItem(selected = tab == 5, onClick = { tab = 5 }, icon = { Icon(Icons.Default.Person, null) }, label = { Text(localized("Perfil"), fontSize = 10.sp, maxLines = 1, softWrap = false) })
+                        NavigationBarItem(selected = tab == 4, onClick = { tab = 4 }, icon = { Icon(Icons.Default.Person, null) }, label = { Text(localized("Perfil"), fontSize = 10.sp, maxLines = 1, softWrap = false) })
                     }
                 }) { padding ->
                     Box(Modifier.fillMaxSize().padding(padding)) {
@@ -267,9 +268,8 @@ fun HomeScreen(
                             0 -> HomeTab(database, userId, userName, currentUser, syncManager)
                             1 -> ExercisesTab(database, userId, userName, syncManager)
                             2 -> RoutinesTab(database, userId, userName, syncManager)
-                            3 -> ProgressTab(database, userId)
-                            4 -> RankedTab(database, prefs, userId, userName)
-                            5 -> ProfileTab(database, darkTheme, prefs, userId, userName, onLogout, syncManager, onEditPlan = { showPlanEditor = true }, onDeleteAccount = onDeleteAccount, onLanguageChange = { appLanguage = it; prefs.edit().putString("app_language", it.code).apply() }, designTheme = designTheme, onThemeChange = { enabled -> darkTheme = enabled }, onDesignChange = { d -> designTheme = d; prefs.edit().putString("design_theme", d.pref).apply() })
+                            3 -> ProgressTab(database, prefs, userId, userName)
+                            4 -> ProfileTab(database, darkTheme, prefs, userId, userName, onLogout, syncManager, onEditPlan = { showPlanEditor = true }, onDeleteAccount = onDeleteAccount, onLanguageChange = { appLanguage = it; prefs.edit().putString("app_language", it.code).apply() }, designTheme = designTheme, onThemeChange = { enabled -> darkTheme = enabled }, onDesignChange = { d -> designTheme = d; prefs.edit().putString("design_theme", d.pref).apply() })
                         }
                     }
                 }
@@ -1197,10 +1197,14 @@ private fun RankedTab(
 }
 
 @Composable
+@OptIn(ExperimentalMaterial3Api::class)
 private fun ProgressTab(
     database: GymTrackerDatabase,
-    userId: Long
+    prefs: android.content.SharedPreferences,
+    userId: Long,
+    userName: String
 ) {
+    var showRanked by remember { mutableStateOf(false) }
     val machines by database.machineDao().getAllMachines().observeAsState(emptyList())
     val allSets by produceState<List<WorkoutSetEntity>>(initialValue = emptyList(), database, userId) {
         value = database.workoutSetDao().getAllWorkoutSetsForUser(userId)
@@ -1243,11 +1247,16 @@ private fun ProgressTab(
 
     LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item {
-            Text(localized("Progreso"), style = androidx.compose.material3.MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-            Text(localized("Volumen total, series y evolución de tus ejercicios."),
-                style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
-                color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(localized("Progreso"), style = androidx.compose.material3.MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                Text(localized("Volumen total, series y evolución de tus ejercicios."),
+                    style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                    color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                TextButton(onClick = { showRanked = true }) {
+                    Text(if (LocalAppLanguage.current == AppLanguage.ENGLISH) "Ranked" else "Posiciones")
+                }
+            }
         }
         item {
             Card(
@@ -1403,6 +1412,12 @@ private fun ProgressTab(
                 style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
                 color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
             )
+        }
+    }
+
+    if (showRanked) {
+        ModalBottomSheet(onDismissRequest = { showRanked = false }) {
+            RankedTab(database, prefs, userId, userName)
         }
     }
 }

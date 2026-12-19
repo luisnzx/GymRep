@@ -1,0 +1,380 @@
+[
+ [
+  "Sentadilla con barra",
+  "Piernas",
+  "squat",
+  "Piernas y glúteos"
+ ],
+ [
+  "Sentadilla búlgara",
+  "Piernas",
+  "squat",
+  "Cuádriceps y estabilidad"
+ ],
+ [
+  "Zancadas",
+  "Piernas",
+  "squat",
+  "Piernas y glúteos"
+ ],
+ [
+  "Prensa de piernas",
+  "Piernas",
+  "leg_press",
+  "Cuádriceps y glúteos"
+ ],
+ [
+  "Hack squat en máquina",
+  "Piernas",
+  "machine_hack_squat",
+  "Máquina · cuádriceps y glúteos"
+ ],
+ [
+  "Sentadilla en Smith",
+  "Piernas",
+  "machine_smith_squat",
+  "Máquina Smith · cuádriceps y glúteos"
+ ],
+ [
+  "Curl femoral",
+  "Piernas",
+  "leg_curl",
+  "Isquios y glúteos"
+ ],
+ [
+  "Curl femoral sentado",
+  "Piernas",
+  "machine_seated_curl",
+  "Máquina · isquiotibiales"
+ ],
+ [
+  "Extensión de cuádriceps",
+  "Piernas",
+  "machine_leg_extension",
+  "Máquina · cuádriceps"
+ ],
+ [
+  "Aductores en máquina",
+  "Piernas",
+  "machine_adductor",
+  "Máquina · cara interna del muslo"
+ ],
+ [
+  "Abductores en máquina",
+  "Piernas",
+  "machine_abductor",
+  "Máquina · glúteo medio"
+ ],
+ [
+  "Gemelos en prensa",
+  "Piernas",
+  "machine_standing_calf",
+  "Máquina de prensa · pantorrillas"
+ ],
+ [
+  "Gemelos sentado con mancuerna",
+  "Piernas",
+  "machine_seated_calf",
+  "Mancuerna · sóleo y pantorrillas"
+ ],
+ [
+  "Peso muerto",
+  "Espalda",
+  "deadlift",
+  "Espalda baja y femoral"
+ ],
+ [
+  "Peso muerto rumano",
+  "Espalda",
+  "deadlift",
+  "Isquios y glúteos"
+ ],
+ [
+  "Hip thrust",
+  "Glúteos",
+  "hip_thrust",
+  "Glúteos e isquios"
+ ],
+ [
+  "Puente de glúteos",
+  "Glúteos",
+  "hip_thrust",
+  "Glúteos"
+ ],
+ [
+  "Patada de glúteo",
+  "Glúteos",
+  "hip_thrust",
+  "Glúteo máximo"
+ ],
+ [
+  "Press de banca",
+  "Pecho",
+  "bench_press",
+  "Pecho y tríceps"
+ ],
+ [
+  "Press de pecho en máquina",
+  "Pecho",
+  "machine_chest_press",
+  "Máquina · pecho y tríceps"
+ ],
+ [
+  "Press inclinado en máquina",
+  "Pecho",
+  "machine_incline_press",
+  "Máquina · pecho superior"
+ ],
+ [
+  "Pec deck",
+  "Pecho",
+  "machine_pec_deck",
+  "Máquina · aislamiento de pecho"
+ ],
+ [
+  "Press declinado en máquina",
+  "Pecho",
+  "machine_decline_press",
+  "Máquina · pecho inferior"
+ ],
+ [
+  "Press de banca inclinado",
+  "Pecho",
+  "bench_press",
+  "Pecho superior"
+ ],
+ [
+  "Press con mancuernas",
+  "Pecho",
+  "bench_press",
+  "Pecho completo"
+ ],
+ [
+  "Aperturas con mancuernas",
+  "Pecho",
+  "bench_press",
+  "Pectoral"
+ ],
+ [
+  "Cruce de poleas",
+  "Pecho",
+  "cable_crossover",
+  "Pectoral completo"
+ ],
+ [
+  "Flexiones",
+  "Pecho",
+  "bench_press",
+  "Pecho, hombros y tríceps"
+ ],
+ [
+  "Jalón al pecho",
+  "Espalda",
+  "lat_pulldown",
+  "Dorsales y bíceps"
+ ],
+ [
+  "Jalón agarre neutro",
+  "Espalda",
+  "machine_neutral_pulldown",
+  "Polea · dorsales y bíceps"
+ ],
+ [
+  "Remo con mancuernas y pecho apoyado",
+  "Espalda",
+  "machine_chest_supported_row",
+  "Mancuernas y banco · espalda media"
+ ],
+ [
+  "Remo T en máquina",
+  "Espalda",
+  "machine_tbar_row",
+  "Máquina · dorsales y trapecio"
+ ],
+ [
+  "Remo bajo en polea",
+  "Espalda",
+  "machine_cable_row",
+  "Polea · espalda media"
+ ],
+ [
+  "Jalón supino en polea",
+  "Espalda",
+  "machine_reverse_pulldown",
+  "Polea · dorsales y bíceps"
+ ],
+ [
+  "Pullover en máquina",
+  "Espalda",
+  "machine_pullover",
+  "Máquina · dorsales"
+ ],
+ [
+  "Extensión lumbar en máquina",
+  "Espalda",
+  "machine_back_extension",
+  "Máquina · zona lumbar"
+ ],
+ [
+  "Remo con barra",
+  "Espalda",
+  "deadlift",
+  "Espalda media"
+ ],
+ [
+  "Remo sentado",
+  "Espalda",
+  "lat_pulldown",
+  "Espalda baja y dorsal"
+ ],
+ [
+  "Dominadas",
+  "Espalda",
+  "lat_pulldown",
+  "Dorsales y bíceps"
+ ],
+ [
+  "Pull over",
+  "Espalda",
+  "lat_pulldown",
+  "Dorsales"
+ ],
+ [
+  "Encogimientos",
+  "Espalda",
+  "shoulder_press",
+  "Trapecios"
+ ],
+ [
+  "Press de hombros",
+  "Hombros",
+  "shoulder_press",
+  "Hombros y tríceps"
+ ],
+ [
+  "Elevaciones laterales",
+  "Hombros",
+  "shoulder_press",
+  "Hombro lateral"
+ ],
+ [
+  "Elevaciones frontales",
+  "Hombros",
+  "shoulder_press",
+  "Hombro anterior"
+ ],
+ [
+  "Pájaros",
+  "Hombros",
+  "shoulder_press",
+  "Hombro posterior"
+ ],
+ [
+  "Face pull",
+  "Hombros",
+  "cable_crossover",
+  "Hombro posterior y trapecio"
+ ],
+ [
+  "Curl de bíceps",
+  "Brazos",
+  "bicep_curl",
+  "Bíceps"
+ ],
+ [
+  "Curl martillo",
+  "Brazos",
+  "bicep_curl",
+  "Bíceps y antebrazo"
+ ],
+ [
+  "Curl concentrado",
+  "Brazos",
+  "bicep_curl",
+  "Pico del bíceps"
+ ],
+ [
+  "Curl con barra",
+  "Brazos",
+  "bicep_curl",
+  "Bíceps completo"
+ ],
+ [
+  "Extensión de tríceps",
+  "Brazos",
+  "tricep_pushdown",
+  "Tríceps"
+ ],
+ [
+  "Fondos",
+  "Brazos",
+  "tricep_pushdown",
+  "Tríceps y pecho"
+ ],
+ [
+  "Press francés",
+  "Brazos",
+  "tricep_pushdown",
+  "Tríceps largo"
+ ],
+ [
+  "Patada de tríceps",
+  "Brazos",
+  "tricep_pushdown",
+  "Tríceps"
+ ],
+ [
+  "Plancha",
+  "Core",
+  "squat",
+  "Abdominales y estabilidad"
+ ],
+ [
+  "Crunch",
+  "Core",
+  "squat",
+  "Abdominal superior"
+ ],
+ [
+  "Elevación de piernas",
+  "Core",
+  "squat",
+  "Abdominal inferior"
+ ],
+ [
+  "Russian twist",
+  "Core",
+  "squat",
+  "Oblicuos"
+ ],
+ [
+  "Ab wheel",
+  "Core",
+  "squat",
+  "Core completo"
+ ],
+ [
+  "Burpees",
+  "Cardio",
+  "squat",
+  "Cuerpo completo"
+ ],
+ [
+  "Saltar a la cuerda",
+  "Cardio",
+  "squat",
+  "Resistencia cardiovascular"
+ ],
+ [
+  "Mountain climbers",
+  "Cardio",
+  "squat",
+  "Core y cardiovascular"
+ ],
+ [
+  "Kettlebell swing",
+  "Cardio",
+  "deadlift",
+  "Cadena posterior y cardio"
+ ]
+]

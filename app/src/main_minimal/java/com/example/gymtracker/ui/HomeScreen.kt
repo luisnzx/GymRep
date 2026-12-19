@@ -277,12 +277,43 @@ fun HomeScreen(
                             0 -> HomeTab(database, userId, userName, currentUser, syncManager, onEditPlan = { showPlanEditor = true })
                             1 -> ExercisesTab(database, userId, userName, syncManager)
                             2 -> RoutinesTab(database, userId, userName, syncManager)
-                            3 -> ProgressTab(database, prefs, userId, userName)
+                            3 -> ProgressTab(database, prefs, userId, userName, onStartWorkout = { tab = 0 })
                             4 -> ProfileTab(database, darkTheme, prefs, userId, userName, onLogout, syncManager, onEditPlan = { showPlanEditor = true }, onDeleteAccount = onDeleteAccount, onLanguageChange = { appLanguage = it; prefs.edit().putString("app_language", it.code).apply() }, designTheme = designTheme, onThemeChange = { enabled -> darkTheme = enabled }, onDesignChange = { d -> designTheme = d; prefs.edit().putString("design_theme", d.pref).apply() })
                         }
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun ProgressEmptyState(onStartWorkout: () -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 48.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Box(
+            modifier = Modifier.size(96.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.Filled.FitnessCenter,
+                contentDescription = null,
+                modifier = Modifier.size(44.dp),
+                tint = MaterialTheme.colorScheme.primary
+            )
+        }
+        Text(localized("Todavía sin datos"), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text(
+            localized("Registra tu primera serie para ver volumen, series y evolución."),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center
+        )
+        Button(onClick = onStartWorkout, modifier = Modifier.fillMaxWidth()) {
+            Text(localized("Empezar entrenamiento"))
         }
     }
 }
@@ -1270,7 +1301,8 @@ private fun ProgressTab(
     database: GymTrackerDatabase,
     prefs: android.content.SharedPreferences,
     userId: Long,
-    userName: String
+    userName: String,
+    onStartWorkout: () -> Unit
 ) {
     var showRanked by remember { mutableStateOf(false) }
     val machines by database.machineDao().getAllMachines().observeAsState(emptyList())
@@ -1326,6 +1358,11 @@ private fun ProgressTab(
                 }
             }
         }
+        if (allSets.isEmpty()) {
+            item {
+                ProgressEmptyState(onStartWorkout = onStartWorkout)
+            }
+        } else {
         item {
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -1480,6 +1517,7 @@ private fun ProgressTab(
                 style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
                 color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
             )
+        }
         }
     }
 

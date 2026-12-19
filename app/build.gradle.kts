@@ -64,7 +64,8 @@ android {
 
         buildTypes {
             release {
-                isMinifyEnabled = false
+                isMinifyEnabled = true
+                isShrinkResources = true
                 proguardFiles(
                     getDefaultProguardFile("proguard-android-optimize.txt"),
                     "proguard-rules.pro"
@@ -77,7 +78,16 @@ android {
                             }
                         }
 
-                    compileOptions {
+                    // Never ship a debug/unsigned release: fail before bundling if the upload key is missing.
+    tasks.matching { it.name == "bundleRelease" || it.name == "assembleRelease" }.all {
+        doFirst {
+            if (!hasUploadKey) {
+                throw GradleException("Release signing is not configured. Set UPLOAD_KEYSTORE, UPLOAD_STORE_PASSWORD and UPLOAD_KEY_PASSWORD before building a release. Refusing to fall back to a debug key.")
+            }
+        }
+    }
+
+    compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }

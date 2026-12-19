@@ -61,6 +61,7 @@ import com.example.gymtracker.data.SyncManager
 import com.example.gymtracker.database.GymTrackerDatabase
 import com.example.gymtracker.entities.UserEntity
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 private val OnboardInk = Color(0xFF0B0C09)
 private val OnboardLime = Color(0xFFD8FF3E)
@@ -117,12 +118,14 @@ fun OnboardingScreen(
                 onboardingCompleted = true
             )
             val saved = runCatching { dao.updateUser(updated) }.isSuccess
-            if (syncManager != null) {
-                runCatching { syncManager.pushProfile(updated.id) }
-            }
             saving = false
             if (saved) {
                 onComplete(updated)
+                if (syncManager != null) {
+                    scope.launch {
+                        runCatching { withTimeoutOrNull(15_000) { syncManager.pushProfile(updated.id) } }
+                    }
+                }
             } else {
                 error = "No se pudo guardar el plan. Inténtalo de nuevo."
             }

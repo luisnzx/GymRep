@@ -511,7 +511,6 @@ private fun HomeTab(
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(localized(exercise.name), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                    Text(localized(exercise.description), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 if (exerciseVideos.containsKey(exercise.name)) {
                     IconButton(onClick = { onPlayVideo(exercise.name) }) {
@@ -615,7 +614,6 @@ private fun ExercisesTab(
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text(localized(exercise.name), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                        Text(localized(exercise.description), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     if (exerciseVideos.containsKey(exercise.name)) {
                         IconButton(onClick = { onPlayVideo(exercise.name) }) {
@@ -1503,11 +1501,13 @@ private fun ProgressTab(
             }
         }
         item {
-            Text(
-                "Mejor serie: ${bestEntry!!.weightKg} kg · $bestRepsLabel · mejor peso absoluto: $bestWeight kg",
-                style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
-                color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            bestEntry?.let { entry ->
+                Text(
+                    "Mejor serie: ${entry.weightKg} kg · $bestRepsLabel · mejor peso absoluto: $bestWeight kg",
+                    style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                    color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
         }
     }

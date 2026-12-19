@@ -250,6 +250,8 @@ class SyncManager(
             heightCm = if (consent > 0) snapshot.getLong("heightCm")?.toInt() else null,
             weightKg = if (consent > 0) snapshot.getDouble("weightKg") else null,
             age = if (consent > 0) snapshot.getLong("age")?.toInt() else null,
+            sex = if (consent > 0) snapshot.getString("sex") ?: local.sex else null,
+            activityLevel = if (consent > 0) snapshot.getString("activityLevel") ?: local.activityLevel else null,
             healthConsentAt = consent,
             fitnessGoal = snapshot.getString("fitnessGoal") ?: local.fitnessGoal,
             avatarUrl = snapshot.getString("avatarUrl") ?: local.avatarUrl,
@@ -282,17 +284,23 @@ class SyncManager(
             data["heightCm"] = FieldValue.delete()
             data["weightKg"] = FieldValue.delete()
             data["age"] = FieldValue.delete()
+            data["sex"] = FieldValue.delete()
+            data["activityLevel"] = FieldValue.delete()
         } else if (user.healthConsentAt > 0) {
             data["healthConsentAt"] = user.healthConsentAt
             user.heightCm?.let { data["heightCm"] = it.toLong() }
             user.weightKg?.let { data["weightKg"] = it }
             user.age?.let { data["age"] = it.toLong() }
+            data["sex"] = user.sex ?: ""
+            data["activityLevel"] = user.activityLevel ?: ""
         } else {
             // No consent: never publish health data and remove older values.
             data["healthConsentAt"] = 0L
             data["heightCm"] = FieldValue.delete()
             data["weightKg"] = FieldValue.delete()
             data["age"] = FieldValue.delete()
+            data["sex"] = FieldValue.delete()
+            data["activityLevel"] = FieldValue.delete()
         }
         data["updatedAt"] = System.currentTimeMillis()
 

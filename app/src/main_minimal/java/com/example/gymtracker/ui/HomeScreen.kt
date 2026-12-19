@@ -87,6 +87,10 @@ import androidx.compose.ui.unit.sp
 import com.example.gymtracker.R
 import com.example.gymtracker.RestTimerService
 import com.example.gymtracker.data.SyncManager
+import com.example.gymtracker.data.HealthConnectManager
+import com.example.gymtracker.data.HealthState
+import com.example.gymtracker.data.HealthMath
+import com.example.gymtracker.data.DaySteps
 import com.example.gymtracker.voice.ParsedSet
 import com.example.gymtracker.voice.VoiceLogDialog
 import com.example.gymtracker.database.GymTrackerDatabase
@@ -97,11 +101,13 @@ import com.example.gymtracker.entities.parseRepsPerSet
 import com.example.gymtracker.entities.volumeKg
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.health.connect.client.PermissionController
 import java.io.InputStream
 import java.io.OutputStream
 import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
+import java.text.NumberFormat
 import java.util.Base64
 import java.util.Calendar
 import java.util.Date
@@ -1383,6 +1389,8 @@ private fun ProfileTab(
     var weight by remember(user) { mutableStateOf(user?.weightKg?.toString() ?: "") }
     var height by remember(user) { mutableStateOf(user?.heightCm?.toString() ?: "") }
     var age by remember(user) { mutableStateOf(user?.age?.toString() ?: "") }
+    var sex by remember(user) { mutableStateOf(user?.sex ?: "") }
+    var activity by remember(user) { mutableStateOf(user?.activityLevel ?: "") }
     var goal by remember(user) { mutableStateOf(user?.fitnessGoal ?: "Aumentar fuerza") }
     var saving by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
@@ -1393,6 +1401,106 @@ private fun ProfileTab(
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     var backupMessage by remember { mutableStateOf("") }
+    var healthDays by remember { mutableStateOf<List<DaySteps>>(emptyList()) }
+    var healthState by remember { mutableStateOf<HealthState>(HealthState.Unavailable) }
+    var healthLoading by remember { mutableStateOf(false) }
+    var healthMessage by remember { mutableStateOf("") }
+
+    fun refreshHealth() {
+        scope.launch {
+            healthLoading = true
+            healthMessage = ""
+            try {
+                val client = HealthConnectManager.client(context)
+                if (client == null) {
+                    healthState = HealthState.Unavailable
+                } else {
+                    val granted = client.permissionController.getGrantedPermissions()
+                    if (HealthConnectManager.stepsPermission !in granted) {
+                        healthState = HealthState.NoPermission
+                    } else {
+                        healthDays = HealthConnectManager.recentDays(client, 7)
+                        healthState = HealthState.Ready
+                    }
+                }
+            } catch (e: Exception) {
+                healthState = HealthState.Error(e.message ?: "No se pudo leer Health Connect")
+            } finally {
+                healthLoading = false
+            }
+        }
+    }
+
+    val healthPermissionLauncher = rememberLauncherForActivityResult(
+        PermissionController.createRequestPermissionResultContract()
+    ) { granted ->
+        if (HealthConnectManager.stepsPermission in granted) refreshHealth()
+        else {
+            healthState = HealthState.NoPermission
+            healthMessage = "Sin permiso de lectura de pasos no se muestran datos."
+        }
+    }
+
+    LaunchedEffect(userId, user?.healthConsentAt) {
+        if ((user?.healthConsentAt ?: 0L) > 0L) refreshHealth()
+    }
+
+    val exportJsonLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(BackupJson.MIME)) { uri ->
+        if (uri == null) {
+            backupMessage = "Exportación cancelada."
+            return@rememberLauncherForActivityResult
+        }
+        scope.launch {
+            try {
+                val current = database.userDao().getUserById(userId) ?: error("Sin perfil")
+                val machines = database.machineDao().getAllMachinesAsync()
+                val sets = database.workoutSetDao().getAllWorkoutSetsForUser(userId)
+                val text = BackupJson.document(current, machines, sets)
+                val stream = context.contentResolver.openOutputStream(uri)
+                if (stream == null) error("No se pudo abrir el archivo")
+                stream.use { it.write(text.toByteArray(Charsets.UTF_8)) }
+                backupMessage = "Copia JSON guardada con ${sets.size} series y ${machines.size} ejercicios."
+            } catch (e: Exception) {
+                backupMessage = "No se pudo exportar JSON: ${e.message}"
+            }
+        }
+    }
+
+    val importJsonLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            try {
+                val text = context.contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) }
+                    ?: error("No se pudo leer el archivo")
+                val current = database.userDao().getUserById(userId) ?: error("Sin perfil")
+                val result = BackupJson.import(text, database, current)
+                val fresh = database.userDao().getUserById(userId)
+                if (fresh != null) {
+                    user = fresh
+                    name = fresh.name
+                    weight = fresh.weightKg?.toString() ?: ""
+                    height = fresh.heightCm?.toString() ?: ""
+                    age = fresh.age?.toString() ?: ""
+                    sex = fresh.sex ?: ""
+                    activity = fresh.activityLevel ?: ""
+                    goal = fresh.fitnessGoal ?: goal
+                    dirty = false
+                }
+                if (syncManager.isAvailable()) {
+                    syncManager.pushPendingSets(userId)
+                    syncManager.pushProfile(userId)
+                }
+                backupMessage = buildString {
+                    append("${result.addedSets} series y ${result.addedMachines} ejercicios añadidos.")
+                    if (result.profileUpdated) append(" Perfil actualizado.")
+                    if (result.healthRestored) append(" Datos de salud restaurados.")
+                    if (result.skippedHealth) append(" Salud no restaurada: falta consentimiento.")
+                }
+            } catch (e: Exception) {
+                backupMessage = "No se pudo importar JSON: ${e.message}"
+            }
+        }
+    }
 
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(BackupCsv.MIME)) { uri ->
         if (uri == null) {
@@ -1458,7 +1566,14 @@ private fun ProfileTab(
         // The app is for 16+. If an under-age account somehow has health data,
         // remove it instead of keeping it on the device or in Firestore.
         if (current.age != null && current.age < 16) {
-            val cleared = current.copy(weightKg = null, heightCm = null, age = null, healthConsentAt = 0L)
+            val cleared = current.copy(
+                weightKg = null,
+                heightCm = null,
+                age = null,
+                sex = null,
+                activityLevel = null,
+                healthConsentAt = 0L
+            )
             database.userDao().updateUser(cleared)
             if (syncManager.isAvailable()) syncManager.pushProfile(userId)
         }
@@ -1469,11 +1584,15 @@ private fun ProfileTab(
     val typedHeight = height.toIntOrNull()
     val typedAge = age.toIntOrNull()
     val healthTouched = currentUser == null ||
-        weight != (currentUser.weightKg?.toString() ?: "") ||
-        height != (currentUser.heightCm?.toString() ?: "") ||
-        age != (currentUser.age?.toString() ?: "")
-    val wantsHealth = typedWeight != null || typedHeight != null || typedAge != null
-    val hasHealthData = currentUser?.weightKg != null || currentUser?.heightCm != null || currentUser?.age != null
+        weight != (currentUser?.weightKg?.toString() ?: "") ||
+        height != (currentUser?.heightCm?.toString() ?: "") ||
+        age != (currentUser?.age?.toString() ?: "") ||
+        sex != (currentUser?.sex ?: "") ||
+        activity != (currentUser?.activityLevel ?: "")
+    val wantsHealth = typedWeight != null || typedHeight != null || typedAge != null ||
+        sex.isNotBlank() || activity.isNotBlank()
+    val hasHealthData = currentUser?.weightKg != null || currentUser?.heightCm != null ||
+        currentUser?.age != null || currentUser?.sex != null || currentUser?.activityLevel != null
     val consentActive = (currentUser?.healthConsentAt ?: 0L) > 0L
     val needsConsent = !consentActive && (wantsHealth || hasHealthData)
 
@@ -1495,12 +1614,17 @@ private fun ProfileTab(
                 val newWeight = if (includeHealth) typedWeight else current.weightKg
                 val newHeight = if (includeHealth) typedHeight else current.heightCm
                 val newAge = if (includeHealth) typedAge else current.age
-                val allHealthCleared = includeHealth && newWeight == null && newHeight == null && newAge == null
+                val newSex = if (includeHealth) sex.takeIf { it.isNotBlank() } else current.sex
+                val newActivity = if (includeHealth) activity.takeIf { it.isNotBlank() } else current.activityLevel
+                val allHealthCleared = includeHealth && newWeight == null && newHeight == null &&
+                    newAge == null && newSex == null && newActivity == null
                 val updated = current.copy(
                     name = name.trim().ifBlank { current.name },
                     weightKg = newWeight,
                     heightCm = newHeight,
                     age = newAge,
+                    sex = newSex,
+                    activityLevel = newActivity,
                     fitnessGoal = goal.ifBlank { "Aumentar fuerza" },
                     healthConsentAt = if (includeHealth && !allHealthCleared) System.currentTimeMillis() else 0L
                 )
@@ -1510,6 +1634,8 @@ private fun ProfileTab(
                 weight = updated.weightKg?.toString() ?: ""
                 height = updated.heightCm?.toString() ?: ""
                 age = updated.age?.toString() ?: ""
+                sex = updated.sex ?: ""
+                activity = updated.activityLevel ?: ""
                 goal = updated.fitnessGoal ?: goal
                 dirty = false
                 message = if (updated.healthConsentAt > 0L) {
@@ -1544,12 +1670,21 @@ private fun ProfileTab(
         scope.launch {
             saving = true
             try {
-                val updated = current.copy(weightKg = null, heightCm = null, age = null, healthConsentAt = 0L)
+                val updated = current.copy(
+                    weightKg = null,
+                    heightCm = null,
+                    age = null,
+                    sex = null,
+                    activityLevel = null,
+                    healthConsentAt = 0L
+                )
                 database.userDao().updateUser(updated)
                 user = updated
                 weight = ""
                 height = ""
                 age = ""
+                sex = ""
+                activity = ""
                 goal = updated.fitnessGoal ?: goal
                 dirty = false
                 message = "Consentimiento retirado. Datos de salud borrados del teléfono."
@@ -1626,6 +1761,48 @@ private fun ProfileTab(
                         modifier = Modifier.fillMaxWidth()
                     )
                     Spacer(Modifier.height(8.dp))
+                    Text("Sexo", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Medium)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(
+                            selected = sex == "male",
+                            onClick = { sex = "male"; dirty = true },
+                            label = { Text("Hombre") }
+                        )
+                        FilterChip(
+                            selected = sex == "female",
+                            onClick = { sex = "female"; dirty = true },
+                            label = { Text("Mujer") }
+                        )
+                        FilterChip(
+                            selected = sex == "other",
+                            onClick = { sex = "other"; dirty = true },
+                            label = { Text("Otro") }
+                        )
+                    }
+                    Text("Actividad diaria", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Medium)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(
+                            selected = activity == "sedentary",
+                            onClick = { activity = "sedentary"; dirty = true },
+                            label = { Text("Sedentaria") }
+                        )
+                        FilterChip(
+                            selected = activity == "light",
+                            onClick = { activity = "light"; dirty = true },
+                            label = { Text("Ligera") }
+                        )
+                        FilterChip(
+                            selected = activity == "moderate",
+                            onClick = { activity = "moderate"; dirty = true },
+                            label = { Text("Moderada") }
+                        )
+                        FilterChip(
+                            selected = activity == "active",
+                            onClick = { activity = "active"; dirty = true },
+                            label = { Text("Activa") }
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
                     OutlinedTextField(value = goal, onValueChange = { goal = it; dirty = true }, label = { Text("Objetivo") }, modifier = Modifier.fillMaxWidth())
                     Spacer(Modifier.height(8.dp))
                     Button(
@@ -1645,9 +1822,86 @@ private fun ProfileTab(
         item {
             Card(modifier = Modifier.fillMaxWidth(), shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp)) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Salud y pasos", fontWeight = FontWeight.SemiBold)
+                    val current = user
+                    if (!consentActive || current == null) {
+                        Text(
+                            "Para ver el estimador necesitas consentimiento de datos de salud y peso, altura y edad. Los pasos se leen solo si autorizas Health Connect.",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    } else {
+                        val estimates = HealthMath.estimates(current)
+                        val fmt = NumberFormat.getIntegerInstance(Locale("es", "ES"))
+                        Text(
+                            estimates.bmi?.let { "IMC: %.1f".format(it) } ?: "Añade peso y altura para ver el IMC.",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        if (estimates.tdee != null) {
+                            Text("Gasto estimado: ${fmt.format(estimates.tdee)} kcal/día")
+                            Text("Objetivo: ${fmt.format(estimates.target ?: 0.0)} kcal/día")
+                            Text(
+                                "Proteína: ${fmt.format(estimates.proteinMin ?: 0.0)}–${fmt.format(estimates.proteinMax ?: 0.0)} g/día"
+                            )
+                            Text(
+                                "Estimación con Mifflin-St Jeor y tu actividad; no es consejo médico.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        } else {
+                            Text("Completa edad (16+), peso y altura para ver el estimador.", style = MaterialTheme.typography.bodySmall)
+                        }
+
+                        when {
+                            healthLoading -> Text("Leyendo pasos de Health Connect...", style = MaterialTheme.typography.bodySmall)
+                            healthState is HealthState.Unavailable -> Text(
+                                "Health Connect no está disponible en este teléfono; no se pueden leer pasos.",
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                            healthState is HealthState.NoPermission -> {
+                                Text("Todavía no has permitido leer tus pasos.", style = MaterialTheme.typography.bodySmall)
+                                Button(onClick = { healthPermissionLauncher.launch(setOf(HealthConnectManager.stepsPermission)) }) {
+                                    Text("Permitir leer pasos")
+                                }
+                            }
+                            healthState is HealthState.Error -> Text(
+                                (healthState as HealthState.Error).message,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                            healthState is HealthState.Ready -> {
+                                val today = healthDays.lastOrNull()
+                                val weekSteps = healthDays.sumOf { it.steps }
+                                Text("Hoy: ${fmt.format(today?.steps ?: 0L)} pasos · 7 días: ${fmt.format(weekSteps)}")
+                                Text(
+                                    "Caminata estimada: ${fmt.format(HealthConnectManager.walkingCalories(weekSteps, current.weightKg).toLong())} kcal",
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                StepsBars(healthDays)
+                                Text(
+                                    "Los pasos vienen de Health Connect. La caloria de caminata usa 0.75 m por paso y 0.5 kcal por kg y km; es una estimación.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            else -> Text(healthMessage.ifBlank { "No se pudo leer Health Connect." }, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                    Text(
+                        "Peso, altura, edad, sexo y actividad son datos de salud. Se guardan con tu consentimiento y puedes retirarlo cuando quieras.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+
+        item {
+            Card(modifier = Modifier.fillMaxWidth(), shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp)) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Privacidad y consentimiento", fontWeight = FontWeight.SemiBold)
                     Text(
-                        "Peso, altura y edad son datos de salud. Se tratan con tu consentimiento explícito (art. 9.2.a RGPD) y solo se sincronizan si lo autorizas. Puedes retirar el consentimiento cuando quieras; si lo retiras, borramos estos datos del teléfono y de Firebase.",
+                        "Peso, altura, edad, sexo y actividad son datos de salud. Se tratan con tu consentimiento explícito (art. 9.2.a RGPD) y solo se sincronizan si lo autorizas. Puedes retirar el consentimiento cuando quieras; si lo retiras, borramos estos datos del teléfono y de Firebase.",
                         style = MaterialTheme.typography.bodySmall
                     )
                     if (consentActive) {
@@ -1677,6 +1931,16 @@ private fun ProfileTab(
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = { exportLauncher.launch("gymtracker-backup-${SimpleDateFormat("yyyyMMdd", Locale.US).format(Date())}.csv") }) { Text("Exportar CSV") }
                         OutlinedButton(onClick = { importLauncher.launch(arrayOf("text/csv")) }) { Text("Importar CSV") }
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    Text("Copia completa (JSON)", fontWeight = FontWeight.SemiBold)
+                    Text(
+                        "Incluye perfil, ejercicios y series. Los datos de salud solo se incluyen si hay consentimiento.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = { exportJsonLauncher.launch("gymtracker-backup-${SimpleDateFormat("yyyyMMdd", Locale.US).format(Date())}.json") }) { Text("Exportar JSON") }
+                        OutlinedButton(onClick = { importJsonLauncher.launch(arrayOf("application/json")) }) { Text("Importar JSON") }
                     }
                     if (backupMessage.isNotEmpty()) {
                         Text(backupMessage, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
@@ -1726,6 +1990,8 @@ private fun ProfileTab(
                                         weight = fresh.weightKg?.toString() ?: ""
                                         height = fresh.heightCm?.toString() ?: ""
                                         age = fresh.age?.toString() ?: ""
+                                        sex = fresh.sex ?: ""
+                                        activity = fresh.activityLevel ?: ""
                                         goal = fresh.fitnessGoal ?: goal
                                         dirty = false
                                     }
@@ -1897,6 +2163,36 @@ private fun ProfileTab(
         )
     }
 }
+
+            @Composable
+            private fun StepsBars(days: List<DaySteps>, modifier: Modifier = Modifier) {
+                val maxSteps = (days.maxOfOrNull { it.steps } ?: 0L).coerceAtLeast(1L)
+                Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    days.forEach { day ->
+                        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(72.dp)
+                                    .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(4.dp)),
+                                contentAlignment = Alignment.BottomCenter
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(((day.steps.toDouble() / maxSteps.toDouble()) * 72).dp)
+                                        .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(4.dp))
+                                )
+                            }
+                            Text(
+                                text = day.date.dayOfMonth.toString(),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
 
             @Composable
             private fun SeriesStepper(
@@ -2198,10 +2494,10 @@ private fun RoutineSessionDialog(
                                                         database.workoutSetDao().insertWorkoutSet(entry)
                                                         savedEntry = entry
                                                         statusMessage = when {
-                                                            latestWeight == null -> "Primer registro guardado. Se usará como referencia."
-                                                            enteredWeight > latestWeight -> "¡Subiste peso! +${enteredWeight - latestWeight} kg respecto al último entrenamiento."
-                                                            enteredWeight < latestWeight -> "Guardado. Bajaste ${latestWeight - enteredWeight} kg respecto al último entrenamiento."
-                                                            else -> "Guardado. Mantuviste el peso del último entrenamiento."
+                                                            latestWeight == null -> "Primer registro guardado. Volumen: ${entry.volumeKg()} kg."
+                                                            enteredWeight > latestWeight -> "¡Subiste peso! +${enteredWeight - latestWeight} kg · Volumen: ${entry.volumeKg()} kg."
+                                                            enteredWeight < latestWeight -> "Guardado. Bajaste ${latestWeight - enteredWeight} kg · Volumen: ${entry.volumeKg()} kg."
+                                                            else -> "Guardado. Mantuviste el peso · Volumen: ${entry.volumeKg()} kg."
                                                         }
                                                         saving = false
                                                         saved = true
@@ -2573,11 +2869,13 @@ private fun WorkoutDialog(
                                     onRepsChange = { newList -> repsPerSet = newList }
                                 )
 if (savedEntry != null) {
-                    Text(
-                        "Guardado. Esta es tu posición en esta máquina.",
-                        fontWeight = FontWeight.SemiBold,
-                        color = androidx.compose.material3.MaterialTheme.colorScheme.primary
-                    )
+                    savedEntry?.let { entry ->
+                        Text(
+                            "Guardado. Volumen: ${entry.volumeKg()} kg · ${entry.setsCompleted} series.",
+                            fontWeight = FontWeight.SemiBold,
+                            color = androidx.compose.material3.MaterialTheme.colorScheme.primary
+                        )
+                    }
                 }
                 Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {

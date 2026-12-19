@@ -35,11 +35,11 @@ internal val RepTypography = Typography(
     titleMedium = TextStyle(fontFamily = RepTextFont, fontSize = 17.sp, fontWeight = FontWeight.SemiBold),
     titleSmall = TextStyle(fontFamily = RepTextFont, fontSize = 15.sp, fontWeight = FontWeight.SemiBold),
     bodyLarge = TextStyle(fontFamily = RepTextFont, fontSize = 16.sp),
-    bodyMedium = TextStyle(fontFamily = RepTextFont, fontSize = 14.sp),
-    bodySmall = TextStyle(fontFamily = RepTextFont, fontSize = 12.sp),
+    bodyMedium = TextStyle(fontFamily = RepTextFont, fontSize = 14.sp, fontWeight = FontWeight.Normal),
+    bodySmall = TextStyle(fontFamily = RepTextFont, fontSize = 12.sp, fontWeight = FontWeight.Medium),
     labelLarge = TextStyle(fontFamily = RepTextFont, fontSize = 14.sp, fontWeight = FontWeight.Bold),
     labelMedium = TextStyle(fontFamily = RepTextFont, fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
-    labelSmall = TextStyle(fontFamily = RepTextFont, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+    labelSmall = TextStyle(fontFamily = RepTextFont, fontSize = 11.sp, fontWeight = FontWeight.Medium)
 )
 
 @Composable
@@ -70,7 +70,7 @@ fun GymAppTheme(
                 surface = Color(0xFFFBF8F1),
                 onSurface = RepInk,
                 surfaceVariant = Color(0xFFE8E2D6),
-                onSurfaceVariant = Color(0xFF5E6255),
+                onSurfaceVariant = Color(0xFF4A4E42),
                 surfaceContainerLow = Color(0xFFF1ECE1),
                 outline = Color(0xFF8A8577),
                 outlineVariant = Color(0xFFD8D2C4),

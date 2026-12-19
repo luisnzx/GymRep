@@ -523,7 +523,7 @@ private fun HomeTab(
     }
     ExtendedFloatingActionButton(
         onClick = { quickRoutine = quickStartRoutine },
-        icon = { Icon(Icons.Default.PlayArrow, contentDescription = null) },
+        icon = { },
         text = { Text(localized("Comenzar sesión")) },
         modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp)
     )
@@ -603,7 +603,7 @@ private fun ExercisesTab(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable { selected = exercise }
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                        .padding(horizontal = 16.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Image(
@@ -820,7 +820,7 @@ private fun RoutinesTab(
                                 Spacer(Modifier.width(8.dp))
                                 Column(Modifier.weight(1f)) {
                                     Text(localized(exercise.name), fontWeight = FontWeight.Medium)
-                                    Text(localized(exercise.category) + " · " + localized(exercise.description), style = androidx.compose.material3.MaterialTheme.typography.bodySmall, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(localized(exercise.description), style = androidx.compose.material3.MaterialTheme.typography.bodySmall, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                                 Checkbox(checked = checked, onCheckedChange = { shouldSelect ->
                                     selectedExerciseNames = if (shouldSelect) selectedExerciseNames + exercise.name else selectedExerciseNames - exercise.name
@@ -1418,27 +1418,23 @@ private fun ProgressTab(
                         )
                         Text(localized("8 semanas"), style = androidx.compose.material3.MaterialTheme.typography.labelMedium, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    if (totalVolume == 0L) {
-                        Text(localized("Registra una serie para ver el gráfico."), style = androidx.compose.material3.MaterialTheme.typography.bodySmall, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
-                    } else {
-                        WeeklyVolumeChart(weeks)
-                                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                                    Text(
-                                                        localized("Semana actual: %s", formatKg(weeks.last().volumeKg)),
-                                                        style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
-                                                        color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
-                                                    )
-                                                    Text(
-                                                        localized("8 semanas: %s", formatKg(weeks.sumOf { it.volumeKg })),
-                                                        style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
-                                                        color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
-                                                    )
-                                                }
-                                                Text(localized("La barra más alta es la semana con más volumen. La última es la semana en curso."),
-                                                    style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
-                                                    color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
-                                                )
+                    WeeklyVolumeChart(weeks)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(
+                            localized("Semana actual: %s", formatKg(weeks.last().volumeKg)),
+                            style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                            color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            localized("8 semanas: %s", formatKg(weeks.sumOf { it.volumeKg })),
+                            style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                            color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
+                    Text(localized("La barra más alta es la semana con más volumen. La última es la semana en curso."),
+                        style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                        color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
         }
@@ -1446,64 +1442,60 @@ private fun ProgressTab(
             Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(localized("Progreso por ejercicio"), style = androidx.compose.material3.MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    if (machineIds.isEmpty()) {
-                        Text(localized("Aún no hay series registradas. Abre un ejercicio y guarda tu primera serie."), style = androidx.compose.material3.MaterialTheme.typography.bodySmall, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(machineIds) { id ->
+                            FilterChip(
+                                selected = id == selectedId,
+                                onClick = { selectedId = id },
+                                label = { Text(localized(machineNames[id] ?: localized("Ejercicio")), maxLines = 1, softWrap = false) }
+                            )
+                        }
+                    }
+                    Text(selectedName, style = androidx.compose.material3.MaterialTheme.typography.bodySmall, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (visiblePoints.isEmpty()) {
+                        Text(localized("Sin registros en este periodo."), style = androidx.compose.material3.MaterialTheme.typography.bodySmall, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
                     } else {
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            items(machineIds) { id ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            val windows = listOf(0 to "Todo", 7 to "7 días", 30 to "30 días")
+                            windows.forEach { (days, label) ->
                                 FilterChip(
-                                    selected = id == selectedId,
-                                    onClick = { selectedId = id },
-                                    label = { Text(localized(machineNames[id] ?: localized("Ejercicio")), maxLines = 1, softWrap = false) }
+                                    selected = windowDays == days,
+                                    onClick = { windowDays = days; tappedIndex = -1 },
+                                    label = { Text(label) }
                                 )
                             }
                         }
-                        Text(selectedName, style = androidx.compose.material3.MaterialTheme.typography.bodySmall, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
-                        if (visiblePoints.isEmpty()) {
-                            Text(localized("Sin registros en este periodo."), style = androidx.compose.material3.MaterialTheme.typography.bodySmall, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
-                        } else {
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                val windows = listOf(0 to "Todo", 7 to "7 días", 30 to "30 días")
-                                windows.forEach { (days, label) ->
-                                    FilterChip(
-                                        selected = windowDays == days,
-                                        onClick = { windowDays = days; tappedIndex = -1 },
-                                        label = { Text(label) }
-                                    )
+                        Text(localized("Mejor peso por día"), style = androidx.compose.material3.MaterialTheme.typography.labelSmall, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
+                        ExerciseProgressChart(visiblePoints, onPointIndex = { tappedIndex = it })
+                        tappedPoint?.let { point ->
+                            Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
+                                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(formatDate(point.date), style = androidx.compose.material3.MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                                    Text(localized("Mejor peso: %s kg · Volumen: %s", point.bestWeightKg, formatKg(point.volumeKg)), style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
+                                    Text(localized("Estimado 1RM: %s", formatKg(point.bestE1rmKg)), style = androidx.compose.material3.MaterialTheme.typography.bodySmall, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
-                            Text(localized("Mejor peso por día"), style = androidx.compose.material3.MaterialTheme.typography.labelSmall, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
-                            ExerciseProgressChart(visiblePoints, onPointIndex = { tappedIndex = it })
-                            tappedPoint?.let { point ->
-                                Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
-                                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                        Text(formatDate(point.date), style = androidx.compose.material3.MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                                        Text(localized("Mejor peso: %s kg · Volumen: %s", point.bestWeightKg, formatKg(point.volumeKg)), style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
-                                        Text(localized("Estimado 1RM: %s", formatKg(point.bestE1rmKg)), style = androidx.compose.material3.MaterialTheme.typography.bodySmall, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
-                                    }
-                                }
+                        }
+                        val improvement = improvementKg(visiblePoints)
+                        Text(
+                            if (improvement == null) localized("Único registro en este periodo.")
+                            else if (improvement >= 0) "+${formatKg(improvement)} desde ${formatShortDate(visiblePoints.first().date)}"
+                            else "${formatKg(kotlin.math.abs(improvement))} menos que en ${formatShortDate(visiblePoints.first().date)}",
+                            style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                            color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Column(Modifier.weight(1f)) {
+                                Text(localized("Mejor peso"), style = androidx.compose.material3.MaterialTheme.typography.labelSmall, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("${visiblePoints.maxOfOrNull { it.bestWeightKg } ?: 0} kg", style = androidx.compose.material3.MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                             }
-                            val improvement = improvementKg(visiblePoints)
-                            Text(
-                                if (improvement == null) localized("Único registro en este periodo.")
-                                else if (improvement >= 0) "+${formatKg(improvement)} desde ${formatShortDate(visiblePoints.first().date)}"
-                                else "${formatKg(kotlin.math.abs(improvement))} menos que en ${formatShortDate(visiblePoints.first().date)}",
-                                style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
-                                color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Column(Modifier.weight(1f)) {
-                                    Text(localized("Mejor peso"), style = androidx.compose.material3.MaterialTheme.typography.labelSmall, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
-                                    Text("${visiblePoints.maxOfOrNull { it.bestWeightKg } ?: 0} kg", style = androidx.compose.material3.MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                                }
-                                Column(Modifier.weight(1f)) {
-                                    Text(localized("Volumen"), style = androidx.compose.material3.MaterialTheme.typography.labelSmall, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
-                                    Text(formatKg(visibleVolume), style = androidx.compose.material3.MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                                }
-                                Column(Modifier.weight(1f)) {
-                                    Text(localized("Último registro"), style = androidx.compose.material3.MaterialTheme.typography.labelSmall, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
-                                    Text(formatDate(visiblePoints.last().date), style = androidx.compose.material3.MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                                }
+                            Column(Modifier.weight(1f)) {
+                                Text(localized("Volumen"), style = androidx.compose.material3.MaterialTheme.typography.labelSmall, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(formatKg(visibleVolume), style = androidx.compose.material3.MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            }
+                            Column(Modifier.weight(1f)) {
+                                Text(localized("Último registro"), style = androidx.compose.material3.MaterialTheme.typography.labelSmall, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(formatDate(visiblePoints.last().date), style = androidx.compose.material3.MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -1512,8 +1504,7 @@ private fun ProgressTab(
         }
         item {
             Text(
-                if (bestEntry == null) localized("Registra series para ver tu evolución.")
-                else "Mejor serie: ${bestEntry.weightKg} kg · $bestRepsLabel · mejor peso absoluto: $bestWeight kg",
+                "Mejor serie: ${bestEntry!!.weightKg} kg · $bestRepsLabel · mejor peso absoluto: $bestWeight kg",
                 style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
                 color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
             )

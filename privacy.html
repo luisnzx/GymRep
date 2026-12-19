@@ -11,9 +11,10 @@
   }
   * { box-sizing:border-box; }
   body { margin:0; background:var(--bg); color:var(--text); font:16px/1.65 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
-  main { max-width:820px; margin:0 auto; padding:32px 20px 64px; }
+  main { max-width:860px; margin:0 auto; padding:32px 20px 64px; }
   h1 { font-size:2rem; line-height:1.2; margin:0 0 8px; }
   h2 { font-size:1.25rem; margin:32px 0 8px; }
+  h3 { font-size:1.05rem; margin:20px 0 6px; }
   p, li { color:var(--muted); }
   strong { color:var(--text); }
   .meta { color:var(--muted); font-size:.95rem; margin:0 0 24px; }
@@ -21,53 +22,75 @@
   a { color:var(--accent); }
   code { background:rgba(128,128,128,.15); padding:1px 5px; border-radius:4px; }
   .updated { font-size:.9rem; }
+  .warning { border-left:4px solid var(--accent); }
 </style>
 </head>
 <body>
 <main>
   <h1>Política de privacidad de GymTracker</h1>
-  <p class="meta">Última actualización: 18 de diciembre de 2026</p>
+  <p class="meta">Última actualización: 18 de diciembre de 2026 · Versión 3.2.0</p>
 
   <div class="card">
-    <p><strong>Responsable:</strong> GymTracker (desarrollador individual, GitHub: <a href="https://github.com/luisnzx/GymRep">github.com/luisnzx/GymRep</a>).</p>
-    <p><strong>Contacto para privacidad:</strong> mediante el issue del repositorio indicado. No se recoge un correo electrónico de contacto dentro de la app.</p>
+    <p><strong>Responsable del tratamiento:</strong> GymTracker, desarrollador individual (GitHub: <a href="https://github.com/luisnzx/GymRep">github.com/luisnzx/GymRep</a>).</p>
+    <p><strong>Contacto para privacidad:</strong> abre un issue en <a href="https://github.com/luisnzx/GymRep/issues">github.com/luisnzx/GymRep/issues</a>. No se recoge un correo electrónico de contacto dentro de la app. Para solicitar la eliminación de cuenta, usa la página <a href="delete-account.html">Solicitud de eliminación</a>.</p>
   </div>
 
-  <h2>Qué datos recoge la app</h2>
+  <h2>1. Qué datos recoge la app</h2>
   <p>GymTracker está diseñada para registrar entrenamientos en el teléfono. Los datos se guardan localmente en una base de datos del dispositivo (Room). Si el usuario inicia sesión con Google, la app puede sincronizar el perfil y los entrenamientos en Firebase Firestore.</p>
   <ul>
-    <li><strong>Cuenta:</strong> correo electrónico y nombre asociados a la cuenta de Google, identificador de usuario de Firebase.</li>
-    <li><strong>Entrenamientos:</strong> rutinas, ejercicios, series, repeticiones, pesos, duración y notas que el usuario introduce.</li>
+    <li><strong>Cuenta:</strong> correo electrónico y nombre asociados a la cuenta de Google o al registro con correo, identificador de usuario de Firebase y, si aplica, el identificador de Google.</li>
+    <li><strong>Entrenamientos:</strong> rutinas, ejercicios, series, repeticiones, pesos, duración, máquinas y notas que el usuario introduce.</li>
     <li><strong>Ajustes:</strong> objetivo, experiencia, días por semana, duración de la sesión, apariencia y preferencias de la app.</li>
-    <li><strong>Técnicos:</strong> registros de proceso necesarios para que la app funcione (por ejemplo, el identificador de cuenta). No se instalan anuncios ni se usan herramientas de perfilado publicitario.</li>
+    <li><strong>Uso local:</strong> registros internos de la app para funciones de progreso y sincronización.</li>
+    <li><strong>Voz:</strong> el modo de voz utiliza el micrófono solo mientras el usuario lo activa. El audio se procesa en el dispositivo para reconocer comandos de entrenamiento; no se graba, no se envía a un servidor y no se incluye en copias de seguridad (la copia de seguridad de Android está desactivada).</li>
+    <li><strong>Técnicos:</strong> registros de proceso necesarios para que la app funcione. No se instalan anuncios, píxeles de seguimiento, herramientas de perfilado publicitario ni servicios de analítica de terceros.</li>
   </ul>
-  <p>La app no solicita contactos, ubicación, imágenes del dispositivo ni archivos del usuario. El modo de voz utiliza el micrófono solo mientras el usuario lo activa y procesa el audio localmente para reconocer comandos de entrenamiento; la grabación no se sube a un servidor.</p>
+  <p>La app no solicita contactos, ubicación, imágenes del dispositivo ni archivos del usuario. Los vídeos de ejercicio que el usuario abre pueden cargar contenido de un navegador o de un proveedor de vídeo; en ese caso se aplican las políticas de ese proveedor.</p>
+  <p><strong>Datos de salud/fitness:</strong> el peso, la altura, la edad, el objetivo de fitness y los datos de series pueden revelar información relacionada con la salud. Se tratan solo para configurar el plan, registrar y analizar entrenamientos y, si el usuario lo autoriza, sincronizarlos. No se usan para publicidad ni se ceden a terceros para esos fines; la base legal es la ejecución del servicio y el consentimiento para la sincronización/datos opcionales (art. 6.1.a y 6.1.b, y 9.2.a del RGPD cuando aplique). El usuario puede retirar el consentimiento, desactivar la sincronización o eliminar sus datos.</p>
+    <p><strong>Consentimiento de datos de salud:</strong> antes de guardar por primera vez peso, altura o edad, la app muestra un consentimiento explícito y lo registra con fecha. La app no publica esos datos en Firebase sin consentimiento; si el usuario lo retira en Perfil → Privacidad y consentimiento → Retirar consentimiento, la app los borra del teléfono y de Firebase y deja de sincronizarlos. La app está pensada para personas de 16 años o más.</p>
 
-  <h2>Para qué se usa</h2>
+  <h2>2. Para qué se usa</h2>
   <ul>
     <li>Guardar y consultar los entrenamientos y el progreso del usuario.</li>
     <li>Sincronizar los datos entre dispositivos cuando el usuario inicia sesión con Google y activa la sincronización.</li>
-    <li>Mostrar el plan personalizado y los recordatorios internos de la app.</li>
+    <li>Mostrar el plan personalizado, las rutinas y los recordatorios internos de la app.</li>
+    <li>Procesar comandos de voz para registrar series, solo mientras el usuario usa el modo de voz.</li>
   </ul>
-  <p>No se venden datos ni se ceden a terceros para fines publicitarios. Firebase (Google) actúa como proveedor de infraestructura de autenticación y almacenamiento; sus propias políticas de privacidad pueden aplicarse a esa infraestructura.</p>
+  <p>No se venden datos ni se ceden a terceros para fines publicitarios. Firebase (Google) actúa como proveedor de infraestructura de autenticación y almacenamiento; sus propias políticas de privacidad y condiciones pueden aplicarse a esa infraestructura.</p>
+  <p>Firebase Authentication y Firebase Firestore (Google) son proveedores de infraestructura: autentican y almacenan los datos sincronizados. Pueden procesar datos fuera de España/UE; cuando aplique, se usan garantías contractuales apropiadas (por ejemplo, cláusulas contractuales estándar) o una decisión de adecuación. El usuario puede revocar la sincronización y pedir la eliminación según la sección 7.</p>
 
-  <h2>Base legal y conservación (usuarios en España/UE)</h2>
-  <p>El tratamiento se basa en la ejecución del servicio y, cuando proceda, en el consentimiento del usuario. Los datos se conservan mientras la cuenta exista y la app esté en uso. Si el usuario elimina la cuenta, se borran los datos locales y, cuando sea posible, los datos sincronizados en Firestore; si el usuario autoriza el borrado de la cuenta de Google, también se elimina el usuario de Firebase Authentication.</p>
+  <h2>3. Base legal y conservación (usuarios en España/UE)</h2>
+  <p>El tratamiento se basa en la ejecución del servicio y, cuando proceda, en el consentimiento del usuario (art. 6.1.a y 6.1.b del RGPD). La sincronización opcional con Google y el uso del modo de voz requieren una acción afirmativa del usuario; si las retira, la app deja de usarlas para esas finalidades, aunque los datos ya guardados se conservan mientras sean necesarios para el servicio o hasta la eliminación.</p>
+  <p>Los datos de salud/fitness se tratan con base en el consentimiento explícito que la app obtiene antes de guardarlos (art. 9.2.a del RGPD) o en la ejecución del servicio para las funciones esenciales de la app. La app no sincroniza datos de salud sin ese consentimiento; si el usuario lo retira, borra peso, altura y edad del teléfono y de Firebase y deja de sincronizarlos. La sincronización y el modo de voz son opcionales y requieren acción afirmativa; si el usuario los retira, la app deja de tratarlos para esas finalidades.</p>
+  <p>Los datos se conservan mientras la cuenta exista y la app esté en uso. Si el usuario elimina la cuenta, se borran los datos locales y, cuando sea posible, los datos sincronizados en Firestore; si el usuario lo autoriza, también se elimina el usuario de Firebase Authentication. Las copias de seguridad de Android están desactivadas para la app, por lo que los datos no se copian automáticamente a la nube de Google.</p>
+  <p>Las solicitudes de eliminación publicadas en GitHub pueden quedar visibles en el repositorio. No incluyas contraseñas ni datos sensibles en una solicitud; suficiente con el identificador de cuenta que indica la página y los datos necesarios para localizar la cuenta. El registro de la solicitud se usa para gestionar la baja y se elimina cuando ya no sea necesario, salvo que una obligación legal lo exija.</p>
 
-  <h2>Derechos</h2>
-  <p>El usuario puede acceder, rectificar, suprimir, limitar u oponerse al tratamiento, y retirar su consentimiento, según corresponda, desde la app (Perfil → Eliminar cuenta) o contactando con el responsable. Si no obtiene respuesta satisfactoria, puede acudir a la autoridad de protección de datos de su país.</p>
+  <h2>4. Derechos</h2>
+  <p>El usuario puede acceder, rectificar, suprimir, limitar u oponerse al tratamiento, portar sus datos y retirar su consentimiento, según corresponda, desde la app (Perfil → Eliminar cuenta) o desde la página <a href="delete-account.html">Solicitud de eliminación</a>. También puede contactar con el responsable mediante un issue del repositorio. Si no obtiene respuesta satisfactoria, puede acudir a la autoridad de protección de datos de su país (en España, la AEPD).</p>
 
-  <h2>Seguridad</h2>
-  <p>Se utilizan conexiones cifradas (HTTPS/TLS), Firebase Authentication y almacenamiento local del dispositivo. Ninguna aplicación puede garantizar una seguridad absoluta; el usuario debería usar una cuenta y un dispositivo protegidos con bloqueo.</p>
+  <h2>5. Seguridad</h2>
+  <p>Se utilizan conexiones cifradas (HTTPS/TLS), Firebase Authentication y almacenamiento local del dispositivo. La app se ejecuta en el sandbox de Android y la copia de seguridad está desactivada. Ninguna aplicación puede garantizar una seguridad absoluta; el usuario debería usar una cuenta y un dispositivo protegidos con bloqueo. Si compartes el teléfono o las credenciales, el riesgo aumenta.</p>
 
-  <h2>Menores</h2>
-  <p>La app está pensada para adolescentes y adultos. No se dirige a menores de 13 años y no se recogen deliberadamente datos de menores. Si un menor menor de 13 años utiliza la app, el padre, la madre o el responsable legal pueden contactar para solicitar la eliminación de sus datos.</p>
+  <h2>6. Menores</h2>
+    <p>La app está pensada para personas de 16 años o más. No se recogen deliberadamente datos de salud de menores de 16 años: la app bloquea el guardado de edad, peso o altura si se indica una edad inferior a 16, el backend rechaza las escrituras de perfil con edad menor de 16 y, si una cuenta menor aparece con datos de salud, la app los purga del teléfono y de Firebase al abrir el perfil y la sincronización no los publica. Si una persona menor de 16 usa la app, el padre, la madre o el responsable legal pueden contactar para solicitar la eliminación de sus datos.</p>
 
-  <h2>Cambios</h2>
-  <p>Puede actualizar esta política para reflejar cambios en la app o en la normativa. La fecha de última actualización indicará la versión vigente.</p>
+  <h2>7. Eliminación de cuenta y datos</h2>
+  <ul>
+    <li><strong>Dentro de la app:</strong> Perfil → Eliminar cuenta. Se borran los datos locales, los datos sincronizados de Firestore y, si el usuario usa Google, se intenta cerrar la cuenta de Firebase Authentication. También se borran peso, altura y edad asociados a la cuenta.</li>
+    <li><strong>Retirar solo el consentimiento de datos de salud:</strong> Perfil → Privacidad y consentimiento → Retirar consentimiento. La app borra peso, altura y edad del teléfono y de Firebase y deja de sincronizarlos, sin eliminar la cuenta ni los entrenamientos. El usuario puede volver a consentir más adelante.</li>
+    <li><strong>Desde la web:</strong> <a href="delete-account.html">Solicitud de eliminación</a>. Permite pedir la baja sin tener la app instalada. Indica el ID de cuenta que aparece en Perfil → Cuenta (cuentas de Google) o el correo asociado, según corresponda, y confirma la solicitud. No se requiere contraseña, pero la solicitud se revisa manualmente para verificar que corresponde a la cuenta; el borrado no se ejecuta automáticamente por este formulario. Para un borrado inmediato usa Perfil → Eliminar cuenta en la app. La solicitud puede quedar como issue público; no incluyas contraseñas ni datos sensibles.</li>
+    <li><strong>Cuentas locales con correo:</strong> no hay cuenta en Firebase; los datos están en el teléfono. Si la app está instalada, usa Eliminar cuenta. Si la desinstalaste, los datos del almacén de la app se eliminan con la desinstalación; si necesitas ayuda, abre un issue.</li>
+  </ul>
+  <p>La eliminación se intenta dentro de un plazo no superior a 30 días desde la solicitud. Si algo impide completarla, se informará al usuario y se mantendrá solo el mínimo necesario hasta resolverlo.</p>
 
-  <h2>Contacto</h2>
-  <p>Para preguntas o solicitudes de privacidad: <a href="https://github.com/luisnzx/GymRep/issues">github.com/luisnzx/GymRep/issues</a>.</p>
+  <h2>8. Cambios</h2>
+  <p>Puede actualizar esta política para reflejar cambios en la app o en la normativa. La fecha de última actualización y la versión indicarán la versión vigente.</p>
+
+  <h2>9. Atribuciones y licencias</h2>
+  <p>Los vídeos de ejercicio proceden de kiebak3r/exercise-tutorials (animaciones del Open Exercises Dataset, Laurent Wu), licenciados en CC BY 4.0. Las imágenes de ejercicio son fotografías de Pexels bajo la Pexels License (uso libre y modificación, sin atribución obligatoria); las atribuciones concretas están en <a href="licenses.html">Licencias</a> y en <a href="https://github.com/luisnzx/GymRep/blob/main/IMAGE_ATTRIBUTIONS.md">IMAGE_ATTRIBUTIONS.md</a> del repositorio. La app incluye avisos de licencia en los vídeos y esta página.</p>
+
+  <h2>10. Contacto</h2>
+  <p>Para preguntas o solicitudes de privacidad: <a href="https://github.com/luisnzx/GymRep/issues">github.com/luisnzx/GymRep/issues</a>. El responsable es el desarrollador individual de la app (GitHub: luisnzx/GymRep). En una solicitud incluye el correo o el ID de cuenta asociado, pero nunca tu contraseña; indicaremos el plazo y los pasos para resolverla.</p>
 </main>
 </body>
 </html>

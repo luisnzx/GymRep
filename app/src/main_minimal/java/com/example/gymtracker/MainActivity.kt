@@ -135,13 +135,21 @@ class MainActivity : ComponentActivity() {
                                                     if (current != null) {
                                                         lifecycleScope.launch {
                                                             val result = syncManager.deleteAccount(current)
-                                                            if (result.ok) {
-                                                                FirebaseAuth.getInstance().signOut()
-                                                                prefs.edit().remove("current_user_id").apply()
-                                                                currentUserId = null
-                                                                authUser = null
-                                                                userLoading = false
-                                                            } else {
+                                                                                                                        if (result.ok) {
+                                                                                                                            FirebaseAuth.getInstance().signOut()
+                                                                                                                            prefs.edit().remove("current_user_id").apply()
+                                                                                                                            currentUserId = null
+                                                                                                                            authUser = null
+                                                                                                                            userLoading = false
+                                                                                                                            val warning = result.warning
+                                                                                                                            if (!warning.isNullOrBlank()) {
+                                                                                                                                Toast.makeText(
+                                                                                                                                    this@MainActivity,
+                                                                                                                                    "Cuenta eliminada. $warning",
+                                                                                                                                    Toast.LENGTH_LONG
+                                                                                                                                ).show()
+                                                                                                                            }
+                                                                                                                        } else {
                                                                 Toast.makeText(
                                                                     this@MainActivity,
                                                                     result.error ?: "No se pudo eliminar la cuenta",

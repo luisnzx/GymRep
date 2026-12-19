@@ -8,6 +8,7 @@ import com.example.gymtracker.entities.WorkoutSetEntity
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
+import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.SetOptions
 import kotlinx.coroutines.tasks.await
 import java.util.UUID
@@ -48,14 +49,15 @@ class SyncManager(
     }
 
     data class Result(
-        val skipped: Boolean = false,
-        val pulledSets: Int = 0,
-        val pushedSets: Int = 0,
-        val profileUpdated: Boolean = false,
-        val error: String? = null
-    ) {
-        val ok: Boolean get() = error == null
-    }
+            val skipped: Boolean = false,
+            val pulledSets: Int = 0,
+            val pushedSets: Int = 0,
+            val profileUpdated: Boolean = false,
+            val error: String? = null,
+            val warning: String? = null
+        ) {
+            val ok: Boolean get() = error == null
+        }
 
     fun isAvailable(): Boolean = FirebaseAuth.getInstance().currentUser != null
 
@@ -240,12 +242,15 @@ class SyncManager(
         if (serverAt <= prefs.getLong(KEY_PROFILE_AT, 0L)) return false
 
         val local = userDao.getUserById(userId) ?: return false
+        val serverConsent = snapshot.getLong("healthConsentAt") ?: 0L
+        val consent = if (serverConsent > 0) serverConsent else 0L
         val updated = local.copy(
             name = snapshot.getString("name") ?: local.name,
             phone = snapshot.getString("phone") ?: local.phone,
-            heightCm = snapshot.getLong("heightCm")?.toInt() ?: local.heightCm,
-            weightKg = snapshot.getDouble("weightKg") ?: local.weightKg,
-            age = snapshot.getLong("age")?.toInt() ?: local.age,
+            heightCm = if (consent > 0) snapshot.getLong("heightCm")?.toInt() else null,
+            weightKg = if (consent > 0) snapshot.getDouble("weightKg") else null,
+            age = if (consent > 0) snapshot.getLong("age")?.toInt() else null,
+            healthConsentAt = consent,
             fitnessGoal = snapshot.getString("fitnessGoal") ?: local.fitnessGoal,
             avatarUrl = snapshot.getString("avatarUrl") ?: local.avatarUrl,
             useRoundsSystem = snapshot.getBoolean("useRoundsSystem") ?: local.useRoundsSystem,
@@ -265,15 +270,30 @@ class SyncManager(
         data["email"] = user.email
         data["provider"] = user.provider
         data["phone"] = user.phone ?: ""
-        user.heightCm?.let { data["heightCm"] = it.toLong() }
-        user.weightKg?.let { data["weightKg"] = it }
-        user.age?.let { data["age"] = it.toLong() }
         data["fitnessGoal"] = user.fitnessGoal ?: ""
         data["experienceLevel"] = user.experienceLevel ?: ""
         data["daysPerWeek"] = user.daysPerWeek
         data["sessionMinutes"] = user.sessionMinutes
         data["avatarUrl"] = user.avatarUrl ?: ""
         data["useRoundsSystem"] = user.useRoundsSystem
+        if (user.age != null && user.age < 16) {
+            // The app is 16+: never publish or keep under-age health data.
+            data["healthConsentAt"] = 0L
+            data["heightCm"] = FieldValue.delete()
+            data["weightKg"] = FieldValue.delete()
+            data["age"] = FieldValue.delete()
+        } else if (user.healthConsentAt > 0) {
+            data["healthConsentAt"] = user.healthConsentAt
+            user.heightCm?.let { data["heightCm"] = it.toLong() }
+            user.weightKg?.let { data["weightKg"] = it }
+            user.age?.let { data["age"] = it.toLong() }
+        } else {
+            // No consent: never publish health data and remove older values.
+            data["healthConsentAt"] = 0L
+            data["heightCm"] = FieldValue.delete()
+            data["weightKg"] = FieldValue.delete()
+            data["age"] = FieldValue.delete()
+        }
         data["updatedAt"] = System.currentTimeMillis()
 
         db.collection("users").document(uid).set(data, SetOptions.merge()).await()
@@ -284,31 +304,36 @@ class SyncManager(
     }
 
     suspend fun deleteAccount(user: UserEntity): Result {
-        val uid = currentUid()
-        return try {
-            if (uid != null) {
-                deleteSets(uid)
-                db.collection("users").document(uid).delete().await()
+            val uid = currentUid()
+            var warning: String? = null
+            return try {
+                if (uid != null) {
+                    deleteSets(uid)
+                    db.collection("users").document(uid).delete().await()
+                }
+                if (user.provider == "google") {
+                    // La eliminación de datos ya se hizo arriba. Si cerrar la sesión
+                    // de Firebase falla (p. ej. sesión demasiado antigua), los datos
+                    // siguen borrados y el aviso evita que el usuario crea que no.
+                    runCatching { FirebaseAuth.getInstance().currentUser?.delete()?.await() }
+                        .onFailure { warning = "Los datos se borraron, pero no se pudo cerrar la cuenta de Firebase. Inicia sesión otra vez y elimina la cuenta desde Perfil para completarlo." }
+                }
+                database.workoutSetDao().deleteWorkoutSetsForUser(user.id)
+                database.usageLogDao().deleteUsageLogsForUser(user.id)
+                database.userDao().deleteUserById(user.id)
+                prefs.edit()
+                    .remove(KEY_LAST_PULL)
+                    .remove(KEY_LAST_PUSH)
+                    .remove(KEY_LAST_OK)
+                    .remove(KEY_ERROR)
+                    .remove(KEY_PROFILE_AT)
+                    .remove(KEY_PROFILE_DIRTY)
+                    .apply()
+                Result(warning = warning)
+            } catch (e: Exception) {
+                Result(error = errorText(e))
             }
-            if (user.provider == "google") {
-                FirebaseAuth.getInstance().currentUser?.let { it.delete().await() }
-            }
-            database.workoutSetDao().deleteWorkoutSetsForUser(user.id)
-            database.usageLogDao().deleteUsageLogsForUser(user.id)
-            database.userDao().deleteUserById(user.id)
-            prefs.edit()
-                .remove(KEY_LAST_PULL)
-                .remove(KEY_LAST_PUSH)
-                .remove(KEY_LAST_OK)
-                .remove(KEY_ERROR)
-                .remove(KEY_PROFILE_AT)
-                .remove(KEY_PROFILE_DIRTY)
-                .apply()
-            Result()
-        } catch (e: Exception) {
-            Result(error = errorText(e))
         }
-    }
 
     private suspend fun deleteSets(uid: String) {
         val collection = db.collection("users").document(uid).collection("sets")

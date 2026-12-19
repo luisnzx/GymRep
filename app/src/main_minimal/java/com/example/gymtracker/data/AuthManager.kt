@@ -47,10 +47,19 @@ class AuthManager(private val database: GymTrackerDatabase) {
         return user
     }
 
-    suspend fun loginOrRegisterGoogle(email: String, displayName: String?): UserEntity {
+    suspend fun loginOrRegisterGoogle(email: String, displayName: String?, firebaseUid: String): UserEntity {
         val normalized = email.trim().lowercase()
-        val existing = dao.getUserByEmail(normalized) ?: dao.getUserByGoogleId(normalized)
-        if (existing != null) return existing
+        val existing = dao.getUserByEmail(normalized) ?: dao.getUserByGoogleId(firebaseUid)
+        if (existing != null) {
+            // Link an existing local/Google record to the Firebase UID instead of
+            // creating a second account or leaving the provider/ID unlinked.
+            if (existing.provider != "google" || existing.googleId != firebaseUid) {
+                val linked = existing.copy(provider = "google", googleId = firebaseUid)
+                dao.updateUser(linked)
+                return linked
+            }
+            return existing
+        }
 
         val fallbackName = normalized.substringBefore('@').ifBlank { "Usuario" }
         val cleanName = displayName?.trim()?.takeIf { it.length >= 2 } ?: fallbackName
@@ -59,8 +68,9 @@ class AuthManager(private val database: GymTrackerDatabase) {
             name = cleanName,
             phone = null,
             avatarUrl = null,
+            passwordHash = "",
             provider = "google",
-            googleId = normalized,
+            googleId = firebaseUid,
             createdAt = System.currentTimeMillis()
         )
         val id = dao.insertUser(user)

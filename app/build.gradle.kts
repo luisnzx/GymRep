@@ -8,7 +8,8 @@ plugins {
 }
 
 val googleServicesFile = rootProject.file("app/google-services.json")
-val uploadStoreFile = file(System.getenv("UPLOAD_KEYSTORE") ?: "")
+val uploadStorePath = System.getenv("UPLOAD_KEYSTORE")?.takeIf { it.isNotBlank() }.orEmpty()
+val uploadStoreFile = if (uploadStorePath.isEmpty()) rootProject.file("build/no-upload.keystore") else file(uploadStorePath)
 val uploadStorePassword = System.getenv("UPLOAD_STORE_PASSWORD") ?: ""
 val uploadKeyAlias = System.getenv("UPLOAD_KEY_ALIAS") ?: "upload"
 val uploadKeyPassword = System.getenv("UPLOAD_KEY_PASSWORD") ?: ""
@@ -42,8 +43,8 @@ android {
         applicationId = "com.luisnzx.gymtracker"
         minSdk = 26
         targetSdk = 36
-        versionCode = 29
-                versionName = "3.1.0"
+        versionCode = 32
+                versionName = "3.2.2"
 
         buildConfigField("String", "DEFAULT_WEB_CLIENT_ID", "\"$defaultWebClientID\"")
 

@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Solicitud de eliminación — GymTracker</title>
+<style>
+  :root { --bg:#0f1115; --card:#171a21; --text:#e9edf2; --muted:#a7b0bd; --accent:#ff7a1a; --danger:#ff6b6b; }
+  @media (prefers-color-scheme: light) {
+    :root { --bg:#ffffff; --card:#f4f6f8; --text:#14181d; --muted:#55606b; --accent:#d95f00; --danger:#c92a2a; }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.65 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+  main { max-width:760px; margin:0 auto; padding:32px 20px 64px; }
+  h1 { font-size:2rem; line-height:1.2; margin:0 0 8px; }
+  h2 { font-size:1.2rem; margin:28px 0 8px; }
+  p, li { color:var(--muted); }
+  strong { color:var(--text); }
+  .meta { color:var(--muted); font-size:.95rem; margin:0 0 24px; }
+  .card { background:var(--card); border:1px solid rgba(128,128,128,.18); border-radius:14px; padding:18px 20px; margin:18px 0; }
+  .danger { border-color:var(--danger); }
+  a { color:var(--accent); }
+  button { display:inline-block; background:var(--accent); color:#111; border:0; border-radius:10px; padding:14px 20px; font:inherit; font-weight:700; cursor:pointer; text-decoration:none; }
+  button.secondary { background:transparent; color:var(--accent); border:1px solid var(--accent); }
+  code { background:rgba(128,128,128,.15); padding:1px 5px; border-radius:4px; }
+  .small { font-size:.9rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Eliminar cuenta y datos — GymTracker</h1>
+  <p class="meta">GymTracker · desarrollador individual · 18 de diciembre de 2026</p>
+
+  <div class="card danger">
+    <p><strong>Esta página es la solicitud oficial de baja desde la web.</strong> Funciona sin tener la app instalada. No necesitas contraseña. No usamos cookies ni analítica en esta página.</p>
+    <p>Para empezar, pulsa el botón y abre una solicitud en GitHub. El desarrollador revisará la solicitud y eliminará la cuenta, el perfil, los entrenamientos y los datos de salud asociados dentro de un plazo no superior a 30 días.</p>
+    <p><button id="openRequest">Abrir solicitud de eliminación en GitHub</button></p>
+    <p class="small">Si el botón no funciona, abre manualmente <a href="https://github.com/luisnzx/GymRep/issues/new">un issue nuevo</a> en el repositorio y usa el título y el texto que aparecen abajo.</p>
+  </div>
+
+  <h2>Qué se elimina</h2>
+  <ul>
+    <li>La cuenta de Firebase Authentication, si la cuenta fue creada con Google.</li>
+    <li>El perfil y las series de entrenamiento almacenados en Firestore para ese usuario.</li>
+    <li>Los datos locales del teléfono cuando la app está instalada y el usuario usa “Eliminar cuenta” en la app. Esta página solo gestiona la baja desde el servidor; para borrar los datos locales de una instalación concreta, usa la app o desinstálala.</li>
+    <li>Las cuentas locales con correo no tienen copia en Firebase: sus datos están en el teléfono. Si la app está instalada, usa Eliminar cuenta en Perfil; si la desinstalaste, los datos del almacén de la app se eliminan con la desinstalación.</li>
+  </ul>
+
+  <h2>Retirar solo el consentimiento de datos de salud</h2>
+  <p>Si no quieres eliminar la cuenta pero sí retirar el consentimiento de datos de salud, usa la app: Perfil → Privacidad y consentimiento → Retirar consentimiento. La app borra peso, altura y edad del teléfono y de Firebase y deja de sincronizarlos, sin borrar la cuenta ni las series de entrenamiento. Si no tienes la app, abre un issue indicando tu ID de cuenta (Google) o el correo asociado y pide la retirada del consentimiento; no incluyas los valores de peso, altura o edad en el issue.</p>
+
+  <h2>Qué debes indicar</h2>
+  <ul>
+    <li>Si usas Google: el <strong>ID de cuenta</strong> que aparece en la app en Perfil → Cuenta (etiquetado como “ID de cuenta (Google)”). Ese ID permite localizar la cuenta sin publicar tu correo.</li>
+    <li>Si no puedes abrir la app: el correo electrónico o el nombre de la cuenta de Google que usaste. Ten en cuenta que los issues de GitHub son públicos: no incluyas contraseñas, datos de salud, pagos ni información sensible.</li>
+    <li>La versión de la app si la sabes (3.2.0 o la que tengas instalada) y una frase de confirmación: “Solicito la eliminación de mi cuenta y de todos mis datos de GymTracker”.</li>
+  </ul>
+
+  <h2>Qué puede conservarse</h2>
+  <ul>
+    <li>El registro de la solicitud en GitHub (incluido el historial del issue) mientras se necesite para gestionar la baja, verificar la identidad o cumplir una obligación legal. Se elimina cuando ya no sea necesario.</li>
+    <li>Registros técnicos de Firebase/Google que puedan conservarse según sus propias políticas y plazos.</li>
+    <li>No se conservan copias de tus entrenamientos ni de tu perfil para fines publicitarios o de perfilado.</li>
+  </ul>
+
+  <h2>Pasos</h2>
+  <ol>
+    <li>Pulsa “Abrir solicitud de eliminación en GitHub”.</li>
+    <li>Revisa el título y el texto precargado; añade el ID de cuenta o el correo si procede.</li>
+    <li>Envía el issue. Guarda el enlace o el número del issue como acuse.</li>
+    <li>El desarrollador responderá en el mismo issue. La baja se completa cuando se confirma la eliminación; si hay un problema, se explica y se mantiene solo lo mínimo.</li>
+  </ol>
+
+  <h2>Privacidad y contacto</h2>
+  <p>Esta página no recoge datos ni crea cuentas. La política completa está en <a href="privacy.html">Política de privacidad de GymTracker</a>. Para dudas o si no encuentras tu cuenta, abre un issue en <a href="https://github.com/luisnzx/GymRep/issues">github.com/luisnzx/GymRep/issues</a>.</p>
+
+  <script>
+    (function () {
+      var title = "Eliminación de cuenta — GymTracker";
+      var body = [
+        "Solicito la eliminación de mi cuenta y de todos mis datos de GymTracker.",
+        "",
+        "Tipo de cuenta: Google / correo",
+        "ID de cuenta (si Google):",
+        "Correo o nombre de usuario (opcional):",
+        "Versión de la app:",
+        "Confirmación: Solicito la eliminación de mi cuenta y de todos mis datos de GymTracker.",
+        "",
+        "No incluyas contraseñas ni datos sensibles."
+      ].join("\n");
+      var url = "https://github.com/luisnzx/GymRep/issues/new?title=" + encodeURIComponent(title) + "&body=" + encodeURIComponent(body);
+      document.getElementById("openRequest").href = url;
+    })();
+  </script>
+</main>
+</body>
+</html>

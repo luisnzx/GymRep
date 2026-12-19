@@ -16,8 +16,9 @@ data class UserEntity(
     
     // Health metrics
     val heightCm: Int? = null,
-    val weightKg: Double? = null,
-    val age: Int? = null,
+        val weightKg: Double? = null,
+        val age: Int? = null,
+        val healthConsentAt: Long = 0L,
     
     // Goals and preferences
     val fitnessGoal: String? = "Build muscle", // Build muscle, lose fat, maintain, endurance

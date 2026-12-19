@@ -2,13 +2,118 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Perfil del usuario (nombre, peso, altura, objetivo, ...)
-    match /users/{uid} {
-      allow read, write: if request.auth != null && request.auth.uid == uid;
+    function signedIn() {
+      return request.auth != null;
+    }
 
-      // Series de entrenamiento. El id del documento es el syncId generado en la app.
+    function healthChanged(data) {
+      return request.method == 'update'
+        && (('heightCm' in data && (!('heightCm' in resource.data) || resource.data.heightCm != data.heightCm))
+            || ('weightKg' in data && (!('weightKg' in resource.data) || resource.data.weightKg != data.weightKg))
+            || ('age' in data && (!('age' in resource.data) || resource.data.age != data.age)));
+    }
+
+    function validConsent(data) {
+      let hasHealth = ('heightCm' in data) || ('weightKg' in data) || ('age' in data);
+      let consentOk = !('healthConsentAt' in data)
+        || (data.healthConsentAt is int && data.healthConsentAt >= 0);
+      return !hasHealth
+        || (consentOk && data.healthConsentAt is int && data.healthConsentAt > 0);
+    }
+
+    function validBase(data) {
+      return data.keys().hasOnly([
+        'name', 'email', 'provider', 'phone', 'heightCm', 'weightKg', 'age',
+        'healthConsentAt',
+        'fitnessGoal', 'experienceLevel', 'daysPerWeek', 'sessionMinutes',
+        'avatarUrl', 'useRoundsSystem', 'updatedAt'
+      ])
+      && data.keys().hasAll([
+        'name', 'email', 'provider', 'phone', 'fitnessGoal', 'experienceLevel',
+        'daysPerWeek', 'sessionMinutes', 'avatarUrl', 'useRoundsSystem', 'updatedAt'
+      ])
+      && data.name is string && data.name.size() > 0 && data.name.size() <= 100
+      && data.email is string && data.email.size() > 0 && data.email.size() <= 254
+      && data.provider in ['email', 'google']
+      && data.phone is string && data.phone.size() <= 32
+      && data.fitnessGoal is string && data.fitnessGoal.size() <= 100
+      && data.experienceLevel is string && data.experienceLevel.size() <= 50
+      && data.daysPerWeek is int && data.daysPerWeek >= 0 && data.daysPerWeek <= 7
+      && data.sessionMinutes is int && data.sessionMinutes >= 0 && data.sessionMinutes <= 600
+      && data.avatarUrl is string && data.avatarUrl.size() <= 500
+      && data.useRoundsSystem is bool
+      && data.updatedAt is int && data.updatedAt > 0
+      && (!('heightCm' in data) || (data.heightCm is int && data.heightCm >= 100 && data.heightCm <= 250))
+      && (!('weightKg' in data) || (data.weightKg is int && data.weightKg >= 20 && data.weightKg <= 500))
+      && validConsent(data);
+    }
+
+    function validAgeCreate(data) {
+      return !('age' in data)
+        || ((data.age is int) && data.age >= 16 && data.age <= 120);
+    }
+
+    function validAgeUpdate(data) {
+      return !('age' in data)
+        || ((data.age is int) && data.age >= 13 && data.age <= 120 && (
+          data.age >= 16
+          || ('age' in resource.data && resource.data.age == data.age && !healthChanged(data))
+        ));
+    }
+
+    function validProfileCreate() {
+      return validBase(request.resource.data) && validAgeCreate(request.resource.data);
+    }
+
+    function validUnderAgeUpdate(data) {
+      let oldUnderAge = 'age' in resource.data && resource.data.age < 16;
+      return !oldUnderAge
+        || ((data.age is int && data.age >= 16 && data.healthConsentAt is int && data.healthConsentAt > 0))
+        || (!('heightCm' in data) && !('weightKg' in data) && !('age' in data)
+            && (!('healthConsentAt' in data) || data.healthConsentAt == 0));
+    }
+
+    function validProfileUpdate() {
+      return validBase(request.resource.data)
+        && validAgeUpdate(request.resource.data)
+        && validUnderAgeUpdate(request.resource.data);
+    }
+
+    function validSet(setId) {
+      let data = request.resource.data;
+      return data.keys().hasOnly([
+        'syncId', 'machineName', 'machineCategory', 'machineIcon', 'weightKg',
+        'reps', 'setsCompleted', 'repsPerSetCsv', 'date', 'roundNumber',
+        'isPersonalRecord', 'updatedAt'
+      ])
+      && data.keys().hasAll([
+        'syncId', 'machineName', 'machineCategory', 'machineIcon', 'weightKg',
+        'setsCompleted', 'repsPerSetCsv', 'date', 'roundNumber',
+        'isPersonalRecord', 'updatedAt'
+      ])
+      && data.syncId is string && data.syncId.size() > 0 && data.syncId.size() <= 100
+      && data.syncId == setId
+      && data.machineName is string && data.machineName.size() > 0 && data.machineName.size() <= 120
+      && data.machineCategory is string && data.machineCategory.size() <= 80
+      && data.machineIcon is string && data.machineIcon.size() <= 100
+      && data.weightKg is int && data.weightKg >= 0 && data.weightKg <= 1000
+      && (!('reps' in data) || (data.reps is int && data.reps >= 0 && data.reps <= 1000))
+      && data.setsCompleted is int && data.setsCompleted >= 1 && data.setsCompleted <= 100
+      && data.repsPerSetCsv is string && data.repsPerSetCsv.size() <= 1000
+      && data.date is int && data.date > 0
+      && data.roundNumber is int && data.roundNumber >= 0 && data.roundNumber <= 1000
+      && data.isPersonalRecord is bool
+      && data.updatedAt is int && data.updatedAt > 0;
+    }
+
+    match /users/{uid} {
+      allow read, delete: if signedIn() && request.auth.uid == uid;
+      allow create: if signedIn() && request.auth.uid == uid && validProfileCreate();
+      allow update: if signedIn() && request.auth.uid == uid && validProfileUpdate();
+
       match /sets/{setId} {
-        allow read, write: if request.auth != null && request.auth.uid == uid;
+        allow read, delete: if signedIn() && request.auth.uid == uid;
+        allow create, update: if signedIn() && request.auth.uid == uid && validSet(setId);
       }
     }
   }

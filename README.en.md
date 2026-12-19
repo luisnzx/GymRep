@@ -40,4 +40,4 @@ The app is for Android 8.0 or higher. If you update from the version you already
 
 ## If something goes wrong
 
-If “Continue with Google” doesn't work, install the latest version (3.2.1) and try again. If it still fails, open an issue in the repository with your phone, Android version, and what you were doing. Don't put personal or health data there. If the file won't install or the app won't open, check that it's the latest version and that your phone has Android 8.0 or higher. The more detail, the faster it can be fixed.
+If “Continue with Google” doesn't work, install the latest version (3.2.2) and try again. If it still fails, open an issue in the repository with your phone, Android version, and what you were doing. Don't put personal or health data there. If the file won't install or the app won't open, check that it's the latest version and that your phone has Android 8.0 or higher. The more detail, the faster it can be fixed.

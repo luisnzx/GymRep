@@ -102,6 +102,11 @@ import java.util.Date
 import java.util.Locale
 import java.util.UUID
 
+private const val PRIVACY_POLICY_URL = "https://luisnzx.github.io/GymRep/privacy.html"
+private const val TERMS_URL = "https://luisnzx.github.io/GymRep/terms.html"
+private const val DELETE_ACCOUNT_URL = "https://luisnzx.github.io/GymRep/delete-account.html"
+private const val LICENSES_URL = "https://luisnzx.github.io/GymRep/licenses.html"
+
 private data class ExerciseSeed(val name: String, val category: String, val drawable: Int, val description: String)
 
 private val exerciseSeeds = listOf(
@@ -709,6 +714,11 @@ private fun RoutinesTab(
 private fun openExerciseVideo(context: Context, exerciseName: String) {
     val query = Uri.encode("$exerciseName como hacer")
     val url = "https://www.youtube.com/results?search_query=$query"
+    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+    runCatching { context.startActivity(intent) }
+}
+
+private fun openWebUrl(context: Context, url: String) {
     val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
     runCatching { context.startActivity(intent) }
 }
@@ -1323,16 +1333,19 @@ private fun ProfileTab(
     userId: Long,
     userName: String,
     onLogout: () -> Unit,
-        syncManager: SyncManager,
-            onEditPlan: () -> Unit,
-            onDeleteAccount: () -> Unit,
-            onThemeChange: (Boolean) -> Unit
-        ) {
-            var showDeleteDialog by remember { mutableStateOf(false) }
+    syncManager: SyncManager,
+    onEditPlan: () -> Unit,
+    onDeleteAccount: () -> Unit,
+    onThemeChange: (Boolean) -> Unit
+) {
+    var showDeleteDialog by remember { mutableStateOf(false) }
+    var showConsentDialog by remember { mutableStateOf(false) }
+    var showRevokeDialog by remember { mutableStateOf(false) }
     var user by remember { mutableStateOf<UserEntity?>(null) }
     var name by remember(user) { mutableStateOf(user?.name ?: "") }
     var weight by remember(user) { mutableStateOf(user?.weightKg?.toString() ?: "") }
     var height by remember(user) { mutableStateOf(user?.heightCm?.toString() ?: "") }
+    var age by remember(user) { mutableStateOf(user?.age?.toString() ?: "") }
     var goal by remember(user) { mutableStateOf(user?.fitnessGoal ?: "Aumentar fuerza") }
     var saving by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
@@ -1341,21 +1354,157 @@ private fun ProfileTab(
     var syncError by remember { mutableStateOf<String?>(null) }
     var dirty by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
 
     LaunchedEffect(userId) {
-        user = database.userDao().getUserById(userId)
+        val current = database.userDao().getUserById(userId) ?: return@LaunchedEffect
+        user = current
+        // The app is for 16+. If an under-age account somehow has health data,
+        // remove it instead of keeping it on the device or in Firestore.
+        if (current.age != null && current.age < 16) {
+            val cleared = current.copy(weightKg = null, heightCm = null, age = null, healthConsentAt = 0L)
+            database.userDao().updateUser(cleared)
+            if (syncManager.isAvailable()) syncManager.pushProfile(userId)
+        }
+    }
+
+    val currentUser = user
+    val typedWeight = weight.toDoubleOrNull()
+    val typedHeight = height.toIntOrNull()
+    val typedAge = age.toIntOrNull()
+    val healthTouched = currentUser == null ||
+        weight != (currentUser.weightKg?.toString() ?: "") ||
+        height != (currentUser.heightCm?.toString() ?: "") ||
+        age != (currentUser.age?.toString() ?: "")
+    val wantsHealth = typedWeight != null || typedHeight != null || typedAge != null
+    val hasHealthData = currentUser?.weightKg != null || currentUser?.heightCm != null || currentUser?.age != null
+    val consentActive = (currentUser?.healthConsentAt ?: 0L) > 0L
+    val needsConsent = !consentActive && (wantsHealth || hasHealthData)
+
+    fun saveProfile(includeHealth: Boolean) {
+        val current = user ?: return
+        if (includeHealth) {
+            if ((typedWeight != null || typedHeight != null) && typedAge == null) {
+                message = "Introduce tu edad (16 o más) para guardar peso o altura."
+                return
+            }
+            if (typedAge != null && typedAge < 16) {
+                message = "La app es para personas de 16 años o más. No se guardan datos de salud."
+                return
+            }
+        }
+        scope.launch {
+            saving = true
+            try {
+                val newWeight = if (includeHealth) typedWeight else current.weightKg
+                val newHeight = if (includeHealth) typedHeight else current.heightCm
+                val newAge = if (includeHealth) typedAge else current.age
+                val allHealthCleared = includeHealth && newWeight == null && newHeight == null && newAge == null
+                val updated = current.copy(
+                    name = name.trim().ifBlank { current.name },
+                    weightKg = newWeight,
+                    heightCm = newHeight,
+                    age = newAge,
+                    fitnessGoal = goal.ifBlank { "Aumentar fuerza" },
+                    healthConsentAt = if (includeHealth && !allHealthCleared) System.currentTimeMillis() else 0L
+                )
+                database.userDao().updateUser(updated)
+                user = updated
+                name = updated.name
+                weight = updated.weightKg?.toString() ?: ""
+                height = updated.heightCm?.toString() ?: ""
+                age = updated.age?.toString() ?: ""
+                goal = updated.fitnessGoal ?: goal
+                dirty = false
+                message = if (updated.healthConsentAt > 0L) {
+                    "Cambios guardados con consentimiento de datos de salud."
+                } else {
+                    "Cambios guardados. Datos de salud no guardados."
+                }
+                if (syncManager.isAvailable()) {
+                    val syncResult = syncManager.pushProfile(userId)
+                    if (syncResult.error != null) {
+                        message = "Guardado en este teléfono, pero no se pudo sincronizar: ${syncResult.error}"
+                    }
+                }
+            } catch (e: Exception) {
+                message = "No se pudo guardar: ${e.message}"
+            } finally {
+                saving = false
+            }
+        }
+    }
+
+    fun requestSave() {
+        if (needsConsent) {
+            showConsentDialog = true
+        } else {
+            saveProfile(includeHealth = consentActive && healthTouched)
+        }
+    }
+
+    fun revokeHealthConsent() {
+        val current = user ?: return
+        scope.launch {
+            saving = true
+            try {
+                val updated = current.copy(weightKg = null, heightCm = null, age = null, healthConsentAt = 0L)
+                database.userDao().updateUser(updated)
+                user = updated
+                weight = ""
+                height = ""
+                age = ""
+                goal = updated.fitnessGoal ?: goal
+                dirty = false
+                message = "Consentimiento retirado. Datos de salud borrados del teléfono."
+                if (syncManager.isAvailable()) {
+                    val syncResult = syncManager.pushProfile(userId)
+                    if (syncResult.error != null) {
+                        message = "Consentimiento retirado en el teléfono, pero falló la sincronización: ${syncResult.error}. Revisa tu conexión y pulsa de nuevo para borrar los datos del servidor."
+                    }
+                }
+            } catch (e: Exception) {
+                message = "No se pudo retirar el consentimiento: ${e.message}"
+            } finally {
+                saving = false
+            }
+        }
     }
 
     LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        item { Text("Perfil", style = androidx.compose.material3.MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold) }
-                item {
-                    PlanOverviewCard(
-                        plan = UserPlan.from(user),
-                        onEdit = onEditPlan
-                    )
+        item {
+            Text("Perfil", style = androidx.compose.material3.MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+        }
+        item {
+            PlanOverviewCard(
+                plan = UserPlan.from(user),
+                onEdit = onEditPlan
+            )
+        }
+
+        if (!consentActive && (hasHealthData || weight.isNotBlank() || height.isNotBlank() || age.isNotBlank())) {
+            item {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
+                ) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Datos de salud: falta tu consentimiento", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            "Peso, altura y edad son información relacionada con tu salud. La app solo los guarda o sincroniza con tu consentimiento explícito (art. 9.2.a RGPD). No se usan para publicidad. Puedes retirar el consentimiento cuando quieras.",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            TextButton(onClick = { showConsentDialog = true }) { Text("Aceptar") }
+                            TextButton(onClick = { message = "No se han guardado datos de salud." }) { Text("Ahora no") }
+                        }
+                    }
                 }
-                item {
-                    Card(modifier = Modifier.fillMaxWidth(), shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp)) {
+            }
+        }
+
+        item {
+            Card(modifier = Modifier.fillMaxWidth(), shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp)) {
                 Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Image(painterResource(R.drawable.profile_reference), null, modifier = Modifier.size(120.dp).clip(CircleShape), contentScale = ContentScale.Crop)
                     Spacer(Modifier.height(12.dp))
@@ -1368,38 +1517,27 @@ private fun ProfileTab(
                     Text(user?.email ?: "", style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
                     Spacer(Modifier.height(8.dp))
                     OutlinedTextField(value = name, onValueChange = { name = it; dirty = true }, label = { Text("Nombre") }, modifier = Modifier.fillMaxWidth())
-                                        Spacer(Modifier.height(8.dp))
-                                        OutlinedTextField(value = weight, onValueChange = { weight = it; dirty = true }, label = { Text("Peso corporal kg") }, modifier = Modifier.fillMaxWidth())
-                                        Spacer(Modifier.height(8.dp))
-                                        OutlinedTextField(value = height, onValueChange = { height = it; dirty = true }, label = { Text("Altura cm") }, modifier = Modifier.fillMaxWidth())
-                                        Spacer(Modifier.height(8.dp))
-                                        OutlinedTextField(value = goal, onValueChange = { goal = it; dirty = true }, label = { Text("Objetivo") }, modifier = Modifier.fillMaxWidth())
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(value = weight, onValueChange = { weight = it; dirty = true }, label = { Text("Peso corporal kg") }, modifier = Modifier.fillMaxWidth())
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(value = height, onValueChange = { height = it; dirty = true }, label = { Text("Altura cm") }, modifier = Modifier.fillMaxWidth())
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = age,
+                        onValueChange = { age = it; dirty = true },
+                        label = { Text("Edad (16+)") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(value = goal, onValueChange = { goal = it; dirty = true }, label = { Text("Objetivo") }, modifier = Modifier.fillMaxWidth())
                     Spacer(Modifier.height(8.dp))
                     Button(
-                        onClick = {
-                            val current = user
-                            if (current != null) {
-                                scope.launch {
-                                    saving = true
-                                    database.userDao().updateUser(
-                                        current.copy(
-                                            name = name.trim().ifBlank { current.name },
-                                            weightKg = weight.toDoubleOrNull(),
-                                            heightCm = height.toIntOrNull(),
-                                            fitnessGoal = goal.ifBlank { "Aumentar fuerza" }
-                                        )
-                                    )
-                                    saving = false
-                                                                        message = "Cambios guardados."
-                                                                        dirty = false
-                                                                        scope.launch { syncManager.pushProfile(userId) }
-                                }
-                            }
-                        },
+                        onClick = { requestSave() },
                         enabled = user != null && !saving,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text(if (saving) "Guardando..." else "Guardar cambios")
+                        Text(if (saving) "Guardando..." else if (needsConsent) "Aceptar y guardar" else "Guardar cambios")
                     }
                     if (message.isNotEmpty()) {
                         Text(message, style = androidx.compose.material3.MaterialTheme.typography.bodySmall, color = androidx.compose.material3.MaterialTheme.colorScheme.primary)
@@ -1407,113 +1545,156 @@ private fun ProfileTab(
                 }
             }
         }
+
         item {
-                    Card(modifier = Modifier.fillMaxWidth(), shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp)) {
-                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("Sincronización", fontWeight = FontWeight.SemiBold)
-                            Text(
-                                if (syncManager.isAvailable()) "Tu cuenta de Google sincroniza tus series y perfil con Firebase."
-                                else "La sincronización usa Firebase y requiere cuenta de Google. Tu cuenta de correo sigue siendo local.",
-                                style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
-                                color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            val lastSync = syncManager.lastSyncMillis()
-                            Text(
-                                if (lastSync > 0) "Última sincronización: ${SimpleDateFormat("d MMM, HH:mm", Locale("es", "ES")).format(Date(lastSync))}"
-                                else "Aún no hay sincronizaciones.",
-                                style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
-                                color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Button(
-                                onClick = {
-                                    scope.launch {
-                                        if (!syncManager.isAvailable()) {
-                                            syncMessage = "La sincronización requiere iniciar sesión con Google."
-                                            return@launch
-                                        }
-                                        syncing = true
-                                        syncMessage = null
-                                        syncError = null
-                                        val result = syncManager.syncAll(userId, includeProfile = true)
-                                        syncing = false
-                                        if (result.ok) {
-                                            syncMessage = "Sincronización completada (${result.pulledSets} series nuevas, ${result.pushedSets} enviadas)."
-                                            val fresh = database.userDao().getUserById(userId)
-                                            if (fresh != null) {
-                                                user = fresh
-                                                name = fresh.name
-                                                weight = fresh.weightKg?.toString() ?: ""
-                                                height = fresh.heightCm?.toString() ?: ""
-                                                goal = fresh.fitnessGoal ?: goal
-                                                dirty = false
-                                            }
-                                        } else {
-                                            syncError = result.error
-                                        }
-                                    }
-                                },
-                                enabled = !syncing && !dirty,
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Text(if (syncing) "Sincronizando..." else "Sincronizar ahora")
-                            }
-                            if (dirty) {
-                                Text("Guarda los cambios del perfil para poder sincronizar.", style = androidx.compose.material3.MaterialTheme.typography.bodySmall, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                            syncError?.let {
-                                Text(it, style = androidx.compose.material3.MaterialTheme.typography.bodySmall, color = androidx.compose.material3.MaterialTheme.colorScheme.error)
-                            }
-                            syncMessage?.let {
-                                Text(it, style = androidx.compose.material3.MaterialTheme.typography.bodySmall, color = androidx.compose.material3.MaterialTheme.colorScheme.primary)
-                            }
-                        }
+            Card(modifier = Modifier.fillMaxWidth(), shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp)) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Privacidad y consentimiento", fontWeight = FontWeight.SemiBold)
+                    Text(
+                        "Peso, altura y edad son datos de salud. Se tratan con tu consentimiento explícito (art. 9.2.a RGPD) y solo se sincronizan si lo autorizas. Puedes retirar el consentimiento cuando quieras; si lo retiras, borramos estos datos del teléfono y de Firebase.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    if (consentActive) {
+                        val consentAt = user?.healthConsentAt ?: 0L
+                        val consentText = if (consentAt > 0) SimpleDateFormat("d MMMM yyyy", Locale("es", "ES")).format(Date(consentAt)) else "—"
+                        Text("Consentimiento activo desde $consentText.", style = MaterialTheme.typography.bodySmall)
+                    } else {
+                        Text("Sin consentimiento de datos de salud. No se guardan ni se sincronizan peso, altura o edad.", style = MaterialTheme.typography.bodySmall)
                     }
-                }
-                item {
-                                    Card(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
-                                        colors = androidx.compose.material3.CardDefaults.cardColors(
-                                            containerColor = MaterialTheme.colorScheme.errorContainer
-                                        )
-                                    ) {
-                                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            Text("Eliminar cuenta", color = MaterialTheme.colorScheme.onErrorContainer, fontWeight = FontWeight.SemiBold)
-                                            Text(
-                                                "Se borrarán tus entrenamientos y tu plan en este teléfono y, si usas Google, en Firebase. Esta acción no se puede deshacer.",
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onErrorContainer
-                                            )
-                                            Button(
-                                                onClick = { showDeleteDialog = true },
-                                                colors = ButtonDefaults.buttonColors(
-                                                    containerColor = MaterialTheme.colorScheme.error,
-                                                    contentColor = MaterialTheme.colorScheme.onError
-                                                ),
-                                                modifier = Modifier.fillMaxWidth()
-                                            ) {
-                                                Text("Eliminar cuenta")
-                                            }
-                                        }
-                                    }
-                                }
-                                item {
-                                    Card(modifier = Modifier.fillMaxWidth(), shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp)) {
-                                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            Text("Cuenta", fontWeight = FontWeight.SemiBold)
-                    Text("Cerrar sesión para volver a la pantalla de acceso. Tus datos quedan guardados en esta cuenta.", style = androidx.compose.material3.MaterialTheme.typography.bodySmall, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
-                                        Text("Tus series y rutinas personales quedan asociados a esta cuenta. Con la copia de seguridad de Android activada, Google puede guardarlos y restauarlos al reinstalar la app.", style = androidx.compose.material3.MaterialTheme.typography.bodySmall, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
-                                        TextButton(onClick = onLogout) {
-                        Text("Cerrar sesión", color = androidx.compose.material3.MaterialTheme.colorScheme.error)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextButton(onClick = { showRevokeDialog = true }, enabled = consentActive) { Text("Retirar consentimiento") }
+                        TextButton(onClick = { openWebUrl(context, PRIVACY_POLICY_URL) }) { Text("Política de privacidad") }
+                        TextButton(onClick = { openWebUrl(context, LICENSES_URL) }) { Text("Licencias") }
                     }
                 }
             }
         }
+
+        item {
+            Card(modifier = Modifier.fillMaxWidth(), shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp)) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Sincronización", fontWeight = FontWeight.SemiBold)
+                    Text(
+                        if (syncManager.isAvailable()) "Tu cuenta de Google sincroniza tus series y perfil con Firebase."
+                        else "La sincronización usa Firebase y requiere cuenta de Google. Tu cuenta de correo sigue siendo local.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (!consentActive && hasHealthData) {
+                        Text("Tienes datos de salud sin consentimiento: la sincronización no los publicará. Acepta el consentimiento para incluirlos.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                    }
+                    val lastSync = syncManager.lastSyncMillis()
+                    Text(
+                        if (lastSync > 0) "Última sincronización: ${SimpleDateFormat("d MMM, HH:mm", Locale("es", "ES")).format(Date(lastSync))}"
+                        else "Aún no hay sincronizaciones.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Button(
+                        onClick = {
+                            scope.launch {
+                                if (!syncManager.isAvailable()) {
+                                    syncMessage = "La sincronización requiere iniciar sesión con Google."
+                                    return@launch
+                                }
+                                syncing = true
+                                syncMessage = null
+                                syncError = null
+                                val result = syncManager.syncAll(userId, includeProfile = true)
+                                syncing = false
+                                if (result.ok) {
+                                    syncMessage = "Sincronización completada (${result.pulledSets} series nuevas, ${result.pushedSets} enviadas)."
+                                    val fresh = database.userDao().getUserById(userId)
+                                    if (fresh != null) {
+                                        user = fresh
+                                        name = fresh.name
+                                        weight = fresh.weightKg?.toString() ?: ""
+                                        height = fresh.heightCm?.toString() ?: ""
+                                        age = fresh.age?.toString() ?: ""
+                                        goal = fresh.fitnessGoal ?: goal
+                                        dirty = false
+                                    }
+                                } else {
+                                    syncError = result.error
+                                }
+                            }
+                        },
+                        enabled = !syncing && !dirty,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(if (syncing) "Sincronizando..." else "Sincronizar ahora")
+                    }
+                    if (dirty) {
+                        Text("Guarda los cambios del perfil para poder sincronizar.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    syncError?.let {
+                        Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                    }
+                    syncMessage?.let {
+                        Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                    }
+                }
+            }
+        }
+
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
+                colors = androidx.compose.material3.CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.errorContainer
+                )
+            ) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Eliminar cuenta", color = MaterialTheme.colorScheme.onErrorContainer, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        "Se borrarán tus series, tu plan, tus datos de salud y tu cuenta en este teléfono y, si usas Google, en Firebase. Esta acción no se puede deshacer.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onErrorContainer
+                    )
+                    Button(
+                        onClick = { showDeleteDialog = true },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.error,
+                            contentColor = MaterialTheme.colorScheme.onError
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Eliminar cuenta")
+                    }
+                }
+            }
+        }
+
+        item {
+            Card(modifier = Modifier.fillMaxWidth(), shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp)) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Cuenta", fontWeight = FontWeight.SemiBold)
+                    Text("Cerrar sesión para volver a la pantalla de acceso. Tus datos quedan guardados en esta cuenta.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("La copia de seguridad de Android está desactivada para proteger tus datos. Si cambias de teléfono, usa la sincronización opcional con Google.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    val accountId = FirebaseAuth.getInstance().currentUser?.uid
+                    if (accountId != null) {
+                        Text("ID de cuenta (Google): $accountId", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Text("Política de privacidad, términos, licencias y solicitud de eliminación desde la web. La página web funciona sin tener la app instalada.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextButton(onClick = { openWebUrl(context, PRIVACY_POLICY_URL) }) { Text("Privacidad") }
+                        TextButton(onClick = { openWebUrl(context, TERMS_URL) }) { Text("Términos") }
+                        TextButton(onClick = { openWebUrl(context, LICENSES_URL) }) { Text("Licencias") }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextButton(onClick = { openWebUrl(context, DELETE_ACCOUNT_URL) }) { Text("Eliminar desde la web") }
+                        TextButton(onClick = onLogout) { Text("Cerrar sesión", color = MaterialTheme.colorScheme.error) }
+                    }
+                }
+            }
+        }
+
         item {
             Card(modifier = Modifier.fillMaxWidth(), shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp)) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Apariencia", fontWeight = FontWeight.SemiBold)
-                    Text("El modo oscuro es el look por defecto. Puedes volver al claro cuando quieras.", style = androidx.compose.material3.MaterialTheme.typography.bodySmall, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("El modo oscuro es el look por defecto. Puedes volver al claro cuando quieras.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilterChip(
                             selected = !darkTheme,
@@ -1535,33 +1716,72 @@ private fun ProfileTab(
                 }
             }
         }
-            }
+    }
 
-            if (showDeleteDialog) {
-                AlertDialog(
-                    onDismissRequest = { showDeleteDialog = false },
-                    title = { Text("Eliminar cuenta") },
-                    text = {
-                        Text("Se borrarán tus series, tu plan y tus datos sincronizados. Esta acción no se puede deshacer.")
-                    },
-                    confirmButton = {
-                        TextButton(
-                            onClick = {
-                                showDeleteDialog = false
-                                onDeleteAccount()
-                            }
-                        ) {
-                            Text("Eliminar", color = MaterialTheme.colorScheme.error)
-                        }
-                    },
-                    dismissButton = {
-                        TextButton(onClick = { showDeleteDialog = false }) {
-                            Text("Cancelar")
-                        }
-                    }
+    if (showConsentDialog) {
+        AlertDialog(
+            onDismissRequest = { showConsentDialog = false },
+            title = { Text("Consentimiento para datos de salud") },
+            text = {
+                Text(
+                    "Peso, altura y edad son información relacionada con tu salud. Los usamos para configurar tu plan, registrar y analizar tus entrenamientos y, si lo autorizas, sincronizarlos. Base legal: tu consentimiento explícito (art. 9.2.a RGPD). No se usan para publicidad. Puedes retirar el consentimiento cuando quieras en Perfil → Privacidad y consentimiento; si lo retiras, borramos estos datos de este teléfono y de Firebase."
                 )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showConsentDialog = false
+                    saveProfile(includeHealth = true)
+                }) { Text("Aceptar y guardar") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    showConsentDialog = false
+                    message = "No se han guardado datos de salud."
+                }) { Text("Ahora no") }
             }
+        )
+    }
+
+    if (showRevokeDialog) {
+        AlertDialog(
+            onDismissRequest = { showRevokeDialog = false },
+            title = { Text("Retirar consentimiento") },
+            text = {
+                Text("Se borrarán peso, altura y edad de este teléfono y de Firebase. La sincronización de datos de salud dejará de enviarlos. Esta acción no se puede deshacer; podrás volver a consentir más adelante.")
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showRevokeDialog = false
+                    revokeHealthConsent()
+                }) { Text("Retirar y borrar", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showRevokeDialog = false }) { Text("Cancelar") }
             }
+        )
+    }
+
+    if (showDeleteDialog) {
+        AlertDialog(
+            onDismissRequest = { showDeleteDialog = false },
+            title = { Text("Eliminar cuenta") },
+            text = {
+                Text("Se borrarán tus series, tu plan, tus datos de salud y tu cuenta. Esta acción no se puede deshacer.")
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showDeleteDialog = false
+                        onDeleteAccount()
+                    }
+                ) { Text("Eliminar", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteDialog = false }) { Text("Cancelar") }
+            }
+        )
+    }
+}
 
             @Composable
             private fun SeriesStepper(

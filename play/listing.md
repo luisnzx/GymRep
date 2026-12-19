@@ -26,8 +26,20 @@ GymTracker es tu registro de entrenamientos simple y rápido para el gimnasio. C
 3. Empieza a registrar tus series. La app suguiere foco, volumen y rutina según tu plan.
 4. Revisa tu progreso y ajusta el plan cuando quieras desde Perfil → TU PLAN.
 
+### Qué hay nuevo en 3.2.2
+- Imágenes de ejercicios unificadas: 30 imágenes de Pexels (29 fotos; gemelos y gemelos sentado comparten una foto), todas en 900 × 900 px con fondo blanco y un tratamiento de color coherente, para que cada tarjeta se vea igual.
+- Atribuciones y licencias de imágenes actualizadas en `IMAGE_ATTRIBUTIONS.md`, `licenses.html` y `privacy.html`.
+- Versión 3.2.2 (code 32).
+
+### Qué hay nuevo en 3.2.1
+- Consentimiento explícito de datos de salud y retirada con borrado de peso, altura y edad, sin borrar cuenta ni series.
+- Reglas Firestore que exigen 16+ para crear perfil y consentimiento para salud; cuentas <16 solo se limpian o suben a 16+.
+- Bloqueo de edad <16 y purga automática en la app.
+- Páginas legales y de licencias actualizadas.
+- Corrección de Google Sign-In: app de Firebase para `com.luisnzx.gymtracker`, SHA y `google-services.json` actualizados.
+
 ### Privacidad y cuenta
-Los datos se guardan en el teléfono y, si usas Google, se sincronizan en Firebase. Puedes eliminar tu cuenta y tus datos desde Perfil → Eliminar cuenta. La app no muestra anuncios y no vende datos.
+Los datos se guardan en el teléfono y, si usas Google, se sincronizan en Firebase. La copia de seguridad de Android está desactivada. Puedes eliminar tu cuenta y tus datos desde Perfil → Eliminar cuenta o desde la web, sin tener la app instalada: https://luisnzx.github.io/GymRep/delete-account.html. La política completa está en https://luisnzx.github.io/GymRep/privacy.html. La app pide consentimiento explícito antes de guardar peso, altura o edad y lo registra; puedes retirarlo cuando quieras y la app borra esos datos. Si indicas una edad menor de 16, no se guardan datos de salud. La app no muestra anuncios, no usa analítica y no vende datos.
 
 ### Requisitos
 - Android 8.0 (API 26) o superior.
@@ -51,7 +63,9 @@ entrenamiento, gimnasio, rutina, fuerza, progreso
 ## Contenido y puntaje
 - Contenido: app de fitness y productividad; sin contenido adulto.
 - Puntaje: Everyone (sin violencias, lenguajeaje ni sexualidad explícita).
-- Público: 13 años o más.
+- Público: 16 años o más.
+- La app pide consentimiento explícito antes de guardar peso, altura o edad (datos de salud) y permite retirarlo en Perfil → Privacidad y consentimiento. Sin consentimiento no se guardan ni se sincronizan esos datos.
+- Atribuciones y licencias: https://luisnzx.github.io/GymRep/licenses.html
 
 ## Anuncios
 No.
@@ -59,9 +73,11 @@ No.
 ## Datos y seguridad
 - Recopila: cuenta (correo/nombre) y datos de entrenamiento.
 - Sincroniza: opcional con Google/Firestore.
-- Eliminación: dentro de la app (Perfil → Eliminar cuenta).
-- Seguridad: TLS, Firebase Auth, almacenamiento local.
-- No se comparten datos con anunciantes.
+- Eliminación: dentro de la app (Perfil → Eliminar cuenta) y desde la web (https://luisnzx.github.io/GymRep/delete-account.html).
+- Seguridad: TLS, Firebase Auth, almacenamiento local, sandbox Android, copia de seguridad desactivada.
+- No se comparten datos con anunciantes; no hay analítica ni crash reporting.
+- Permisos: Internet y micrófono (solo para voz activa). No se piden contactos ni ubicación.
+- Reglas de Firestore: cada usuario solo accede a su perfil y a sus series.
 
 ## Capturas necesarias
 - Inicio con tarjeta TU PLAN y CTA.
@@ -71,11 +87,10 @@ No.
 
 ## Ficha técnica
 - Package: com.luisnzx.gymtracker
-- Version code: 29
-- Version name: 3.1.0
+- Version code: 32
+- Version name: 3.2.2
 - Target SDK: 36
 - Min SDK: 26
 - Formato: Android App Bundle (.aab), firmado con upload key
-- Tamanho AAB: 72,074,698 bytes
-- SHA-256 APK: 1f311cba0afeababddcef5cecd57ba3ce2c1da999ddfba1e6daaab92e26d109d
-- SHA-256 AAB: f245b48851528c8d02cd48d69e524fe9732cc752d7b4aa7f6bb2d67003cb9ccc
+- Tamaño AAB: 72,375,119 bytes
+- APK directo: 99,894,029 bytes

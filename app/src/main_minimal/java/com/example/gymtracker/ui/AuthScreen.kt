@@ -121,7 +121,11 @@ fun AuthScreen(
                 if (userEmail.isNullOrBlank()) {
                     throw AuthException("La cuenta de Google no tiene correo.")
                 }
-                val user = authManager.loginOrRegisterGoogle(userEmail, firebaseUser.displayName)
+                val user = authManager.loginOrRegisterGoogle(
+                    userEmail,
+                    firebaseUser.displayName,
+                    firebaseUser.uid
+                )
                                 onAuthenticated(user)
             } catch (e: GetCredentialException) {
                 error = e.message ?: "No se pudo iniciar sesión con Google."

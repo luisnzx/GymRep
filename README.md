@@ -40,7 +40,7 @@ La app es para Android 8.0 o superior. Si actualizas desde la versión que ya te
 
 ## Si algo falla
 
-Si «Continuar con Google» no funciona, instala la última versión (3.2.1) y prueba otra vez. Si sigue fallando, abre una página de incidencias en el repositorio con tu teléfono, la versión de Android y qué pasabas. No pongas datos personales o de salud ahí. Si el archivo no se instala o la app no abre, comprueba que es la última versión y que el teléfono tiene Android 8.0 o más. Cuanto más detalle, más rápido se puede arreglar.
+Si «Continuar con Google» no funciona, instala la última versión (3.2.2) y prueba otra vez. Si sigue fallando, abre una página de incidencias en el repositorio con tu teléfono, la versión de Android y qué pasabas. No pongas datos personales o de salud ahí. Si el archivo no se instala o la app no abre, comprueba que es la última versión y que el teléfono tiene Android 8.0 o más. Cuanto más detalle, más rápido se puede arreglar.
 
 ---
 

@@ -7,6 +7,7 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
@@ -73,7 +74,7 @@ class RestTimerService : Service() {
         endAt = System.currentTimeMillis() + seconds * 1000L
         running = true
         _remaining.value = seconds
-        startForeground(NOTIF_ID, buildNotification(seconds))
+        startForeground(NOTIF_ID, buildNotification(seconds), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
         handler.removeCallbacksAndMessages(null)
         handler.post(ticker)
     }

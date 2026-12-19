@@ -20,6 +20,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -97,6 +100,7 @@ import com.example.gymtracker.database.GymTrackerDatabase
 import com.example.gymtracker.entities.MachineEntity
 import com.example.gymtracker.entities.UserEntity
 import com.example.gymtracker.entities.WorkoutSetEntity
+import com.example.gymtracker.entities.totalReps
 import com.example.gymtracker.entities.parseRepsPerSet
 import com.example.gymtracker.entities.volumeKg
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -108,6 +112,10 @@ import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.text.NumberFormat
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.util.Base64
 import java.util.Calendar
 import java.util.Date
@@ -186,6 +194,8 @@ private val exerciseSeeds = listOf(
     ExerciseSeed("Mountain climbers", "Cardio", R.drawable.mountain_climbers, "Core y cardiovascular"),
     ExerciseSeed("Kettlebell swing", "Cardio", R.drawable.kettlebell_swing, "Cadena posterior y cardio"),
 )
+private val quickStartRoutine = "Torso completo" to listOf("Press de banca", "Jalón al pecho", "Press de hombros")
+
 private val RepDisplayFont = FontFamily(Font(R.font.anton))
 private val RepTextFont = FontFamily(Font(R.font.manrope))
 private val RepMonoFont = FontFamily(Font(R.font.jetbrainsmono))
@@ -349,18 +359,16 @@ private fun HomeTab(
     syncManager: SyncManager
 ) {
     val plan = UserPlan.from(user)
-    val quickHint = when (plan.goal) {
-        FitnessGoal.FAT_LOSS -> "Fuerza + cardio, no solo cardio"
-        FitnessGoal.ENDURANCE -> "Más repeticiones y descansos cortos"
-        FitnessGoal.MAINTAIN -> "Mantén loads y constancia"
-        else -> "Empieza el primer ejercicio"
-    }
     val machines by database.machineDao().getAllMachines().observeAsState(emptyList())
     var selectedMachine by remember { mutableStateOf<MachineEntity?>(null) }
-        var sessionCount by remember { mutableIntStateOf(0) }
-        var bestWeight by remember { mutableIntStateOf(0) }
+    var quickRoutine by remember { mutableStateOf<Pair<String, List<String>>?>(null) }
+    var allSets by remember { mutableStateOf<List<WorkoutSetEntity>>(emptyList()) }
         var videoExercise by remember { mutableStateOf<String?>(null) }
         val onPlayVideo = { name: String -> if (exerciseVideos.containsKey(name)) videoExercise = name }
+
+    LaunchedEffect(Unit) {
+        allSets = database.workoutSetDao().getAllWorkoutSetsForUser(userId)
+    }
 
     LaunchedEffect(Unit) {
         val current = database.machineDao().getAllMachines().value.orEmpty()
@@ -371,17 +379,23 @@ private fun HomeTab(
         }
     }
 
-    LaunchedEffect(machines) {
-        var records = 0
-        var best = 0
-        machines.forEach { machine ->
-            val sets = database.workoutSetDao().getWorkoutSetsForMachine(userId, machine.id)
-            records += sets.size
-            best = maxOf(best, sets.maxOfOrNull { it.weightKg } ?: 0)
-        }
-        sessionCount = records
-        bestWeight = best
+    val zone = ZoneId.systemDefault()
+    val today = LocalDate.now()
+    val todayStart = today.atStartOfDay(zone).toInstant().toEpochMilli()
+    val weekStart = getWeekStartMillis()
+    val todaySetsList = allSets.filter { it.date >= todayStart }
+    val weekSetsList = allSets.filter { it.date >= weekStart }
+    val todaySets = todaySetsList.size
+    val weekSets = weekSetsList.size
+    val weekVolume = weekSetsList.sumOf { it.volumeKg() }
+    val lastDay = allSets.maxOfOrNull { it.date }?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalDate() }
+    val lastSets = allSets.filter {
+        lastDay != null && Instant.ofEpochMilli(it.date).atZone(zone).toLocalDate() == lastDay
     }
+    val lastVolume = lastSets.sumOf { it.volumeKg() }
+    val bestSet = lastSets.maxByOrNull { it.weightKg * it.totalReps() }
+    val lastLabel = lastDay?.let { DateTimeFormatter.ofPattern("d MMM", Locale("es", "ES")).format(it) }
+    val fmt = NumberFormat.getIntegerInstance(Locale("es", "ES"))
 
     LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         item {
@@ -393,40 +407,111 @@ private fun HomeTab(
                 }
                 item {
                     Card(
-                        onClick = {
-                            val machine = machines.firstOrNull()
-                            if (machine != null) selectedMachine = machine
-                        },
+                        onClick = { quickRoutine = quickStartRoutine },
                         colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.primary),
-                        shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp)
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp)
                     ) {
-                        Row(Modifier.fillMaxWidth().padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.PlayArrow, null, tint = androidx.compose.material3.MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(34.dp))
-                            Spacer(Modifier.width(12.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text("Rutina rápida", color = androidx.compose.material3.MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.Bold)
-                                Text(quickHint, color = androidx.compose.material3.MaterialTheme.colorScheme.onPrimary, style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
+                        Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    "SESION DE HOY",
+                                    style = androidx.compose.material3.MaterialTheme.typography.labelSmall,
+                                    color = androidx.compose.material3.MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f)
+                                )
+                                Spacer(Modifier.weight(1f))
+                                Text(
+                                    "3 ejercicios",
+                                    style = androidx.compose.material3.MaterialTheme.typography.labelSmall,
+                                    color = androidx.compose.material3.MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f)
+                                )
+                            }
+                            Text(
+                                quickStartRoutine.first,
+                                style = TextStyle(
+                                    fontFamily = RepDisplayFont,
+                                    fontSize = 34.sp,
+                                    fontWeight = FontWeight.Black,
+                                    color = androidx.compose.material3.MaterialTheme.colorScheme.onPrimary
+                                )
+                            )
+                            Text(
+                                quickStartRoutine.second.joinToString(" · "),
+                                style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                                color = androidx.compose.material3.MaterialTheme.colorScheme.onPrimary
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(
+                                    modifier = Modifier.size(48.dp).clip(androidx.compose.foundation.shape.CircleShape).background(androidx.compose.material3.MaterialTheme.colorScheme.onPrimary),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        Icons.Default.PlayArrow,
+                                        null,
+                                        tint = androidx.compose.material3.MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(26.dp)
+                                    )
+                                }
+                                Spacer(Modifier.width(12.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text("Comenzar sesión", color = androidx.compose.material3.MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.Bold)
+                                    Text(
+                                        "~${plan.sessionMinutes} min · 9 series",
+                                        color = androidx.compose.material3.MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f),
+                                        style = androidx.compose.material3.MaterialTheme.typography.bodySmall
+                                    )
+                                }
+                                Text("→", color = androidx.compose.material3.MaterialTheme.colorScheme.onPrimary, fontSize = 24.sp)
                             }
                         }
                     }
                 }
-        item {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Card(modifier = Modifier.weight(1f), shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp)) {
-                    Column(Modifier.padding(14.dp)) {
-                        Text("Ejercicios", style = androidx.compose.material3.MaterialTheme.typography.bodySmall, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text("${machines.size}", style = androidx.compose.material3.MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                item {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Card(modifier = Modifier.weight(1f), shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp)) {
+                            Column(Modifier.padding(14.dp)) {
+                                Text("Hoy", style = androidx.compose.material3.MaterialTheme.typography.bodySmall, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("$todaySets series", style = androidx.compose.material3.MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                                Text("${todaySetsList.map { it.machineId }.distinct().size} ejercicios", style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                        Card(modifier = Modifier.weight(1f), shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp)) {
+                            Column(Modifier.padding(14.dp)) {
+                                Text("Esta semana", style = androidx.compose.material3.MaterialTheme.typography.bodySmall, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("$weekSets series", style = androidx.compose.material3.MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                                Text("${fmt.format(weekVolume)} kg", style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
+                            }
+                        }
                     }
                 }
-                Card(modifier = Modifier.weight(1f), shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp)) {
-                    Column(Modifier.padding(14.dp)) {
-                        Text("Registros", style = androidx.compose.material3.MaterialTheme.typography.bodySmall, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text("$sessionCount", style = androidx.compose.material3.MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                        if (bestWeight > 0) Text("Mejor $bestWeight kg", style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
+                item {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp),
+                        colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceVariant)
+                    ) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("ÚLTIMA SESIÓN", style = androidx.compose.material3.MaterialTheme.typography.labelSmall, color = androidx.compose.material3.MaterialTheme.colorScheme.primary)
+                                Spacer(Modifier.weight(1f))
+                                Text(lastLabel ?: "—", style = androidx.compose.material3.MaterialTheme.typography.bodySmall, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Text(
+                                if (lastSets.isEmpty()) "Todavía no hay sesiones. Empieza hoy."
+                                else "${fmt.format(lastVolume)} kg de volumen · ${lastSets.size} series",
+                                style = androidx.compose.material3.MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            if (bestSet != null) {
+                                Text(
+                                    "Mejor serie: ${bestSet.weightKg} kg · ${bestSet.setsCompleted} series",
+                                    style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                                    color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
                     }
                 }
-            }
-        }
         item { Text("Ejercicios destacados", style = androidx.compose.material3.MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) }
         items(exerciseSeeds.take(6)) { exercise ->
                     val context = LocalContext.current
@@ -449,9 +534,20 @@ private fun HomeTab(
         }
     }
 
+    quickRoutine?.let { routine ->
+        RoutineSessionDialog(
+            database = database,
+            routine = routine,
+            machines = machines,
+            userId = userId,
+            userName = userName,
+            syncManager = syncManager,
+            onPlayVideo = onPlayVideo
+        ) { quickRoutine = null }
+    }
     selectedMachine?.let { machine ->
-            WorkoutDialog(database, machine, machines, userId, userName, syncManager, onPlayVideo = onPlayVideo) { selectedMachine = null }
-        }
+        WorkoutDialog(database, machine, machines, userId, userName, syncManager, onPlayVideo = onPlayVideo) { selectedMachine = null }
+    }
         videoExercise?.let { name ->
             ExerciseVideoOverlay(name) { videoExercise = null }
         }
@@ -2362,6 +2458,9 @@ private fun RoutineSessionDialog(
         var saved by remember { mutableStateOf(false) }
     var savedEntry by remember { mutableStateOf<WorkoutSetEntity?>(null) }
         var baseSets by remember { mutableStateOf<List<WorkoutSetEntity>>(emptyList()) }
+        var sessionSets by remember { mutableStateOf<List<WorkoutSetEntity>>(emptyList()) }
+        var previousBestByMachine by remember { mutableStateOf<Map<Long, Int>>(emptyMap()) }
+        var showSummary by remember { mutableStateOf(false) }
         var saving by remember { mutableStateOf(false) }
         var statusMessage by remember { mutableStateOf("") }
         var voiceStatus by remember { mutableStateOf("") }
@@ -2391,6 +2490,7 @@ private fun RoutineSessionDialog(
                     return@launch
                 }
                 entities.forEach { database.workoutSetDao().insertWorkoutSet(it) }
+                sessionSets = sessionSets + entities
                 baseSets = database.workoutSetDao().getAllWorkoutSetsForUser(userId).filter { it.date >= weekStart }
                 syncManager.pushPendingSets(userId)
                 val routineNames = routine.second
@@ -2411,6 +2511,8 @@ private fun RoutineSessionDialog(
             baseSets = database.workoutSetDao()
                 .getAllWorkoutSetsForUser(userId)
                 .filter { it.date >= weekStart }
+            previousBestByMachine = baseSets.groupBy { it.machineId }
+                .mapValues { (_, sets) -> sets.maxOf { it.weightKg } }
             val previousSet = database.workoutSetDao().getWorkoutSetsForMachine(userId, machine.id).firstOrNull()
             previousWeight = previousSet?.weightKg ?: 0
             weight = previousSet?.weightKg?.toString() ?: "60"
@@ -2478,9 +2580,9 @@ private fun RoutineSessionDialog(
             when {
                 machine == null -> TextButton(onClick = onClose) { Text("Cerrar") }
                 saved -> TextButton(onClick = {
-                    if (exerciseIndex < routine.second.lastIndex) exerciseIndex++ else onClose()
+                    if (exerciseIndex < routine.second.lastIndex) exerciseIndex++ else showSummary = true
                 }) {
-                    Text(if (exerciseIndex < routine.second.lastIndex) "Siguiente ejercicio" else "Finalizar rutina")
+                    Text(if (exerciseIndex < routine.second.lastIndex) "Siguiente ejercicio" else "Ver resumen")
                 }
                 else -> TextButton(
                     enabled = validEntry && !saving,
@@ -2491,8 +2593,10 @@ private fun RoutineSessionDialog(
                                                         val latestWeight = database.workoutSetDao()
                                                             .getWorkoutSetsForMachine(userId, machine.id)
                                                             .firstOrNull()?.weightKg
-                                                        database.workoutSetDao().insertWorkoutSet(entry)
-                                                        savedEntry = entry
+                                                        val insertedId = database.workoutSetDao().insertWorkoutSet(entry)
+                                                        val savedWithId = entry.copy(id = insertedId)
+                                                        savedEntry = savedWithId
+                                                        sessionSets = sessionSets + savedWithId
                                                         statusMessage = when {
                                                             latestWeight == null -> "Primer registro guardado. Volumen: ${entry.volumeKg()} kg."
                                                             enteredWeight > latestWeight -> "¡Subiste peso! +${enteredWeight - latestWeight} kg · Volumen: ${entry.volumeKg()} kg."
@@ -2636,6 +2740,70 @@ private fun RoutineSessionDialog(
                                 }
                             }
                         )
+
+                        if (showSummary) {
+                            val summary = buildSessionSummary(sessionSets, previousBestByMachine)
+                            val summaryFmt = NumberFormat.getIntegerInstance(Locale("es", "ES"))
+                            AlertDialog(
+                                onDismissRequest = { showSummary = false },
+                                confirmButton = {
+                                    TextButton(onClick = { showSummary = false; onClose() }) { Text("Volver al inicio") }
+                                },
+                                dismissButton = {
+                                    TextButton(onClick = { showSummary = false }) { Text("Seguir entrenando") }
+                                },
+                                title = { Text("Sesión completa") },
+                                text = {
+                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Text(routine.first, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            Card(modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp)) {
+                                                Column(Modifier.padding(10.dp)) {
+                                                    Text("Volumen", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                    Text("${summaryFmt.format(summary.totalVolumeKg)} kg", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                                }
+                                            }
+                                            Card(modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp)) {
+                                                Column(Modifier.padding(10.dp)) {
+                                                    Text("Series", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                    Text("${summary.totalSets}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                                }
+                                            }
+                                            Card(modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp)) {
+                                                Column(Modifier.padding(10.dp)) {
+                                                    Text("Ejercicios", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                    Text("${summary.exerciseCount}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                                }
+                                            }
+                                        }
+                                        Text("Mejor serie: ${summary.bestWeightKg} kg", style = MaterialTheme.typography.bodyMedium)
+                                        if (summary.newRecordMachines.isNotEmpty()) {
+                                            Text(
+                                                "¡Nuevos récords!",
+                                                style = MaterialTheme.typography.labelLarge,
+                                                color = MaterialTheme.colorScheme.primary,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        }
+                                        Text("Desglose", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                                        sessionSets.groupBy { it.machineId }.forEach { (machineId, machineSets) ->
+                                            val isPR = machineId in summary.newRecordMachines
+                                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                                Column(Modifier.weight(1f)) {
+                                                    Text(machineNames[machineId] ?: "Ejercicio", style = MaterialTheme.typography.bodyMedium)
+                                                    Text(
+                                                        "${machineSets.sumOf { it.setsCompleted }} series · ${summaryFmt.format(machineSets.sumOf { it.volumeKg() })} kg",
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                    )
+                                                }
+                                                if (isPR) Text("Nuevo récord", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                                            }
+                                        }
+                                    }
+                                }
+                            )
+                        }
 
                         if (showVoice) {
                             VoiceLogDialog(

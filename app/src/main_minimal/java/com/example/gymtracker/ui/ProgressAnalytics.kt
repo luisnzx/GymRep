@@ -1,6 +1,7 @@
 package com.example.gymtracker.ui
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
@@ -11,6 +12,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -32,8 +34,15 @@ data class WeekVolume(
 data class ProgressPoint(
     val date: Long,
     val bestWeightKg: Int,
-    val volumeKg: Long
+    val volumeKg: Long,
+    val bestE1rmKg: Double
 )
+
+/** Epley: weight × (1 + reps/30). The usual estimate for a set taken near failure. */
+fun e1rmKg(weightKg: Int, reps: Int): Double {
+    if (weightKg <= 0 || reps <= 0) return 0.0
+    return weightKg * (1.0 + reps / 30.0)
+}
 
 fun getWeekStart(timestampMillis: Long = System.currentTimeMillis()): Long {
     val calendar = Calendar.getInstance()
@@ -69,7 +78,8 @@ fun exerciseProgress(sets: List<WorkoutSetEntity>): List<ProgressPoint> {
             ProgressPoint(
                 date = day * DAY_MS,
                 bestWeightKg = daySets.maxOfOrNull { it.weightKg } ?: 0,
-                volumeKg = daySets.sumOf { it.volumeKg() }
+                volumeKg = daySets.sumOf { it.volumeKg() },
+                bestE1rmKg = daySets.maxOf { e1rmKg(it.weightKg, it.reps ?: 1) }
             )
         }
         .sortedBy { it.date }
@@ -77,6 +87,21 @@ fun exerciseProgress(sets: List<WorkoutSetEntity>): List<ProgressPoint> {
 
 fun formatKg(value: Long): String =
     String.format(Locale("es", "ES"), "%,d kg", value)
+
+fun formatKg(value: Double): String =
+    String.format(Locale("es", "ES"), "%,.1f kg", value)
+
+fun pointsInWindow(points: List<ProgressPoint>, days: Int, now: Long = System.currentTimeMillis()): List<ProgressPoint> {
+    if (days <= 0) return points
+    val start = now - days * DAY_MS
+    return points.filter { it.date >= start }
+}
+
+/** Improvement in kilograms from the first to the last point, or null when there is nothing to compare. */
+fun improvementKg(points: List<ProgressPoint>): Double? {
+    if (points.size < 2) return null
+    return (points.last().bestWeightKg - points.first().bestWeightKg).toDouble()
+}
 
 fun formatDate(timestampMillis: Long): String =
     SimpleDateFormat("d MMM yyyy", Locale("es", "ES")).format(Date(timestampMillis))
@@ -125,7 +150,11 @@ fun WeeklyVolumeChart(data: List<WeekVolume>, modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun ExerciseProgressChart(points: List<ProgressPoint>, modifier: Modifier = Modifier) {
+fun ExerciseProgressChart(
+    points: List<ProgressPoint>,
+    modifier: Modifier = Modifier,
+    onPointIndex: ((Int) -> Unit)? = null
+) {
     val gridColor = MaterialTheme.colorScheme.outlineVariant
     val lineColor = MaterialTheme.colorScheme.primary
 
@@ -133,6 +162,25 @@ fun ExerciseProgressChart(points: List<ProgressPoint>, modifier: Modifier = Modi
         modifier
             .fillMaxWidth()
             .height(190.dp)
+            .pointerInput(points) {
+                if (onPointIndex == null || points.size < 2) return@pointerInput
+                detectTapGestures { offset ->
+                    val minX = points.first().date
+                    val maxX = points.last().date.coerceAtLeast(minX + 7 * DAY_MS)
+                    val fraction = ((offset.x - 12f) / (size.width - 20f)).coerceIn(0f, 1f)
+                    val target = minX + (maxX - minX) * fraction
+                    var best = 0
+                    var bestDistance = Float.MAX_VALUE
+                    points.forEachIndexed { index, point ->
+                        val distance = kotlin.math.abs(point.date - target)
+                        if (distance < bestDistance) {
+                            bestDistance = distance
+                            best = index
+                        }
+                    }
+                    onPointIndex(best)
+                }
+            }
             .semantics { contentDescription = "Evolución del mejor peso de este ejercicio" }
     ) {
         if (points.isEmpty()) return@Canvas
@@ -153,6 +201,11 @@ fun ExerciseProgressChart(points: List<ProgressPoint>, modifier: Modifier = Modi
         for (index in 0..4) {
             val yPos = bottom - (bottom - top) * index / 4f
             drawLine(gridColor, Offset(left, yPos), Offset(right, yPos), 1f)
+        }
+
+        if (points.size == 1) {
+            drawCircle(lineColor, radius = 5f, center = Offset(x(points.first().date), y(points.first().bestWeightKg)))
+            return@Canvas
         }
 
         val linePath = Path()

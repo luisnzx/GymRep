@@ -85,6 +85,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.gymtracker.R
+import com.example.gymtracker.RestTimerService
 import com.example.gymtracker.data.SyncManager
 import com.example.gymtracker.voice.ParsedSet
 import com.example.gymtracker.voice.VoiceLogDialog
@@ -92,7 +93,12 @@ import com.example.gymtracker.database.GymTrackerDatabase
 import com.example.gymtracker.entities.MachineEntity
 import com.example.gymtracker.entities.UserEntity
 import com.example.gymtracker.entities.WorkoutSetEntity
+import com.example.gymtracker.entities.parseRepsPerSet
 import com.example.gymtracker.entities.volumeKg
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import java.io.InputStream
+import java.io.OutputStream
 import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -111,70 +117,69 @@ private data class ExerciseSeed(val name: String, val category: String, val draw
 
 private val exerciseSeeds = listOf(
     ExerciseSeed("Sentadilla con barra", "Piernas", R.drawable.squat, "Piernas y glúteos"),
-    ExerciseSeed("Sentadilla búlgara", "Piernas", R.drawable.squat, "Cuádriceps y estabilidad"),
-    ExerciseSeed("Zancadas", "Piernas", R.drawable.squat, "Piernas y glúteos"),
+    ExerciseSeed("Sentadilla búlgara", "Piernas", R.drawable.bulgarian_split_squat, "Cuádriceps y estabilidad"),
+    ExerciseSeed("Zancadas", "Piernas", R.drawable.dumbbell_lunge, "Piernas y glúteos"),
     ExerciseSeed("Prensa de piernas", "Piernas", R.drawable.leg_press, "Cuádriceps y glúteos"),
-    ExerciseSeed("Hack squat en máquina", "Piernas", R.drawable.machine_hack_squat, "Máquina · cuádriceps y glúteos"),
-    ExerciseSeed("Sentadilla en Smith", "Piernas", R.drawable.machine_smith_squat, "Máquina Smith · cuádriceps y glúteos"),
+    ExerciseSeed("Hack squat en máquina", "Piernas", R.drawable.hack_squat_machine, "Máquina · cuádriceps y glúteos"),
+    ExerciseSeed("Sentadilla en Smith", "Piernas", R.drawable.smith_machine_squat, "Máquina Smith · cuádriceps y glúteos"),
     ExerciseSeed("Curl femoral", "Piernas", R.drawable.leg_curl, "Isquios y glúteos"),
-    ExerciseSeed("Curl femoral sentado", "Piernas", R.drawable.machine_seated_curl, "Máquina · isquiotibiales"),
+    ExerciseSeed("Curl femoral sentado", "Piernas", R.drawable.seated_leg_curl, "Máquina · isquiotibiales"),
     ExerciseSeed("Extensión de cuádriceps", "Piernas", R.drawable.machine_leg_extension, "Máquina · cuádriceps"),
     ExerciseSeed("Aductores en máquina", "Piernas", R.drawable.machine_adductor, "Máquina · cara interna del muslo"),
     ExerciseSeed("Abductores en máquina", "Piernas", R.drawable.machine_abductor, "Máquina · glúteo medio"),
     ExerciseSeed("Gemelos en prensa", "Piernas", R.drawable.machine_standing_calf, "Máquina de prensa · pantorrillas"),
-    ExerciseSeed("Gemelos sentado con mancuerna", "Piernas", R.drawable.machine_seated_calf, "Mancuerna · sóleo y pantorrillas"),
+    ExerciseSeed("Gemelos sentado con mancuerna", "Piernas", R.drawable.seated_calf_raise, "Mancuerna · sóleo y pantorrillas"),
     ExerciseSeed("Peso muerto", "Espalda", R.drawable.deadlift, "Espalda baja y femoral"),
-    ExerciseSeed("Peso muerto rumano", "Espalda", R.drawable.deadlift, "Isquios y glúteos"),
+    ExerciseSeed("Peso muerto rumano", "Espalda", R.drawable.romanian_deadlift, "Isquios y glúteos"),
     ExerciseSeed("Hip thrust", "Glúteos", R.drawable.hip_thrust, "Glúteos e isquios"),
-    ExerciseSeed("Puente de glúteos", "Glúteos", R.drawable.hip_thrust, "Glúteos"),
-    ExerciseSeed("Patada de glúteo", "Glúteos", R.drawable.hip_thrust, "Glúteo máximo"),
+    ExerciseSeed("Puente de glúteos", "Glúteos", R.drawable.glute_bridge, "Glúteos"),
+    ExerciseSeed("Patada de glúteo", "Glúteos", R.drawable.glute_kickback, "Glúteo máximo"),
     ExerciseSeed("Press de banca", "Pecho", R.drawable.bench_press, "Pecho y tríceps"),
     ExerciseSeed("Press de pecho en máquina", "Pecho", R.drawable.machine_chest_press, "Máquina · pecho y tríceps"),
     ExerciseSeed("Press inclinado en máquina", "Pecho", R.drawable.machine_incline_press, "Máquina · pecho superior"),
     ExerciseSeed("Pec deck", "Pecho", R.drawable.machine_pec_deck, "Máquina · aislamiento de pecho"),
     ExerciseSeed("Press declinado en máquina", "Pecho", R.drawable.machine_decline_press, "Máquina · pecho inferior"),
-    ExerciseSeed("Press de banca inclinado", "Pecho", R.drawable.bench_press, "Pecho superior"),
-    ExerciseSeed("Press con mancuernas", "Pecho", R.drawable.bench_press, "Pecho completo"),
-    ExerciseSeed("Aperturas con mancuernas", "Pecho", R.drawable.bench_press, "Pectoral"),
+    ExerciseSeed("Press de banca inclinado", "Pecho", R.drawable.incline_bench_press, "Pecho superior"),
+    ExerciseSeed("Press con mancuernas", "Pecho", R.drawable.dumbbell_bench_press, "Pecho completo"),
+    ExerciseSeed("Aperturas con mancuernas", "Pecho", R.drawable.dumbbell_fly, "Pectoral"),
     ExerciseSeed("Cruce de poleas", "Pecho", R.drawable.cable_crossover, "Pectoral completo"),
-    ExerciseSeed("Flexiones", "Pecho", R.drawable.bench_press, "Pecho, hombros y tríceps"),
+    ExerciseSeed("Flexiones", "Pecho", R.drawable.push_ups, "Pecho, hombros y tríceps"),
     ExerciseSeed("Jalón al pecho", "Espalda", R.drawable.lat_pulldown, "Dorsales y bíceps"),
     ExerciseSeed("Jalón agarre neutro", "Espalda", R.drawable.machine_neutral_pulldown, "Polea · dorsales y bíceps"),
-    ExerciseSeed("Remo con mancuernas y pecho apoyado", "Espalda", R.drawable.machine_chest_supported_row, "Mancuernas y banco · espalda media"),
+    ExerciseSeed("Remo con mancuernas y pecho apoyado", "Espalda", R.drawable.dumbbell_row, "Mancuernas y banco · espalda media"),
     ExerciseSeed("Remo T en máquina", "Espalda", R.drawable.machine_tbar_row, "Máquina · dorsales y trapecio"),
     ExerciseSeed("Remo bajo en polea", "Espalda", R.drawable.machine_cable_row, "Polea · espalda media"),
     ExerciseSeed("Jalón supino en polea", "Espalda", R.drawable.machine_reverse_pulldown, "Polea · dorsales y bíceps"),
     ExerciseSeed("Pullover en máquina", "Espalda", R.drawable.machine_pullover, "Máquina · dorsales"),
     ExerciseSeed("Extensión lumbar en máquina", "Espalda", R.drawable.machine_back_extension, "Máquina · zona lumbar"),
-    ExerciseSeed("Remo con barra", "Espalda", R.drawable.deadlift, "Espalda media"),
-    ExerciseSeed("Remo sentado", "Espalda", R.drawable.lat_pulldown, "Espalda baja y dorsal"),
-    ExerciseSeed("Dominadas", "Espalda", R.drawable.lat_pulldown, "Dorsales y bíceps"),
-    ExerciseSeed("Pull over", "Espalda", R.drawable.lat_pulldown, "Dorsales"),
-    ExerciseSeed("Encogimientos", "Espalda", R.drawable.shoulder_press, "Trapecios"),
+    ExerciseSeed("Remo con barra", "Espalda", R.drawable.barbell_row, "Espalda media"),
+    ExerciseSeed("Remo sentado", "Espalda", R.drawable.seated_row, "Espalda baja y dorsal"),
+    ExerciseSeed("Dominadas", "Espalda", R.drawable.pull_ups, "Dorsales y bíceps"),
+    ExerciseSeed("Pull over", "Espalda", R.drawable.cable_pullover, "Dorsales"),
+    ExerciseSeed("Encogimientos", "Espalda", R.drawable.shrugs, "Trapecios"),
     ExerciseSeed("Press de hombros", "Hombros", R.drawable.shoulder_press, "Hombros y tríceps"),
-    ExerciseSeed("Elevaciones laterales", "Hombros", R.drawable.shoulder_press, "Hombro lateral"),
-    ExerciseSeed("Elevaciones frontales", "Hombros", R.drawable.shoulder_press, "Hombro anterior"),
-    ExerciseSeed("Pájaros", "Hombros", R.drawable.shoulder_press, "Hombro posterior"),
-    ExerciseSeed("Face pull", "Hombros", R.drawable.cable_crossover, "Hombro posterior y trapecio"),
+    ExerciseSeed("Elevaciones laterales", "Hombros", R.drawable.lateral_raises, "Hombro lateral"),
+    ExerciseSeed("Elevaciones frontales", "Hombros", R.drawable.front_raises, "Hombro anterior"),
+    ExerciseSeed("Pájaros", "Hombros", R.drawable.rear_delt_fly, "Hombro posterior"),
+    ExerciseSeed("Face pull", "Hombros", R.drawable.face_pull, "Hombro posterior y trapecio"),
     ExerciseSeed("Curl de bíceps", "Brazos", R.drawable.bicep_curl, "Bíceps"),
-    ExerciseSeed("Curl martillo", "Brazos", R.drawable.bicep_curl, "Bíceps y antebrazo"),
-    ExerciseSeed("Curl concentrado", "Brazos", R.drawable.bicep_curl, "Pico del bíceps"),
-    ExerciseSeed("Curl con barra", "Brazos", R.drawable.bicep_curl, "Bíceps completo"),
+    ExerciseSeed("Curl martillo", "Brazos", R.drawable.hammer_curl, "Bíceps y antebrazo"),
+    ExerciseSeed("Curl concentrado", "Brazos", R.drawable.concentrated_curl, "Pico del bíceps"),
+    ExerciseSeed("Curl con barra", "Brazos", R.drawable.barbell_curl, "Bíceps completo"),
     ExerciseSeed("Extensión de tríceps", "Brazos", R.drawable.tricep_pushdown, "Tríceps"),
-    ExerciseSeed("Fondos", "Brazos", R.drawable.tricep_pushdown, "Tríceps y pecho"),
-    ExerciseSeed("Press francés", "Brazos", R.drawable.tricep_pushdown, "Tríceps largo"),
-    ExerciseSeed("Patada de tríceps", "Brazos", R.drawable.tricep_pushdown, "Tríceps"),
-    ExerciseSeed("Plancha", "Core", R.drawable.squat, "Abdominales y estabilidad"),
-    ExerciseSeed("Crunch", "Core", R.drawable.squat, "Abdominal superior"),
-    ExerciseSeed("Elevación de piernas", "Core", R.drawable.squat, "Abdominal inferior"),
-    ExerciseSeed("Russian twist", "Core", R.drawable.squat, "Oblicuos"),
-    ExerciseSeed("Ab wheel", "Core", R.drawable.squat, "Core completo"),
-    ExerciseSeed("Burpees", "Cardio", R.drawable.squat, "Cuerpo completo"),
-    ExerciseSeed("Saltar a la cuerda", "Cardio", R.drawable.squat, "Resistencia cardiovascular"),
-    ExerciseSeed("Mountain climbers", "Cardio", R.drawable.squat, "Core y cardiovascular"),
-    ExerciseSeed("Kettlebell swing", "Cardio", R.drawable.deadlift, "Cadena posterior y cardio")
+    ExerciseSeed("Fondos", "Brazos", R.drawable.triceps_dips, "Tríceps y pecho"),
+    ExerciseSeed("Press francés", "Brazos", R.drawable.overhead_triceps_extension, "Tríceps largo"),
+    ExerciseSeed("Patada de tríceps", "Brazos", R.drawable.triceps_kickback, "Tríceps"),
+    ExerciseSeed("Plancha", "Core", R.drawable.plank, "Abdominales y estabilidad"),
+    ExerciseSeed("Crunch", "Core", R.drawable.crunch, "Abdominal superior"),
+    ExerciseSeed("Elevación de piernas", "Core", R.drawable.leg_raise, "Abdominal inferior"),
+    ExerciseSeed("Russian twist", "Core", R.drawable.russian_twist, "Oblicuos"),
+    ExerciseSeed("Ab wheel", "Core", R.drawable.ab_wheel, "Core completo"),
+    ExerciseSeed("Burpees", "Cardio", R.drawable.burpees, "Cuerpo completo"),
+    ExerciseSeed("Saltar a la cuerda", "Cardio", R.drawable.jump_rope, "Resistencia cardiovascular"),
+    ExerciseSeed("Mountain climbers", "Cardio", R.drawable.mountain_climbers, "Core y cardiovascular"),
+    ExerciseSeed("Kettlebell swing", "Cardio", R.drawable.kettlebell_swing, "Cadena posterior y cardio"),
 )
-
 private val RepDisplayFont = FontFamily(Font(R.font.anton))
 private val RepTextFont = FontFamily(Font(R.font.manrope))
 private val RepMonoFont = FontFamily(Font(R.font.jetbrainsmono))
@@ -1176,6 +1181,11 @@ private fun ProgressTab(
         if (selectedId < 0) emptyList() else allSets.filter { it.machineId == selectedId }
     }
     val points = remember(selectedSets) { exerciseProgress(selectedSets) }
+    var windowDays by remember { mutableIntStateOf(0) }
+    var tappedIndex by remember(selectedId, windowDays) { mutableIntStateOf(-1) }
+    val visiblePoints = remember(points, windowDays) { pointsInWindow(points, windowDays) }
+    val tappedPoint = tappedIndex.takeIf { it in visiblePoints.indices }?.let { visiblePoints[it] }
+    val visibleVolume = remember(visiblePoints) { visiblePoints.sumOf { it.volumeKg } }
     val selectedName = machineNames[selectedId] ?: "Ejercicio"
     val exerciseVolume = remember(selectedSets) {
         selectedSets.sumOf { it.volumeKg() }
@@ -1290,23 +1300,50 @@ private fun ProgressTab(
                             }
                         }
                         Text(selectedName, style = androidx.compose.material3.MaterialTheme.typography.bodySmall, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
-                        if (points.isEmpty()) {
-                            Text("Sin datos para este ejercicio.", style = androidx.compose.material3.MaterialTheme.typography.bodySmall, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (visiblePoints.isEmpty()) {
+                            Text("Sin registros en este periodo.", style = androidx.compose.material3.MaterialTheme.typography.bodySmall, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
                         } else {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                val windows = listOf(0 to "Todo", 7 to "7 días", 30 to "30 días")
+                                windows.forEach { (days, label) ->
+                                    FilterChip(
+                                        selected = windowDays == days,
+                                        onClick = { windowDays = days; tappedIndex = -1 },
+                                        label = { Text(label) }
+                                    )
+                                }
+                            }
                             Text("Mejor peso por día", style = androidx.compose.material3.MaterialTheme.typography.labelSmall, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
-                                                        ExerciseProgressChart(points)
-                                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            ExerciseProgressChart(visiblePoints, onPointIndex = { tappedIndex = it })
+                            tappedPoint?.let { point ->
+                                Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
+                                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text(formatDate(point.date), style = androidx.compose.material3.MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                                        Text("Mejor peso: ${point.bestWeightKg} kg · Volumen: ${formatKg(point.volumeKg)}", style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
+                                        Text("Estimado 1RM: ${formatKg(point.bestE1rmKg)}", style = androidx.compose.material3.MaterialTheme.typography.bodySmall, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                }
+                            }
+                            val improvement = improvementKg(visiblePoints)
+                            Text(
+                                if (improvement == null) "Único registro en este periodo."
+                                else if (improvement >= 0) "+${formatKg(improvement)} desde ${formatShortDate(visiblePoints.first().date)}"
+                                else "${formatKg(kotlin.math.abs(improvement))} menos que en ${formatShortDate(visiblePoints.first().date)}",
+                                style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                                color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Column(Modifier.weight(1f)) {
                                     Text("Mejor peso", style = androidx.compose.material3.MaterialTheme.typography.labelSmall, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
-                                    Text("${points.maxOfOrNull { it.bestWeightKg } ?: 0} kg", style = androidx.compose.material3.MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                    Text("${visiblePoints.maxOfOrNull { it.bestWeightKg } ?: 0} kg", style = androidx.compose.material3.MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                                 }
                                 Column(Modifier.weight(1f)) {
                                     Text("Volumen", style = androidx.compose.material3.MaterialTheme.typography.labelSmall, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
-                                    Text(formatKg(exerciseVolume), style = androidx.compose.material3.MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                    Text(formatKg(visibleVolume), style = androidx.compose.material3.MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                                 }
                                 Column(Modifier.weight(1f)) {
                                     Text("Último registro", style = androidx.compose.material3.MaterialTheme.typography.labelSmall, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
-                                    Text(formatDate(points.last().date), style = androidx.compose.material3.MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                    Text(formatDate(visiblePoints.last().date), style = androidx.compose.material3.MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                                 }
                             }
                         }
@@ -1355,6 +1392,65 @@ private fun ProfileTab(
     var dirty by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    var backupMessage by remember { mutableStateOf("") }
+
+    val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(BackupCsv.MIME)) { uri ->
+        if (uri == null) {
+            backupMessage = "Exportación cancelada."
+            return@rememberLauncherForActivityResult
+        }
+        scope.launch {
+            try {
+                val sets = database.workoutSetDao().getAllWorkoutSetsForUser(userId)
+                val names = database.machineDao().getAllMachinesAsync().associate { it.id to it.name }
+                val text = BackupCsv.document(sets, names)
+                val stream = context.contentResolver.openOutputStream(uri)
+                if (stream == null) error("No se pudo abrir el archivo")
+                stream.use { it.write(text.toByteArray(Charsets.UTF_8)) }
+                backupMessage = "Copia guardada con ${sets.size} series."
+            } catch (e: Exception) {
+                backupMessage = "No se pudo exportar: ${e.message}"
+            }
+        }
+    }
+
+    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            try {
+                val text = context.contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) }
+                    ?: error("No se pudo leer el archivo")
+                val names = database.machineDao().getAllMachinesAsync().associate { it.name to it.id }
+                val seen = database.workoutSetDao().getAllWorkoutSetsForUser(userId)
+                    .map { it.date to it.machineId to it.weightKg to it.repsPerSetCsv }.toHashSet()
+                var added = 0
+                text.lineSequence().drop(1).forEach { line ->
+                    if (line.isBlank()) return@forEach
+                    val row = BackupCsv.parseLine(line) ?: return@forEach
+                    val machineId = names[row.machine] ?: return@forEach
+                    val key = row.date to machineId to row.weightKg to row.repsPerSetCsv
+                    if (key in seen) return@forEach
+                    seen.add(key)
+                    database.workoutSetDao().insertWorkoutSet(
+                        WorkoutSetEntity(
+                            userId = userId,
+                            machineId = machineId,
+                            weightKg = row.weightKg,
+                            reps = row.reps.takeIf { it > 0 },
+                            setsCompleted = row.setsCompleted,
+                            repsPerSetCsv = row.repsPerSetCsv,
+                            date = row.date,
+                            isPersonalRecord = row.isPersonalRecord
+                        )
+                    )
+                    added++
+                }
+                backupMessage = "$added series añadidas desde la copia."
+            } catch (e: Exception) {
+                backupMessage = "No se pudo importar: ${e.message}"
+            }
+        }
+    }
 
     LaunchedEffect(userId) {
         val current = database.userDao().getUserById(userId) ?: return@LaunchedEffect
@@ -1565,6 +1661,25 @@ private fun ProfileTab(
                         TextButton(onClick = { showRevokeDialog = true }, enabled = consentActive) { Text("Retirar consentimiento") }
                         TextButton(onClick = { openWebUrl(context, PRIVACY_POLICY_URL) }) { Text("Política de privacidad") }
                         TextButton(onClick = { openWebUrl(context, LICENSES_URL) }) { Text("Licencias") }
+                    }
+                }
+            }
+        }
+
+        item {
+            Card(modifier = Modifier.fillMaxWidth(), shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp)) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Copia de seguridad", fontWeight = FontWeight.SemiBold)
+                    Text(
+                        "Exporta todas tus series a un CSV para guardarlo o enviarlo, y restaura una copia anterior. Los duplicados exactos se ignoran.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = { exportLauncher.launch("gymtracker-backup-${SimpleDateFormat("yyyyMMdd", Locale.US).format(Date())}.csv") }) { Text("Exportar CSV") }
+                        OutlinedButton(onClick = { importLauncher.launch(arrayOf("text/csv")) }) { Text("Importar CSV") }
+                    }
+                    if (backupMessage.isNotEmpty()) {
+                        Text(backupMessage, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
                     }
                 }
             }
@@ -1958,6 +2073,8 @@ private fun RoutineSessionDialog(
         var voiceSaved by remember { mutableStateOf<List<WorkoutSetEntity>>(emptyList()) }
         var showVoiceResult by remember { mutableStateOf(false) }
         val scope = rememberCoroutineScope()
+        val restSeconds = remember { prefs.getInt("rest_seconds", 90) }
+        val restRemaining by produceState<Int?>(null) { RestTimerService.remaining.collect { value = it } }
 
         fun applyVoiceEntries(result: List<ParsedSet>) {
             scope.launch {
@@ -1993,15 +2110,22 @@ private fun RoutineSessionDialog(
         saved = false
         savedEntry = null
         saving = false
-                statusMessage = ""
-                repsPerSet = List(seriesCount.coerceAtLeast(1)) { "10" }
-                if (machine != null) {
+        statusMessage = ""
+        if (machine != null) {
             baseSets = database.workoutSetDao()
                 .getAllWorkoutSetsForUser(userId)
                 .filter { it.date >= weekStart }
             val previousSet = database.workoutSetDao().getWorkoutSetsForMachine(userId, machine.id).firstOrNull()
             previousWeight = previousSet?.weightKg ?: 0
             weight = previousSet?.weightKg?.toString() ?: "60"
+            val lastReps = parseRepsPerSet(previousSet?.repsPerSetCsv)
+            val count = (previousSet?.setsCompleted ?: 3).coerceIn(1, 8)
+            seriesCount = count
+            val fallback = previousSet?.reps ?: 10
+            repsPerSet = if (lastReps.size == count && lastReps.all { it > 0 }) lastReps.map { it.toString() }
+                         else List(count) { fallback.toString() }
+        } else {
+            repsPerSet = List(seriesCount.coerceAtLeast(1)) { "10" }
         }
     }
 
@@ -2081,6 +2205,7 @@ private fun RoutineSessionDialog(
                                                         }
                                                         saving = false
                                                         saved = true
+                                                        RestTimerService.start(context, restSeconds)
                                                     }
                                                     scope.launch { syncManager.pushPendingSets(userId) }
                     }
@@ -2148,6 +2273,41 @@ private fun RoutineSessionDialog(
                                                     androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
                                                 }
                                             )
+                                        }
+                                        Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
+                                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                                Text(
+                                                    "HERRAMIENTAS DE SERIE",
+                                                    style = androidx.compose.material3.MaterialTheme.typography.labelSmall,
+                                                    color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                                val plan = TrainingMath.platePlan(enteredWeight)
+                                                Text("Discos: ${plan.summary}", style = MaterialTheme.typography.bodySmall)
+                                                val ramp = TrainingMath.warmUpRamp(enteredWeight)
+                                                if (ramp.isNotEmpty()) {
+                                                    Text(
+                                                        "Calentamiento: " + ramp.joinToString(" · ") { "${it.first} kg × ${it.second}" },
+                                                        style = MaterialTheme.typography.bodySmall
+                                                    )
+                                                }
+                                                val suggestion = TrainingMath.suggestNextWeight(enteredWeight, currentReps.first().toIntOrNull() ?: 0)
+                                                Text(
+                                                    if (suggestion != null) "Sugerencia: subir a $suggestion kg"
+                                                    else "Sube cuando llegues a ${TrainingMath.DEFAULT_TOP_REPS} reps",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = if (suggestion != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
+                                        }
+                                        if (restRemaining != null) {
+                                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                Text("Descanso: ${TrainingMath.formatDuration(restRemaining ?: 0)}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                                                TextButton(onClick = { RestTimerService.stop(context) }) { Text("Omitir") }
+                                            }
+                                        } else {
+                                            TextButton(onClick = { RestTimerService.start(context, restSeconds) }, contentPadding = PaddingValues(0.dp)) {
+                                                Text("Poner descanso de ${restSeconds} s")
+                                            }
                                         }
                                         Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
                                             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {

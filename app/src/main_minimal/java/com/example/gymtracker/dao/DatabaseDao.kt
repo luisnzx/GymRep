@@ -61,6 +61,9 @@ interface MachineEntityDao {
 
     @Query("SELECT * FROM machines WHERE category = :category ORDER BY sortOrder ASC")
     suspend fun getMachinesByCategory(category: String): List<MachineEntity>
+
+    @Query("SELECT * FROM machines ORDER BY id ASC")
+    suspend fun getAllMachinesAsync(): List<MachineEntity>
     
     @Transaction
     @Query("""

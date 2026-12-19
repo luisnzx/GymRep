@@ -43,8 +43,8 @@ android {
         applicationId = "com.luisnzx.gymtracker"
         minSdk = 26
         targetSdk = 36
-        versionCode = 32
-                versionName = "3.2.2"
+        versionCode = 37
+        versionName = "3.5.0"
 
         buildConfigField("String", "DEFAULT_WEB_CLIENT_ID", "\"$defaultWebClientID\"")
 
@@ -70,14 +70,14 @@ android {
                     "proguard-rules.pro"
                 )
                 signingConfig = if (hasUploadKey) {
-                    signingConfigs.getByName("upload")
-                } else {
-                    signingConfigs.getByName("debug")
-                }
-            }
-        }
-    
-    compileOptions {
+                                    signingConfigs.getByName("upload")
+                                } else {
+                                    signingConfigs.getByName("debug")
+                                }
+                            }
+                        }
+
+                    compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }

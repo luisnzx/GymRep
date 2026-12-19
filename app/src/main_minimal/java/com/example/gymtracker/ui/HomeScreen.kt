@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -46,12 +47,14 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -67,7 +70,9 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Typography
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -2389,6 +2394,7 @@ private fun SeriesSlotsGrid(
     reps: List<String>,
     enabled: Boolean,
     onRepsChange: (List<String>) -> Unit,
+    weightKg: Int = 0,
     modifier: Modifier = Modifier
 ) {
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
@@ -2413,6 +2419,7 @@ private fun SeriesSlotsGrid(
                         SeriesSlot(
                             index = index,
                             value = value,
+                            weightKg = weightKg,
                             enabled = enabled,
                             onValueChange = { newValue ->
                                 onRepsChange(reps.mapIndexed { i, existing -> if (i == index) newValue else existing })
@@ -2430,6 +2437,7 @@ private fun SeriesSlotsGrid(
 private fun SeriesSlot(
     index: Int,
     value: String,
+    weightKg: Int,
     enabled: Boolean,
     onValueChange: (String) -> Unit,
     modifier: Modifier = Modifier
@@ -2442,7 +2450,7 @@ private fun SeriesSlot(
 
     Column(
         modifier = modifier
-            .height(92.dp)
+            .height(100.dp)
             .clip(shape)
             .background(color = backgroundColor, shape = shape)
             .border(1.dp, borderColor, shape),
@@ -2472,10 +2480,18 @@ private fun SeriesSlot(
                         .padding(bottom = 4.dp)
                         .onFocusChanged { focus -> focused = focus.isFocused }
                 )
+        if (weightKg > 0) {
+            Text(
+                text = "$weightKg kg × $value",
+                style = MaterialTheme.typography.labelSmall,
+                color = scheme.onSurfaceVariant
+            )
+        }
     }
 }
 
 @Composable
+@OptIn(ExperimentalMaterial3Api::class)
 private fun RoutineSessionDialog(
     database: GymTrackerDatabase,
     routine: Pair<String, List<String>>,
@@ -2625,172 +2641,251 @@ private fun RoutineSessionDialog(
     } else {
         androidx.compose.material3.MaterialTheme.colorScheme.onSurface
     }
-
-    AlertDialog(
+    ModalBottomSheet(
         onDismissRequest = onClose,
-        confirmButton = {
-            when {
-                machine == null -> TextButton(onClick = onClose) { Text(localized("Cerrar")) }
-                saved -> TextButton(onClick = {
-                    if (exerciseIndex < routine.second.lastIndex) exerciseIndex++ else showSummary = true
-                }) {
-                    Text(if (exerciseIndex < routine.second.lastIndex) "Siguiente ejercicio" else "Ver resumen")
-                }
-                else -> TextButton(
-                    enabled = validEntry && !saving,
-                    onClick = {
-                        val entry = previewEntry ?: return@TextButton
-                        saving = true
-                        scope.launch {
-                                                        val latestWeight = database.workoutSetDao()
-                                                            .getWorkoutSetsForMachine(userId, machine.id)
-                                                            .firstOrNull()?.weightKg
-                                                        val insertedId = database.workoutSetDao().insertWorkoutSet(entry)
-                                                        val savedWithId = entry.copy(id = insertedId)
-                                                        savedEntry = savedWithId
-                                                        sessionSets = sessionSets + savedWithId
-                                                        statusMessage = when {
-                                                            latestWeight == null -> "Primer registro guardado. Volumen: ${entry.volumeKg()} kg."
-                                                            enteredWeight > latestWeight -> "¡Subiste peso! +${enteredWeight - latestWeight} kg · Volumen: ${entry.volumeKg()} kg."
-                                                            enteredWeight < latestWeight -> "Guardado. Bajaste ${latestWeight - enteredWeight} kg · Volumen: ${entry.volumeKg()} kg."
-                                                            else -> "Guardado. Mantuviste el peso · Volumen: ${entry.volumeKg()} kg."
-                                                        }
-                                                        saving = false
-                                                        saved = true
-                                                        RestTimerService.start(context, restSeconds)
-                                                    }
-                                                    scope.launch { syncManager.pushPendingSets(userId) }
+        sheetState = rememberModalBottomSheetState(),
+        dragHandle = { BottomSheetDefaults.DragHandle() }
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 380.dp)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = "${routine.first} · ${exerciseIndex + 1}/${routine.second.size}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Text(
+                            text = localized(machine?.name ?: exerciseName ?: localized("Ejercicio")),
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontFamily = RepDisplayFont,
+                            fontWeight = FontWeight.Black,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
                     }
-                ) { Text(if (saving) "Guardando..." else "Guardar ejercicio") }
-            }
-        },
-        dismissButton = { TextButton(onClick = onClose) { Text(localized("Salir")) } },
-        title = { Text("${routine.first} · ${exerciseIndex + 1}/${routine.second.size}") },
-        text = {
-            if (machine == null) {
-                Text(if (machines.isEmpty()) localized("Cargando ejercicios...") else localized("No se encontró %s en el catálogo.", exerciseName ?: localized("el ejercicio")))
-            } else {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    if (voiceStatus.isNotEmpty()) {
-                                        Text(voiceStatus, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-                                    }
-                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        IconButton(onClick = { showVoice = true; voiceStatus = "" }) {
-                                                                    Icon(Icons.Default.Mic, contentDescription = "Entrenar por voz")
-                                                                }
-                                                                if (exerciseVideos.containsKey(machine.name)) {
-                                                                                                                                    IconButton(onClick = { onPlayVideo(machine.name) }) {
-                                                                                                                                        Icon(Icons.Default.PlayArrow, contentDescription = "Ver video: ${machine.name}", tint = MaterialTheme.colorScheme.primary)
-                                                                                                                                    }
-                                                                                                                                }
-                                                                Text(localized("Entrenar por voz"), style = MaterialTheme.typography.titleSmall)
-                                                                Text(localized("Di el ejercicio, peso, reps y series"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                                            }
-                                                            Text(localized(machine.name), fontWeight = FontWeight.SemiBold)
+                    IconButton(onClick = onClose) {
+                        Icon(Icons.Default.Close, contentDescription = localized("Cerrar"))
+                    }
+                }
+
+                if (voiceStatus.isNotEmpty()) {
+                    Text(voiceStatus, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                }
+
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    IconButton(onClick = { showVoice = true; voiceStatus = "" }) {
+                        Icon(Icons.Default.Mic, contentDescription = localized("Entrenar por voz"))
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text(localized("Entrenar por voz"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                        Text(localized("Di el ejercicio, peso, reps y series"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    if (exerciseVideos.containsKey(machine?.name ?: "")) {
+                        IconButton(onClick = { machine?.let { onPlayVideo(it.name) } }) {
+                            Icon(Icons.Default.PlayArrow, contentDescription = "Ver video: ${machine?.name}", tint = MaterialTheme.colorScheme.primary)
+                        }
+                    }
+                }
+
+                if (machine == null) {
                     Text(
-                        if (previousWeight > 0) "Último peso registrado: $previousWeight kg" else localized("Todavía no hay un peso anterior para este ejercicio."),
-                        style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
-                        color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
+                        if (machines.isEmpty()) localized("Cargando ejercicios...") else localized("No se encontró %s en el catálogo.", exerciseName ?: localized("el ejercicio")),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.error
                     )
-                    OutlinedTextField(
-                        value = weight,
-                        onValueChange = { weight = it },
-                        label = { Text(localized("Peso usado (kg)")) },
-                        singleLine = true,
+                } else {
+                    Text(
+                        if (previousWeight > 0) localized("Último peso registrado: %s kg", previousWeight) else localized("Todavía no hay un peso anterior para este ejercicio."),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = weight,
+                            onValueChange = { weight = it },
+                            label = { Text(localized("Peso usado (kg)")) },
+                            singleLine = true,
+                            enabled = !saved,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Row(
+                            modifier = Modifier
+                                .height(56.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp)),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            IconButton(
+                                onClick = { weight = ((weight.toIntOrNull() ?: 0) - 5).coerceAtLeast(0).toString() },
+                                enabled = !saved
+                            ) {
+                                Icon(Icons.Default.Remove, contentDescription = localized("Quitar 5 kg"))
+                            }
+                            IconButton(
+                                onClick = { weight = ((weight.toIntOrNull() ?: 0) + 5).toString() },
+                                enabled = !saved
+                            ) {
+                                Icon(Icons.Default.Add, contentDescription = localized("Añadir 5 kg"))
+                            }
+                        }
+                    }
+
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(localized("Series"), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Spacer(Modifier.width(8.dp))
+                        SeriesStepper(
+                            count = seriesCount,
+                            enabled = !saved,
+                            onCountChange = { seriesCount = it }
+                        )
+                    }
+                    Spacer(Modifier.height(2.dp))
+                    SeriesSlotsGrid(
+                        reps = currentRepsList(),
                         enabled = !saved,
+                        onRepsChange = { newList -> repsPerSet = newList },
+                        weightKg = enteredWeight,
                         modifier = Modifier.fillMaxWidth()
                     )
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Text(localized("Series"), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                            Spacer(Modifier.width(8.dp))
-                                            SeriesStepper(
-                                                count = seriesCount,
-                                                enabled = !saved,
-                                                onCountChange = { seriesCount = it }
-                                            )
-                                        }
-                                        Spacer(Modifier.height(2.dp))
-                                        SeriesSlotsGrid(
-                                            reps = currentRepsList(),
-                                            enabled = !saved,
-                                            onRepsChange = { newList -> repsPerSet = newList }
-                                        )
+
                     if (statusMessage.isNotEmpty()) {
-                                            Text(
-                                                statusMessage,
-                                                fontWeight = if (saved) FontWeight.SemiBold else FontWeight.Normal,
-                                                color = if (saved && previousWeight >= 0 && (weight.toIntOrNull() ?: 0) > previousWeight) {
-                                                    androidx.compose.material3.MaterialTheme.colorScheme.primary
-                                                } else {
-                                                    androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
-                                                }
-                                            )
-                                        }
-                                        Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
-                                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                                Text(localized("HERRAMIENTAS DE SERIE"),
-                                                    style = androidx.compose.material3.MaterialTheme.typography.labelSmall,
-                                                    color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
-                                                )
-                                                val plan = TrainingMath.platePlan(enteredWeight)
-                                                Text("Discos: ${plan.summary}", style = MaterialTheme.typography.bodySmall)
-                                                val ramp = TrainingMath.warmUpRamp(enteredWeight)
-                                                if (ramp.isNotEmpty()) {
-                                                    Text(localized("Calentamiento: ") + ramp.joinToString(" · ") { "${it.first} kg × ${it.second}" },
-                                                        style = MaterialTheme.typography.bodySmall
-                                                    )
-                                                }
-                                                val suggestion = TrainingMath.suggestNextWeight(enteredWeight, currentReps.first().toIntOrNull() ?: 0)
-                                                Text(
-                                                    if (suggestion != null) localized("Sugerencia: subir a %s kg", suggestion)
-                                                    else "Sube cuando llegues a ${TrainingMath.DEFAULT_TOP_REPS} reps",
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    color = if (suggestion != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                                                )
-                                            }
-                                        }
-                                        if (restRemaining != null) {
-                                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                                Text("Descanso: ${TrainingMath.formatDuration(restRemaining ?: 0)}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                                                TextButton(onClick = { RestTimerService.stop(context) }) { Text(localized("Omitir")) }
-                                            }
-                                        } else {
-                                            TextButton(onClick = { RestTimerService.start(context, restSeconds) }, contentPadding = PaddingValues(0.dp)) {
-                                                Text("Poner descanso de ${restSeconds} s")
-                                            }
-                                        }
-                                        Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
-                                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                                Text(localized("TU POSICIÓN EN ESTA MÁQUINA"),
-                                                    style = androidx.compose.material3.MaterialTheme.typography.labelSmall,
-                                                    color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
-                                                )
-                                                Text(
-                                                    comparisonText,
-                                                    style = androidx.compose.material3.MaterialTheme.typography.titleMedium,
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = positionColor
-                                                )
-                                                Text(
-                                                    "${position.score} RP · mejor ${position.bestWeight} kg",
-                                                    style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
-                                                    color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
-                                                )
-                                                if (group != null) {
-                                                    Text(
-                                                        "Grupo: ${group.name}",
-                                                        style = androidx.compose.material3.MaterialTheme.typography.labelSmall,
-                                                        color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
+                        Text(
+                            statusMessage,
+                            fontWeight = if (saved) FontWeight.SemiBold else FontWeight.Normal,
+                            color = if (saved && previousWeight >= 0 && (weight.toIntOrNull() ?: 0) > previousWeight) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
                             }
                         )
+                    }
 
-                        if (showSummary) {
+                    Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
+                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(localized("HERRAMIENTAS DE SERIE"),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            val plan = TrainingMath.platePlan(enteredWeight)
+                            Text("Discos: ${plan.summary}", style = MaterialTheme.typography.bodySmall)
+                            val ramp = TrainingMath.warmUpRamp(enteredWeight)
+                            if (ramp.isNotEmpty()) {
+                                Text(localized("Calentamiento: ") + ramp.joinToString(" · ") { "${it.first} kg × ${it.second}" },
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
+                            val suggestion = TrainingMath.suggestNextWeight(enteredWeight, currentReps.first().toIntOrNull() ?: 0)
+                            Text(
+                                if (suggestion != null) localized("Sugerencia: subir a %s kg", suggestion)
+                                else "Sube cuando llegues a ${TrainingMath.DEFAULT_TOP_REPS} reps",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (suggestion != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    if (restRemaining != null) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("Descanso: ${TrainingMath.formatDuration(restRemaining ?: 0)}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                            TextButton(onClick = { RestTimerService.stop(context) }) { Text(localized("Omitir")) }
+                        }
+                    } else {
+                        TextButton(onClick = { RestTimerService.start(context, restSeconds) }, contentPadding = PaddingValues(0.dp)) {
+                            Text("Poner descanso de ${restSeconds} s")
+                        }
+                    }
+
+                    if (group != null) {
+                        Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
+                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text(localized("TU POSICIÓN EN ESTA MÁQUINA"),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    comparisonText,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = positionColor
+                                )
+                                Text(
+                                    "${position.score} RP · mejor ${position.bestWeight} kg",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    "Grupo: ${group.name}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            HorizontalDivider()
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Button(
+                    onClick = {
+                        if (machine == null) {
+                            onClose()
+                        } else if (saved) {
+                            if (exerciseIndex < routine.second.lastIndex) exerciseIndex++ else showSummary = true
+                        } else {
+                            val entry = previewEntry ?: return@Button
+                            saving = true
+                            scope.launch {
+                                val latestWeight = database.workoutSetDao()
+                                    .getWorkoutSetsForMachine(userId, machine.id)
+                                    .firstOrNull()?.weightKg
+                                val insertedId = database.workoutSetDao().insertWorkoutSet(entry)
+                                val savedWithId = entry.copy(id = insertedId)
+                                savedEntry = savedWithId
+                                sessionSets = sessionSets + savedWithId
+                                statusMessage = when {
+                                    latestWeight == null -> "Primer registro guardado. Volumen: ${entry.volumeKg()} kg."
+                                    enteredWeight > latestWeight -> "¡Subiste peso! +${enteredWeight - latestWeight} kg · Volumen: ${entry.volumeKg()} kg."
+                                    enteredWeight < latestWeight -> "Guardado. Bajaste ${latestWeight - enteredWeight} kg · Volumen: ${entry.volumeKg()} kg."
+                                    else -> "Guardado. Mantuviste el peso · Volumen: ${entry.volumeKg()} kg."
+                                }
+                                saving = false
+                                saved = true
+                                RestTimerService.start(context, restSeconds)
+                            }
+                            scope.launch { syncManager.pushPendingSets(userId) }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = machine == null || saved || validEntry
+                ) {
+                    Text(
+                        if (saving) localized("Guardando...")
+                        else if (saved) if (exerciseIndex < routine.second.lastIndex) localized("Siguiente ejercicio") else localized("Ver resumen")
+                        else if (machine == null) localized("Cerrar")
+                        else localized("Guardar ejercicio")
+                    )
+                }
+            }
+        }
+    }
+
+    if (showSummary) {
                             val summary = buildSessionSummary(sessionSets, previousBestByMachine)
                             val summaryFmt = NumberFormat.getIntegerInstance(if (LocalAppLanguage.current == AppLanguage.ENGLISH) Locale.ENGLISH else Locale("es", "ES"))
                             AlertDialog(

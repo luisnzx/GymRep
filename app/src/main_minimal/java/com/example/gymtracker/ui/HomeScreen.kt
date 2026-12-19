@@ -55,6 +55,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -327,7 +328,12 @@ private fun HomeTab(
         val fmt = NumberFormat.getIntegerInstance(dateLocale)
             val dateLabel = DateTimeFormatter.ofPattern("d MMM", dateLocale).format(today)
 
-            LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Box(Modifier.fillMaxSize()) {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(16.dp, 16.dp, 16.dp, 96.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
                 item {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
@@ -480,7 +486,14 @@ private fun HomeTab(
                                         }
             }
         }
-    }
+                }
+                ExtendedFloatingActionButton(
+                    onClick = { quickRoutine = quickStartRoutine },
+                    icon = { Icon(Icons.Default.PlayArrow, contentDescription = null) },
+                    text = { Text(localized("Comenzar sesión")) },
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp)
+                )
+            }
 
     quickRoutine?.let { routine ->
         RoutineSessionDialog(

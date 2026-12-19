@@ -10,6 +10,7 @@ import android.net.Uri
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -33,6 +34,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -54,6 +56,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -271,7 +274,7 @@ fun HomeScreen(
                 }) { padding ->
                     Box(Modifier.fillMaxSize().padding(padding)) {
                         when (tab) {
-                            0 -> HomeTab(database, userId, userName, currentUser, syncManager)
+                            0 -> HomeTab(database, userId, userName, currentUser, syncManager, onEditPlan = { showPlanEditor = true })
                             1 -> ExercisesTab(database, userId, userName, syncManager)
                             2 -> RoutinesTab(database, userId, userName, syncManager)
                             3 -> ProgressTab(database, prefs, userId, userName)
@@ -290,7 +293,8 @@ private fun HomeTab(
     userId: Long,
     userName: String,
     user: UserEntity?,
-    syncManager: SyncManager
+    syncManager: SyncManager,
+    onEditPlan: () -> Unit
 ) {
     val plan = UserPlan.from(user)
     val machines by database.machineDao().getAllMachines().observeAsState(emptyList())
@@ -353,13 +357,8 @@ private fun HomeTab(
                     Spacer(Modifier.height(4.dp))
                     Text(
                         localized("Buen entrenamiento"),
-                        style = TextStyle(
-                            fontFamily = RepDisplayFont,
-                            fontSize = 38.sp,
-                            fontWeight = FontWeight.Black,
-                            letterSpacing = (-0.6).sp,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
+                        style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 1.sp),
+                        color = MaterialTheme.colorScheme.primary
                     )
                     Text(localized("Tu sesión está lista"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -379,10 +378,13 @@ private fun HomeTab(
                                     color = androidx.compose.material3.MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f)
                                 )
                                 Spacer(Modifier.weight(1f))
-                                Text(localized("3 ejercicios"),
-                                    style = androidx.compose.material3.MaterialTheme.typography.labelSmall,
-                                    color = androidx.compose.material3.MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f)
-                                )
+                                TextButton(
+                                    onClick = onEditPlan,
+                                    colors = ButtonDefaults.textButtonColors(contentColor = androidx.compose.material3.MaterialTheme.colorScheme.onPrimary),
+                                    contentPadding = PaddingValues(8.dp)
+                                ) {
+                                    Text(localized("Ver detalle"), style = androidx.compose.material3.MaterialTheme.typography.labelSmall)
+                                }
                             }
                             Text(
                                 localized(quickStartRoutine.first),
@@ -400,18 +402,6 @@ private fun HomeTab(
                             )
                             Spacer(Modifier.height(6.dp))
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Box(
-                                    modifier = Modifier.size(48.dp).clip(androidx.compose.foundation.shape.CircleShape).background(androidx.compose.material3.MaterialTheme.colorScheme.onPrimary),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        Icons.Default.PlayArrow,
-                                        null,
-                                        tint = androidx.compose.material3.MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(26.dp)
-                                    )
-                                }
-                                Spacer(Modifier.width(12.dp))
                                 Column(Modifier.weight(1f)) {
                                     Text(localized("Comenzar sesión"), color = androidx.compose.material3.MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.Bold)
                                     Text(
@@ -420,7 +410,6 @@ private fun HomeTab(
                                         style = androidx.compose.material3.MaterialTheme.typography.bodySmall
                                     )
                                 }
-                                Text(localized("→"), color = androidx.compose.material3.MaterialTheme.colorScheme.onPrimary, fontSize = 24.sp)
                             }
                         }
                     }
@@ -471,34 +460,43 @@ private fun HomeTab(
                         }
                     }
                 }
-        item { Text(localized("Ejercicios destacados"), style = androidx.compose.material3.MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) }
-        items(exerciseSeeds.take(6)) { exercise ->
-                    val context = LocalContext.current
-                    val machine = machines.firstOrNull { it.name == exercise.name }
-            Card(onClick = { if (machine != null) selectedMachine = machine }, modifier = Modifier.fillMaxWidth(), shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp)) {
-                Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Image(painterResource(exercise.drawable), null, modifier = Modifier.size(82.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp)), contentScale = ContentScale.Fit)
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                                                Text(localized(exercise.name), fontWeight = FontWeight.SemiBold)
-                                                                                                Text(localized(exercise.category) + " · " + localized(exercise.description), style = androidx.compose.material3.MaterialTheme.typography.bodySmall, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
-                                            }
-                                            if (exerciseVideos.containsKey(exercise.name)) {
-                                                                                            IconButton(onClick = { onPlayVideo(exercise.name) }) {
-                                                                                                Icon(Icons.Default.PlayArrow, contentDescription = "Ver video: ${exercise.name}", tint = androidx.compose.material3.MaterialTheme.colorScheme.primary)
-                                                                                            }
-                                                                                        }
-                                        }
+        item { Text(localized("Ejercicios destacados"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) }
+        itemsIndexed(exerciseSeeds.take(6)) { index, exercise ->
+            if (index > 0) HorizontalDivider()
+            val machine = machines.firstOrNull { it.name == exercise.name }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { if (machine != null) selectedMachine = machine }
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Image(
+                    painterResource(exercise.drawable),
+                    null,
+                    modifier = Modifier.size(56.dp),
+                    contentScale = ContentScale.Fit
+                )
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(localized(exercise.name), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Text(localized(exercise.description), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                if (exerciseVideos.containsKey(exercise.name)) {
+                    IconButton(onClick = { onPlayVideo(exercise.name) }) {
+                        Icon(Icons.Default.PlayArrow, contentDescription = "Ver video: ${exercise.name}", tint = MaterialTheme.colorScheme.primary)
+                    }
+                }
             }
         }
-                }
-                ExtendedFloatingActionButton(
-                    onClick = { quickRoutine = quickStartRoutine },
-                    icon = { Icon(Icons.Default.PlayArrow, contentDescription = null) },
-                    text = { Text(localized("Comenzar sesión")) },
-                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp)
-                )
-            }
+    }
+    ExtendedFloatingActionButton(
+        onClick = { quickRoutine = quickStartRoutine },
+        icon = { Icon(Icons.Default.PlayArrow, contentDescription = null) },
+        text = { Text(localized("Comenzar sesión")) },
+        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp)
+    )
+}
 
     quickRoutine?.let { routine ->
         RoutineSessionDialog(
@@ -541,28 +539,61 @@ private fun ExercisesTab(
     val machines by database.machineDao().getAllMachines().observeAsState(emptyList())
         var videoExercise by remember { mutableStateOf<String?>(null) }
         val onPlayVideo = { name: String -> if (exerciseVideos.containsKey(name)) videoExercise = name }
-        LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item { Text(localized("Ejercicios"), style = androidx.compose.material3.MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold) }
-        item { LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { items(categories) { name -> FilterChip(selected = category == name, onClick = { category = name }, label = { Text(localized(name)) }) } } }
-        items(visible) { exercise ->
-                    val context = LocalContext.current
-                    Card(onClick = { selected = exercise }, modifier = Modifier.fillMaxWidth(), shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp)) {
-                Row(Modifier.padding(10.dp), verticalAlignment = Alignment.Top) {
-                    Image(painterResource(exercise.drawable), null, modifier = Modifier.size(104.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp)), contentScale = ContentScale.Fit)
-                    Spacer(Modifier.width(12.dp)); Column(Modifier.weight(1f)) {
-                        Text(localized(exercise.name), fontWeight = FontWeight.SemiBold)
-                                                Text(localized(exercise.description), style = androidx.compose.material3.MaterialTheme.typography.bodySmall, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
-                                                Text(localized(exercise.category), style = androidx.compose.material3.MaterialTheme.typography.labelMedium, color = androidx.compose.material3.MaterialTheme.colorScheme.primary)
-                                            }
-                                            if (exerciseVideos.containsKey(exercise.name)) {
-                                                                                            IconButton(onClick = { onPlayVideo(exercise.name) }) {
-                                                                                                Icon(Icons.Default.PlayArrow, contentDescription = "Ver video: ${exercise.name}", tint = androidx.compose.material3.MaterialTheme.colorScheme.primary)
-                                                                                            }
-                                                                                        }
-                                        }
+        LazyColumn(
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            item {
+                Text(localized("Ejercicios"), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+            }
+            item {
+                LazyRow(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(categories) { name ->
+                        FilterChip(
+                            selected = category == name,
+                            onClick = { category = name },
+                            label = { Text(localized(name)) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                containerColor = MaterialTheme.colorScheme.surface,
+                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        )
+                    }
+                }
+            }
+            itemsIndexed(visible) { index, exercise ->
+                if (index > 0) HorizontalDivider()
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { selected = exercise }
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Image(
+                        painterResource(exercise.drawable),
+                        null,
+                        modifier = Modifier.size(56.dp),
+                        contentScale = ContentScale.Fit
+                    )
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(localized(exercise.name), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                        Text(localized(exercise.description), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    if (exerciseVideos.containsKey(exercise.name)) {
+                        IconButton(onClick = { onPlayVideo(exercise.name) }) {
+                            Icon(Icons.Default.PlayArrow, contentDescription = "Ver video: ${exercise.name}", tint = MaterialTheme.colorScheme.primary)
+                        }
+                    }
+                }
             }
         }
-    }
     selected?.let { exercise ->
         val machine = machines.firstOrNull { it.name == exercise.name }
         if (machine != null) WorkoutDialog(database, machine, machines, userId, userName, syncManager, onPlayVideo = onPlayVideo) { selected = null }
@@ -638,26 +669,33 @@ private fun RoutinesTab(
         item { Text(localized("Rutinas predeterminadas"), style = androidx.compose.material3.MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) }
         items(presetRoutines) { routine ->
             Card(modifier = Modifier.fillMaxWidth(), shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp)) {
-                Column(Modifier.padding(16.dp)) {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(localized(routine.first), style = androidx.compose.material3.MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                            Text(localized("%s ejercicios · 3 series", routine.second.size), style = androidx.compose.material3.MaterialTheme.typography.bodySmall, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        Icon(Icons.Default.PlayArrow, contentDescription = null, tint = androidx.compose.material3.MaterialTheme.colorScheme.primary)
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Column(Modifier.fillMaxWidth()) {
+                        Text(localized(routine.first), style = androidx.compose.material3.MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            localized("%s ejercicios · %s series", routine.second.size, routine.second.size * 3),
+                            style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                            color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
-                    Spacer(Modifier.height(10.dp))
-                    routine.second.forEach { exerciseName ->
-                        val exercise = exerciseSeeds.firstOrNull { it.name == exerciseName }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(routine.second) { exerciseName ->
+                            val exercise = exerciseSeeds.firstOrNull { it.name == exerciseName }
                             if (exercise != null) {
-                                Image(painterResource(exercise.drawable), localized(exercise.name), modifier = Modifier.size(36.dp).clip(RoundedCornerShape(6.dp)), contentScale = ContentScale.Fit)
-                                Spacer(Modifier.width(8.dp))
+                                Image(
+                                    painterResource(exercise.drawable),
+                                    localized(exercise.name),
+                                    modifier = Modifier.size(56.dp),
+                                    contentScale = ContentScale.Fit
+                                )
                             }
+                        }
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        routine.second.forEach { exerciseName ->
                             Text(localized(exerciseName), style = androidx.compose.material3.MaterialTheme.typography.bodyMedium)
                         }
                     }
-                    Spacer(Modifier.height(12.dp))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(onClick = { activeRoutine = routine }, modifier = Modifier.weight(1f)) {
                             Text(localized("Ver rutina"))
@@ -673,21 +711,33 @@ private fun RoutinesTab(
             item { Text(localized("Tus rutinas"), style = androidx.compose.material3.MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) }
             items(customRoutines) { routine ->
                 Card(modifier = Modifier.fillMaxWidth(), shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp)) {
-                    Column(Modifier.padding(16.dp)) {
-                        Text(localized(routine.first), style = androidx.compose.material3.MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                        Text(localized("%s ejercicios · 3 series", routine.second.size), style = androidx.compose.material3.MaterialTheme.typography.bodySmall, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
-                        Spacer(Modifier.height(8.dp))
-                        routine.second.forEach { exerciseName ->
-                            val exercise = exerciseSeeds.firstOrNull { it.name == exerciseName }
-                            Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Column(Modifier.fillMaxWidth()) {
+                            Text(localized(routine.first), style = androidx.compose.material3.MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                localized("%s ejercicios · %s series", routine.second.size, routine.second.size * 3),
+                                style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                                color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(routine.second) { exerciseName ->
+                                val exercise = exerciseSeeds.firstOrNull { it.name == exerciseName }
                                 if (exercise != null) {
-                                    Image(painterResource(exercise.drawable), localized(exercise.name), modifier = Modifier.size(36.dp).clip(RoundedCornerShape(6.dp)), contentScale = ContentScale.Fit)
-                                    Spacer(Modifier.width(8.dp))
+                                    Image(
+                                        painterResource(exercise.drawable),
+                                        localized(exercise.name),
+                                        modifier = Modifier.size(56.dp),
+                                        contentScale = ContentScale.Fit
+                                    )
                                 }
+                            }
+                        }
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            routine.second.forEach { exerciseName ->
                                 Text(localized(exerciseName))
                             }
                         }
-                        Spacer(Modifier.height(12.dp))
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedButton(onClick = { activeRoutine = routine }, modifier = Modifier.weight(1f)) { Text(localized("Ver rutina")) }
                             Button(onClick = { sessionRoutine = routine }, modifier = Modifier.weight(1f)) { Text(localized("Empezar")) }
@@ -700,7 +750,7 @@ private fun RoutinesTab(
                     }
                 }
             }
-        }
+    }
     }
 
     if (showCreate) {

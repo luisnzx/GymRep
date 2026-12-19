@@ -467,5 +467,10 @@ internal val EnglishStrings: Map<String, String> = mapOf(
   "%s ejercicios · 3 series" to "%s exercises · 3 sets",
   "Rango máximo alcanzado" to "Highest rank reached",
   "Siguiente: %s · faltan %s RP" to "Next: %s · %s RP to go",
-  "Todas" to "All",
+  "Todas" to "All",  "Diseño" to "Design",
+  "Clásico" to "Classic",
+  "Onyx" to "Onyx",
+  "Papel" to "Paper",
+  "Elige el look de la app. Se aplica en todas las pantallas y se guarda en tu teléfono." to "Choose the app look. It applies to every screen and is saved on your phone.",
+
 )

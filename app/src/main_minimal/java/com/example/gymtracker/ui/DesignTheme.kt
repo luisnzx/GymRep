@@ -8,7 +8,8 @@ package com.example.gymtracker.ui
 enum class DesignTheme(val pref: String, val es: String, val en: String) {
     CLASSIC("classic", "Clásico", "Classic"),
     ONYX("onyx", "Onyx", "Onyx"),
-    PAPER("paper", "Papel", "Paper");
+    PAPER("paper", "Papel", "Paper"),
+    MONO("mono", "Mono", "Mono");
 
     companion object {
         fun fromPref(value: String?): DesignTheme =

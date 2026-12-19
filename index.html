@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GymTracker — beta</title>
+<style>
+  :root { --bg:#12140e; --card:#1b1d17; --text:#f2ede4; --muted:#a7ab9c; --accent:#ff6b35; --lime:#d8ff3e; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.6 Manrope, system-ui, Segoe UI, Roboto, sans-serif; }
+  main { max-width:760px; margin:0 auto; padding:40px 20px 64px; }
+  h1 { font-size:2rem; line-height:1.1; margin:0 0 8px; letter-spacing:-.5px; }
+  h2 { font-size:1.1rem; margin:32px 0 8px; }
+  p, li { color:var(--muted); }
+  strong { color:var(--text); }
+  .tag { display:inline-block; font-size:.75rem; letter-spacing:.08em; text-transform:uppercase; color:var(--lime); border:1px solid #353d14; padding:4px 8px; border-radius:999px; }
+  .card { background:var(--card); border:1px solid #2a2d24; border-radius:14px; padding:18px 20px; margin:18px 0; }
+  .btn { display:inline-block; background:var(--accent); color:#1a0c07; font-weight:700; text-decoration:none; padding:12px 18px; border-radius:10px; }
+  .muted { color:var(--muted); font-size:.9rem; }
+  a { color:var(--lime); }
+  code { background:#0b0c09; padding:1px 5px; border-radius:4px; }
+</style>
+</head>
+<body>
+<main>
+  <span class="tag">Beta · free</span>
+  <h1>Entrena, registra y progresa.</h1>
+  <p>GymTracker es una app simple para registrar series, peso y rutinas, y ver tu progreso. Estoy buscando testers para usarla 2 semanas y mejorarla con feedback real.</p>
+
+  <div class="card">
+    <p><strong>Prueba la beta</strong></p>
+    <p><a class="btn" href="https://github.com/luisnzx/GymRep/releases/latest">Bajar el APK de beta</a></p>
+    <p class="muted">Android 8 o superior. Es una build de beta: puede tener errores. Back up antes de cambiar de versión.</p>
+  </div>
+
+  <h2>Cómo probar</h2>
+  <ol>
+    <li>Abre el APK y permite instalar apps de tu navegador/gestor de archivos si Android lo pide.</li>
+    <li>Abre la app, crea cuenta (correo o Google) y responde el plan corto.</li>
+    <li>Registra una sesión real (aunque sea un ejercicio y una serie).</li>
+    <li>Usa 2 semanas y intenta al menos 3 sesiones.</li>
+    <li>Envíame feedback: dispositivo, versión de Android, qué hiciste, qué pasó y qué esperabas.</li>
+  </ol>
+
+  <div class="card">
+    <p><strong>Feedback y acceso</strong></p>
+    <p>Si quieres ser tester, escribe a <a href="https://github.com/luisnzx/GymRep/issues">abrir un issue</a> o al canal [Discord/Telegram/WhatsApp]. Incluye tu correo o cuenta de Google para invitarte.</p>
+  </div>
+
+  <h2>Notas</h2>
+  <p class="muted">App independiente, no afiliada a Google ni a ningún gimnasio. Los datos se guardan en el teléfono y, si activas la sincronización, en Firebase. No tiene anuncios. Política de privacidad y términos: <a href="privacy.html">privacy</a> · <a href="terms.html">terms</a>.</p>
+</main>
+</body>
+</html>

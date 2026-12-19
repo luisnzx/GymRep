@@ -111,6 +111,7 @@ import java.io.InputStream
 import java.io.OutputStream
 import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import java.text.SimpleDateFormat
 import java.text.NumberFormat
 import java.time.Instant
@@ -1481,6 +1482,7 @@ private fun ProfileTab(
     var showDeleteDialog by remember { mutableStateOf(false) }
     var showConsentDialog by remember { mutableStateOf(false) }
     var showRevokeDialog by remember { mutableStateOf(false) }
+    var showLicenses by remember { mutableStateOf(false) }
     var user by remember { mutableStateOf<UserEntity?>(null) }
     var name by remember(user) { mutableStateOf(user?.name ?: "") }
     var weight by remember(user) { mutableStateOf(user?.weightKg?.toString() ?: "") }
@@ -1740,16 +1742,18 @@ private fun ProfileTab(
                 } else {
                     localized("Cambios guardados. Datos de salud no guardados.")
                 }
-                if (syncManager.isAvailable()) {
-                    val syncResult = syncManager.pushProfile(userId)
-                    if (syncResult.error != null) {
-                        message = "Guardado en este teléfono, pero no se pudo sincronizar: ${syncResult.error}"
-                    }
-                }
             } catch (e: Exception) {
                 message = "No se pudo guardar: ${e.message}"
             } finally {
                 saving = false
+            }
+            if (syncManager.isAvailable()) {
+                scope.launch {
+                    val result = withTimeoutOrNull(15_000) { syncManager.pushProfile(userId) }
+                    if (result?.error != null) {
+                        message = "Guardado en este teléfono, pero no se pudo sincronizar: ${result.error}"
+                    }
+                }
             }
         }
     }
@@ -1785,16 +1789,18 @@ private fun ProfileTab(
                 goal = updated.fitnessGoal ?: goal
                 dirty = false
                 message = localized("Consentimiento retirado. Datos de salud borrados del teléfono.")
-                if (syncManager.isAvailable()) {
-                    val syncResult = syncManager.pushProfile(userId)
-                    if (syncResult.error != null) {
-                        message = "Consentimiento retirado en el teléfono, pero falló la sincronización: ${syncResult.error}. Revisa tu conexión y pulsa de nuevo para borrar los datos del servidor."
-                    }
-                }
             } catch (e: Exception) {
                 message = "No se pudo retirar el consentimiento: ${e.message}"
             } finally {
                 saving = false
+            }
+            if (syncManager.isAvailable()) {
+                scope.launch {
+                    val result = withTimeoutOrNull(15_000) { syncManager.pushProfile(userId) }
+                    if (result?.error != null) {
+                        message = "Consentimiento retirado en el teléfono, pero falló la sincronización: ${result.error}. Revisa tu conexión y pulsa de nuevo para borrar los datos del servidor."
+                    }
+                }
             }
         }
     }
@@ -2010,7 +2016,7 @@ private fun ProfileTab(
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         TextButton(onClick = { showRevokeDialog = true }, enabled = consentActive) { Text(localized("Retirar consentimiento")) }
                         TextButton(onClick = { openWebUrl(context, PRIVACY_POLICY_URL) }) { Text(localized("Política de privacidad")) }
-                        TextButton(onClick = { openWebUrl(context, LICENSES_URL) }) { Text(localized("Licencias")) }
+                        TextButton(onClick = { showLicenses = true }) { Text(localized("Licencias")) }
                     }
                 }
             }
@@ -2154,7 +2160,7 @@ private fun ProfileTab(
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         TextButton(onClick = { openWebUrl(context, PRIVACY_POLICY_URL) }) { Text(localized("Privacidad")) }
                         TextButton(onClick = { openWebUrl(context, TERMS_URL) }) { Text(localized("Términos")) }
-                        TextButton(onClick = { openWebUrl(context, LICENSES_URL) }) { Text(localized("Licencias")) }
+                        TextButton(onClick = { showLicenses = true }) { Text(localized("Licencias")) }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         TextButton(onClick = { openWebUrl(context, DELETE_ACCOUNT_URL) }) { Text(localized("Eliminar desde la web")) }
@@ -2218,6 +2224,31 @@ private fun ProfileTab(
             }
         }
     }
+
+        if (showLicenses) {
+            AlertDialog(
+                onDismissRequest = { showLicenses = false },
+                title = { Text(localized("Licencias y atribuciones")) },
+                text = {
+                    Box(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text(localized("Vídeos y animaciones"), style = MaterialTheme.typography.titleSmall)
+                            Text(localized("Animaciones de kiebak3r/exercise-tutorials, basadas en Open Exercises Dataset (Laurent Wu), licencia CC BY 4.0. La app atribuye la fuente en la overlay de cada vídeo."),
+                                style = MaterialTheme.typography.bodySmall)
+                            Text(localized("Imágenes"), style = MaterialTheme.typography.titleSmall)
+                            Text(localized("Fotografías de Pexels (Pexels License, uso libre incluyendo comercial). Las 63 imágenes se han recortado y ajustado a 900×900; la lista detallada está en IMAGE_ATTRIBUTIONS.md del repositorio."),
+                                style = MaterialTheme.typography.bodySmall)
+                            Text(localized("Software"), style = MaterialTheme.typography.titleSmall)
+                            Text(localized("Android/AndroidX, Room, Firebase, Kotlin, kotlinx.coroutines y Coil bajo licencias Apache 2.0 o BSD. Los servicios de Google se rigen por sus términos y políticas."),
+                                style = MaterialTheme.typography.bodySmall)
+                            Text(localized("GymTracker es una app independiente, no afiliada a Google, Firebase ni ningún gimnasio."),
+                                style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                },
+                confirmButton = { TextButton(onClick = { showLicenses = false }) { Text(localized("Cerrar")) } }
+            )
+        }
 
     if (showConsentDialog) {
         AlertDialog(

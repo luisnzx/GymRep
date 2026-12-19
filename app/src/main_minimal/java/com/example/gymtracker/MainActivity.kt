@@ -32,6 +32,7 @@ import com.example.gymtracker.ui.HomeScreen
 import com.example.gymtracker.ui.OnboardingScreen
 import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -69,13 +70,28 @@ class MainActivity : ComponentActivity() {
                         var userLoading by remember { mutableStateOf(currentUserId != null) }
                         val syncManager = remember(database, prefs) { SyncManager(database, prefs) }
 
+                        var profileSyncing by remember { mutableStateOf(false) }
+
                         LaunchedEffect(currentUserId) {
-                            if (currentUserId == null) {
+                            val uid = currentUserId
+                            if (uid == null) {
                                 authUser = null
                                 userLoading = false
+                                return@LaunchedEffect
+                            }
+                            userLoading = true
+                            authUser = database.userDao().getUserById(uid)
+                            if (syncManager.isAvailable() && !syncManager.hasSyncedProfile()) {
+                                // Fresh install/reinstall: pull the cloud profile once so
+                                // onboardingCompleted and the plan are restored.
+                                profileSyncing = true
+                                lifecycleScope.launch {
+                                    runCatching { withTimeoutOrNull(10_000) { syncManager.syncAll(uid, includeProfile = true) } }
+                                    authUser = database.userDao().getUserById(uid)
+                                    userLoading = false
+                                    profileSyncing = false
+                                }
                             } else {
-                                userLoading = true
-                                authUser = database.userDao().getUserById(currentUserId!!)
                                 userLoading = false
                             }
                         }
@@ -96,7 +112,7 @@ class MainActivity : ComponentActivity() {
                                     userLoading = false
                                 }
                             )
-                            userLoading -> LoadingScreen()
+                            userLoading || profileSyncing -> LoadingScreen()
                             user == null -> LoadingScreen()
                             !user.onboardingCompleted -> OnboardingScreen(
                                 database = database,

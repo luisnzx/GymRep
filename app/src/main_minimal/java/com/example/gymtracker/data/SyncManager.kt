@@ -61,6 +61,9 @@ class SyncManager(
 
     fun isAvailable(): Boolean = FirebaseAuth.getInstance().currentUser != null
 
+    /** True once this device has pulled the cloud profile at least once. */
+    fun hasSyncedProfile(): Boolean = prefs.getLong(KEY_PROFILE_AT, 0L) > 0L
+
     fun lastSyncMillis(): Long = prefs.getLong(KEY_LAST_OK, 0L)
 
     fun lastError(): String? = prefs.getString(KEY_ERROR, null)
@@ -258,7 +261,8 @@ class SyncManager(
             useRoundsSystem = snapshot.getBoolean("useRoundsSystem") ?: local.useRoundsSystem,
             experienceLevel = snapshot.getString("experienceLevel") ?: local.experienceLevel,
             daysPerWeek = snapshot.getLong("daysPerWeek")?.toInt() ?: local.daysPerWeek,
-            sessionMinutes = snapshot.getLong("sessionMinutes")?.toInt() ?: local.sessionMinutes
+            sessionMinutes = snapshot.getLong("sessionMinutes")?.toInt() ?: local.sessionMinutes,
+            onboardingCompleted = snapshot.getBoolean("onboardingCompleted") ?: local.onboardingCompleted
         )
         userDao.updateUser(updated)
         prefs.edit().putLong(KEY_PROFILE_AT, serverAt).apply()
@@ -278,6 +282,7 @@ class SyncManager(
         data["sessionMinutes"] = user.sessionMinutes
         data["avatarUrl"] = user.avatarUrl ?: ""
         data["useRoundsSystem"] = user.useRoundsSystem
+        data["onboardingCompleted"] = user.onboardingCompleted
         if (user.age != null && user.age < 16) {
             // The app is 16+: never publish or keep under-age health data.
             data["healthConsentAt"] = 0L

@@ -19,14 +19,14 @@ GymTracker recopila datos de cuenta y de entrenamiento para funcionar y, opciona
 - **Sincronización:** sí, opcional, con Google/Firestore.
 - **Compartir datos con terceros:** no con anunciantes; Firebase/Google actúa como proveedor de infraestructura.
 - **Cifrado en tránsito:** sí (HTTPS/TLS).
-- **Solicitar borrado:** sí, dentro de la app (Perfil → Eliminar cuenta) y desde la web (https://luisnzx.github.io/GymRep/delete-account.html).
+- **Solicitar borrado:** sí, dentro de la app (Perfil → Eliminar cuenta) y desde la web (https://luisnzx.github.io/GymTracker/delete-account.html).
 - **Revisión de datos por el usuario:** sí, dentro de la app (ver/editar entrenamientos y plan).
 - **Elección de seguridad:** cuenta de Google / contraseña y bloqueo del dispositivo.
 - **Copia de seguridad:** desactivada en la app (allowBackup=false), para no copiar datos locales a la nube de Google.
 
 ## Eliminación
 - Dentro de la app: Perfil → Eliminar cuenta. Se borran los datos locales, los de Firestore y, si el usuario usa Google, se intenta cerrar la cuenta de Firebase Authentication.
-- Desde la web: https://luisnzx.github.io/GymRep/delete-account.html. Permite solicitar la baja sin tener la app instalada; el desarrollador la gestiona y la confirma en el issue.
+- Desde la web: https://luisnzx.github.io/GymTracker/delete-account.html. Permite solicitar la baja sin tener la app instalada; el desarrollador la gestiona y la confirma en el issue.
 - Las cuentas locales con correo no tienen copia en Firebase; los datos están en el teléfono. Desinstalar la app los elimina del almacén de la app.
 - El registro de la solicitud web puede permanecer en GitHub mientras se gestiona o se exija por ley; no incluye copias de entrenamientos.
 

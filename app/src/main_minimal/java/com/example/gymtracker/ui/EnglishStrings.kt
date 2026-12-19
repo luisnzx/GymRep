@@ -473,5 +473,21 @@ internal val EnglishStrings: Map<String, String> = mapOf(
   "Onyx" to "Onyx",
   "Papel" to "Paper",
   "Elige el look de la app. Se aplica en todas las pantallas y se guarda en tu teléfono." to "Choose the app look. It applies to every screen and is saved on your phone.",
-
-)
+    "Ver detalle" to "View details",
+    "Siguiente ejercicio" to "Next exercise",
+    "Ver resumen" to "View summary",
+    "Guardar ejercicio" to "Save exercise",
+    "Serie %s" to "Set %s",
+    "Diseño" to "Design",
+    "Imágenes" to "Images",
+    "Licencias y atribuciones" to "Licenses and attributions",
+    "Software" to "Software",
+    "Vídeos y animaciones" to "Videos and animations",
+    "Android/AndroidX, Room, Firebase, Kotlin, kotlinx.coroutines y Coil bajo licencias Apache 2.0 o BSD. Los servicios de Google se rigen por sus términos y políticas." to "Android/AndroidX, Room, Firebase, Kotlin, kotlinx.coroutines and Coil are licensed under Apache 2.0 or BSD. Google services are governed by their own terms and policies.",
+    "Animaciones de kiebak3r/exercise-tutorials, basadas en Open Exercises Dataset (Laurent Wu), licencia CC BY 4.0. La app atribuye la fuente en la overlay de cada vídeo." to "Animations from kiebak3r/exercise-tutorials, based on the Open Exercises Dataset (Laurent Wu), licensed CC BY 4.0. The app credits the source on each video overlay.",
+    "Fotografías de Pexels (Pexels License, uso libre incluyendo comercial). Las 63 imágenes se han recortado y ajustado a 900×900; la lista detallada está en IMAGE_ATTRIBUTIONS.md del repositorio." to "Pexels photographs (Pexels License, free for commercial use). The 63 images have been cropped and resized to 900×900; the detailed list is in IMAGE_ATTRIBUTIONS.md in the repository.",
+    "GymTracker es una app independiente, no afiliada a Google, Firebase ni ningún gimnasio." to "GymTracker is an independent app, not affiliated with Google, Firebase, or any gym.",
+    "Omitir" to "Skip",
+      "Sin series todavía" to "No sets yet",
+      "Abre un ejercicio o guarda tu primera serie para ver tu evolución." to "Open an exercise or log your first set to see your progress."
+    )

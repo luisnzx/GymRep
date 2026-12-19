@@ -253,7 +253,7 @@ internal val EnglishStrings: Map<String, String> = mapOf(
   "Pájaros" to "Rear delt fly",
   "RP = peso × repeticiones × series registradas desde el lunes." to "RP = weight × reps × sets recorded since Monday.",
   
-  "Registra una serie para ver el gráfico." to "Register a series to see the graph.",
+  "Registra una serie para ver el gráfico." to "Log a set to see the chart.",
   "Remo T en máquina" to "T-Bar Row Machine",
   "Remo bajo en polea" to "Low Cable Row",
   "Remo con barra" to "Barbell row",
@@ -489,5 +489,15 @@ internal val EnglishStrings: Map<String, String> = mapOf(
     "GymTracker es una app independiente, no afiliada a Google, Firebase ni ningún gimnasio." to "GymTracker is an independent app, not affiliated with Google, Firebase, or any gym.",
     "Omitir" to "Skip",
       "Sin series todavía" to "No sets yet",
-      "Abre un ejercicio o guarda tu primera serie para ver tu evolución." to "Open an exercise or log your first set to see your progress."
-    )
+      "Abre un ejercicio o guarda tu primera serie para ver tu evolución." to "Open an exercise or log your first set to see your progress.",
+          "Seleccionados: %s" to "Selected: %s",
+  "%s · 3 series" to "%s · 3 sets",
+  "Mejor serie: %s kg · %s · mejor peso absoluto: %s kg" to "Best set: %s kg · %s · absolute best weight: %s kg",
+  "Discos: %s" to "Plates: %s",
+  "Sube cuando llegues a %s reps" to "Increase when you reach %s reps",
+  "Descanso: %s" to "Rest: %s",
+  "Poner descanso de %s s" to "Start %s s rest",
+  "%s RP · mejor %s kg" to "%s RP · best %s kg",
+  "%s · #%d de %d · mejor %s kg" to "%s · #%d of %d · best %s kg",
+  "Grupo: %s" to "Group: %s",
+)

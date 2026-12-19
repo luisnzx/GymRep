@@ -131,53 +131,53 @@ fun PlanOverviewCard(
         Column(Modifier.padding(20.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = "TU PLAN",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary
-                )
-                Spacer(Modifier.weight(1f))
-                if (onEdit != null) {
-                    TextButton(onClick = onEdit) { Text("Editar") }
-                }
-            }
-            Spacer(Modifier.height(10.dp))
-            Text(
-                text = "${plan.daysPerWeek} días · ${plan.sessionMinutes} min",
-                style = TextStyle(
-                    fontFamily = PlanDisplayFont,
-                    fontSize = 30.sp,
-                    fontWeight = FontWeight.Black,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-            )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = buildString {
-                    append(plan.goal.label)
-                    plan.experience?.let { append(" · ${it.label}") }
-                },
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(Modifier.height(12.dp))
-            Text(
-                text = suggestedSplit(plan.daysPerWeek),
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = planFocus(plan),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = planExperienceNote(plan.experience),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.primary
-            )
+                                    text = localized("TU PLAN"),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                Spacer(Modifier.weight(1f))
+                                if (onEdit != null) {
+                                    TextButton(onClick = onEdit) { Text(localized("Editar")) }
+                                }
+                            }
+                            Spacer(Modifier.height(10.dp))
+                            Text(
+                                text = localized("%s días · %s min", plan.daysPerWeek, plan.sessionMinutes),
+                                style = TextStyle(
+                                    fontFamily = PlanDisplayFont,
+                                    fontSize = 30.sp,
+                                    fontWeight = FontWeight.Black,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = buildString {
+                                    append(localized(plan.goal.label))
+                                    plan.experience?.let { append(" · "); append(localized(it.label)) }
+                                },
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Spacer(Modifier.height(12.dp))
+                            Text(
+                                text = localized(suggestedSplit(plan.daysPerWeek)),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                text = localized(planFocus(plan)),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                text = localized(planExperienceNote(plan.experience)),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.primary
+                            )
         }
     }
 }

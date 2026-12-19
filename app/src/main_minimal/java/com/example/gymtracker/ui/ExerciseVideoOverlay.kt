@@ -28,6 +28,7 @@ import androidx.compose.ui.window.Dialog
 
 @Composable
 fun ExerciseVideoOverlay(exerciseName: String, onClose: () -> Unit) {
+    val english = LocalAppLanguage.current == AppLanguage.ENGLISH
     val context = LocalContext.current
     val video = exerciseVideos[exerciseName]
     Dialog(onDismissRequest = onClose) {
@@ -54,7 +55,7 @@ fun ExerciseVideoOverlay(exerciseName: String, onClose: () -> Unit) {
                         modifier = Modifier.weight(1f)
                     )
                     TextButton(onClick = onClose) {
-                        Text("Cerrar", color = Color.White)
+                        Text(localized("Cerrar"), color = Color.White)
                     }
                 }
 
@@ -65,7 +66,7 @@ fun ExerciseVideoOverlay(exerciseName: String, onClose: () -> Unit) {
                 ) {
                     if (video == null) {
                         Text(
-                            text = "Sin animación para este ejercicio",
+                            text = localized("Sin animación para este ejercicio"),
                             color = Color.White,
                             modifier = Modifier.align(Alignment.Center)
                         )
@@ -102,7 +103,7 @@ fun ExerciseVideoOverlay(exerciseName: String, onClose: () -> Unit) {
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
-                            text = "Animación: Open Exercises Dataset (CC BY 4.0)",
+                            text = localized("Animación: Open Exercises Dataset (CC BY 4.0)"),
                             color = Color.White.copy(alpha = 0.65f),
                             style = MaterialTheme.typography.bodySmall,
                             modifier = Modifier.weight(1f)
@@ -110,7 +111,7 @@ fun ExerciseVideoOverlay(exerciseName: String, onClose: () -> Unit) {
                         TextButton(onClick = {
                             openUrl(context, "https://creativecommons.org/licenses/by/4.0/")
                         }) {
-                            Text("Licencia", color = Color.White)
+                            Text(localized("Licencia"), color = Color.White)
                         }
                     }
                     Row(
@@ -120,10 +121,10 @@ fun ExerciseVideoOverlay(exerciseName: String, onClose: () -> Unit) {
                         TextButton(onClick = {
                             openUrl(
                                 context,
-                                "https://www.youtube.com/results?search_query=${Uri.encode("$exerciseName como hacer")}"
+                                "https://www.youtube.com/results?search_query=${Uri.encode(if (english) "$exerciseName how to" else "$exerciseName como hacer")}"
                             )
                         }) {
-                            Text("Buscar vídeo en YouTube", color = Color.White)
+                            Text(localized("Buscar vídeo en YouTube"), color = Color.White)
                         }
                     }
                 }

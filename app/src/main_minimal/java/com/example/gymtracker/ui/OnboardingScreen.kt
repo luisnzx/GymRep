@@ -171,7 +171,7 @@ fun OnboardingScreen(
                                 color = MaterialTheme.colorScheme.onPrimary
                             )
                             Spacer(Modifier.width(12.dp))
-                            Text("Guardando...")
+                            Text(localized("Guardando..."))
                         } else {
                             Text(
                                 text = when {
@@ -349,13 +349,13 @@ private fun OnboardingTopBar(
                 onClick = { onThemeChange(false) },
                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
             ) {
-                Text("Claro", style = MaterialTheme.typography.labelSmall)
+                Text(localized("Claro"), style = MaterialTheme.typography.labelSmall)
             }
             TextButton(
                 onClick = { onThemeChange(true) },
                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
             ) {
-                Text("Oscuro", style = MaterialTheme.typography.labelSmall)
+                Text(localized("Oscuro"), style = MaterialTheme.typography.labelSmall)
             }
         }
     }
@@ -367,7 +367,7 @@ private fun GoalStep(
     onSelect: (FitnessGoal) -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("01 · OBJETIVO", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+        Text(localized("01 · OBJETIVO"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
         FitnessGoal.entries.forEachIndexed { index, goal ->
             val isSelected = goal == selected
             val container by animateColorAsState(
@@ -420,7 +420,7 @@ private fun ExperienceStep(
     onSelect: (ExperienceLevel) -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("02 · EXPERIENCIA", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+        Text(localized("02 · EXPERIENCIA"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
         ExperienceLevel.entries.forEachIndexed { index, level ->
             val isSelected = level == selected
             val container by animateColorAsState(
@@ -474,10 +474,10 @@ private fun RhythmStep(
     plan: UserPlan
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
-        Text("03 · RITMO", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+        Text(localized("03 · RITMO"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
 
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Días por semana", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            Text(localized("Días por semana"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 (2..6).forEach { day ->
                     val selected = day == days
@@ -511,7 +511,7 @@ private fun RhythmStep(
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Duración por sesión", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            Text(localized("Duración por sesión"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(30, 45, 60, 90).forEach { value ->
                     val selected = value == minutes
@@ -540,7 +540,7 @@ private fun RhythmStep(
                                     color = content
                                 )
                             )
-                            Text("min", style = MaterialTheme.typography.labelSmall, color = content.copy(alpha = 0.7f))
+                            Text(localized("min"), style = MaterialTheme.typography.labelSmall, color = content.copy(alpha = 0.7f))
                         }
                     }
                 }

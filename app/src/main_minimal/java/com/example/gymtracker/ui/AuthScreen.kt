@@ -92,6 +92,7 @@ fun AuthScreen(
         onAuthenticated: (UserEntity) -> Unit
     ) {
     val context = LocalContext.current
+    val english = LocalAppLanguage.current == AppLanguage.ENGLISH
     val scope = rememberCoroutineScope()
     val authManager = remember(database) { AuthManager(database) }
     val firebaseAuth = remember { FirebaseAuth.getInstance() }
@@ -130,9 +131,9 @@ fun AuthScreen(
             } catch (e: GetCredentialException) {
                 error = e.message ?: "No se pudo iniciar sesión con Google."
             } catch (e: AuthException) {
-                error = e.message
+                error = translate(e.message ?: "No se pudo iniciar sesión con Google.", english)
             } catch (e: Exception) {
-                error = "No se pudo iniciar sesión con Google."
+                error = translate("No se pudo iniciar sesión con Google.", english)
             } finally {
                 loading = false
             }
@@ -143,7 +144,7 @@ fun AuthScreen(
         error = null
         if (!loading) {
             if (isRegister && password != confirmPassword) {
-                error = "Las contraseñas no coinciden."
+                error = translate("Las contraseñas no coinciden.", english)
             } else {
                 scope.launch {
                     loading = true
@@ -155,9 +156,9 @@ fun AuthScreen(
                                                 }
                                                 onAuthenticated(user)
                     } catch (e: AuthException) {
-                        error = e.message
+                        error = translate(e.message ?: "No se pudo completar la operación.", english)
                     } catch (e: Exception) {
-                        error = "No se pudo completar la operación."
+                        error = translate("No se pudo completar la operación.", english)
                     } finally {
                         loading = false
                     }
@@ -191,16 +192,16 @@ fun AuthScreen(
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    text = if (isRegister) "Crear cuenta" else "Iniciar sesión",
+                    text = if (isRegister) localized("Crear cuenta") else localized("Iniciar sesión"),
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = androidx.compose.ui.text.font.FontWeight.Black,
                     textAlign = TextAlign.Center
                 )
                 Text(
                     text = if (isRegister) {
-                        "Crea tu cuenta y guarda tus entrenamientos y rangos."
+                        localized("Crea tu cuenta y guarda tus entrenamientos y rangos.")
                     } else {
-                        "Bienvenido de vuelta a tu entrenamiento."
+                        localized("Bienvenido de vuelta a tu entrenamiento.")
                     },
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -219,7 +220,7 @@ fun AuthScreen(
                                     isRegister = false
                                     error = null
                                 },
-                                label = { Text("Iniciar sesión") }
+                                label = { Text(localized("Iniciar sesión")) }
                             )
                             FilterChip(
                                 selected = isRegister,
@@ -227,7 +228,7 @@ fun AuthScreen(
                                     isRegister = true
                                     error = null
                                 },
-                                label = { Text("Crear cuenta") }
+                                label = { Text(localized("Crear cuenta")) }
                             )
                         }
 
@@ -235,7 +236,7 @@ fun AuthScreen(
                             OutlinedTextField(
                                 value = name,
                                 onValueChange = { name = it },
-                                label = { Text("Nombre") },
+                                label = { Text(localized("Nombre")) },
                                 singleLine = true,
                                 enabled = !loading,
                                 modifier = Modifier.fillMaxWidth()
@@ -245,7 +246,7 @@ fun AuthScreen(
                         OutlinedTextField(
                             value = email,
                             onValueChange = { email = it },
-                            label = { Text("Correo") },
+                            label = { Text(localized("Correo")) },
                             singleLine = true,
                             enabled = !loading,
                             modifier = Modifier.fillMaxWidth()
@@ -254,7 +255,7 @@ fun AuthScreen(
                         OutlinedTextField(
                             value = password,
                             onValueChange = { password = it },
-                            label = { Text("Contraseña") },
+                            label = { Text(localized("Contraseña")) },
                             singleLine = true,
                             enabled = !loading,
                             visualTransformation = PasswordVisualTransformation(),
@@ -265,7 +266,7 @@ fun AuthScreen(
                             OutlinedTextField(
                                 value = confirmPassword,
                                 onValueChange = { confirmPassword = it },
-                                label = { Text("Repetir contraseña") },
+                                label = { Text(localized("Repetir contraseña")) },
                                 singleLine = true,
                                 enabled = !loading,
                                 visualTransformation = PasswordVisualTransformation(),
@@ -287,9 +288,9 @@ fun AuthScreen(
                             modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
                         ) {
                             Text(
-                                if (loading) "Procesando..."
-                                else if (isRegister) "Crear cuenta"
-                                else "Iniciar sesión"
+                                if (loading) localized("Procesando...")
+                                else if (isRegister) localized("Crear cuenta")
+                                else localized("Iniciar sesión")
                             )
                         }
 
@@ -325,11 +326,11 @@ fun AuthScreen(
                                 modifier = Modifier.size(20.dp)
                             )
                             Spacer(Modifier.width(8.dp))
-                            Text(if (loading) "Conectando Google..." else "Continuar con Google")
+                            Text(if (loading) localized("Conectando Google...") else localized("Continuar con Google"))
                         }
 
                         Text(
-                            text = "Google usa Credential Manager y Firebase Auth. Al entrar se crea o enlaza tu cuenta y se guardan tus entrenamientos y rangos en el teléfono.",
+                            text = localized("Google usa Credential Manager y Firebase Auth. Al entrar se crea o enlaza tu cuenta y se guardan tus entrenamientos y rangos en el teléfono."),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center
@@ -338,7 +339,7 @@ fun AuthScreen(
                 }
 
                 Text(
-                    text = "Tu cuenta y tus datos quedan guardados en este teléfono.",
+                    text = localized("Tu cuenta y tus datos quedan guardados en este teléfono."),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center
@@ -354,12 +355,12 @@ fun AuthScreen(
                     FilterChip(
                         selected = !darkTheme,
                         onClick = { onThemeChange(false) },
-                        label = { Text("Claro") }
+                        label = { Text(localized("Claro")) }
                     )
                     FilterChip(
                         selected = darkTheme,
                         onClick = { onThemeChange(true) },
-                        label = { Text("Oscuro") }
+                        label = { Text(localized("Oscuro")) }
                     )
                 }
             }

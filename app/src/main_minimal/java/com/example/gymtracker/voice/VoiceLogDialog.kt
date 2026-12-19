@@ -1,4 +1,8 @@
 package com.example.gymtracker.voice
+import com.example.gymtracker.ui.LocalAppLanguage
+import com.example.gymtracker.ui.AppLanguage
+import com.example.gymtracker.ui.localized
+import com.example.gymtracker.ui.translate
 
 import android.Manifest
 import android.content.Intent
@@ -50,6 +54,7 @@ fun VoiceLogDialog(
     currentExercise: String?,
     onDismiss: (List<ParsedSet>?) -> Unit
 ) {
+    val english = LocalAppLanguage.current == AppLanguage.ENGLISH
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
@@ -116,7 +121,7 @@ fun VoiceLogDialog(
                             level = 0f
                             silentHint = ""
                             acceptTranscript(text)
-                            if (entries.isEmpty()) status = "No entendí los datos. Repite o corrige el texto."
+                            if (entries.isEmpty()) status = translate("No entendí los datos. Repite o corrige el texto.", english)
                         }
                     },
                     onError = { message ->
@@ -183,12 +188,12 @@ fun VoiceLogDialog(
     }) {
         Card(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Entrenar por voz", style = MaterialTheme.typography.titleLarge)
+                Text(localized("Entrenar por voz"), style = MaterialTheme.typography.titleLarge)
                 if (!hasPermission) {
-                    Text("Para usar tu voz la app necesita permiso de micrófono.")
+                    Text(localized("Para usar tu voz la app necesita permiso de micrófono."))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = { permissionLauncher.launch(Manifest.permission.RECORD_AUDIO) }) {
-                            Text("Permitir micrófono")
+                            Text(localized("Permitir micrófono"))
                         }
                         TextButton(onClick = {
                             val intent = Intent(
@@ -197,15 +202,15 @@ fun VoiceLogDialog(
                             )
                             runCatching { context.startActivity(intent) }
                         }) {
-                            Text("Ajustes")
+                            Text(localized("Ajustes"))
                         }
                     }
                 } else {
                     if (preparing) {
                         LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
-                        Text("Descargando modelo de voz… ${(progress * 100).toInt()}%")
+                        Text(localized("Descargando modelo de voz… %s", "${(progress * 100).toInt()}%"))
                     }
-                    Text("Modelo: español (offline)", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(localized("Modelo: español (offline)"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
                     Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                         Button(onClick = {
@@ -214,21 +219,21 @@ fun VoiceLogDialog(
                                 listening = false
                                 level = 0f
                                 acceptTranscript(text)
-                                if (entries.isEmpty()) status = "No entendí los datos. Repite o corrige el texto."
+                                if (entries.isEmpty()) status = translate("No entendí los datos. Repite o corrige el texto.", english)
                             } else {
                                 startListening()
                             }
                         }, enabled = !preparing) {
-                            Text(if (listening) "Terminar" else "Empezar a hablar")
+                            Text(if (listening) localized("Terminar") else localized("Empezar a hablar"))
                         }
                         Spacer(Modifier.width(8.dp))
                         if (listening) {
-                            Text("● Escuchando", color = MaterialTheme.colorScheme.primary)
+                            Text(localized("● Escuchando"), color = MaterialTheme.colorScheme.primary)
                         }
                     }
                     if (listening) {
                         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("Nivel:", style = MaterialTheme.typography.labelSmall)
+                            Text(localized("Nivel:"), style = MaterialTheme.typography.labelSmall)
                             LinearProgressIndicator(
                                 progress = { level },
                                 modifier = Modifier.weight(1f).height(8.dp)
@@ -246,15 +251,15 @@ fun VoiceLogDialog(
                             transcript = newValue
                             val parsed = WorkoutSpeechParser.parse(newValue, machines, routines, currentExercise)
                             entries = if (parsed.complete) parsed.entries else emptyList()
-                            status = if (newValue.isBlank()) "" else if (parsed.complete) "Listo. Revisa lo que entendí." else ""
+                            status = if (newValue.isBlank()) "" else if (parsed.complete) translate("Listo. Revisa lo que entendí.", english) else ""
                         },
-                        label = { Text("Lo que dijiste") },
-                        placeholder = { Text("Ej. press de banca 80 kilos 10 repeticiones 3 series") },
+                        label = { Text(localized("Lo que dijiste")) },
+                        placeholder = { Text(localized("Ej. press de banca 80 kilos 10 repeticiones 3 series")) },
                         modifier = Modifier.fillMaxWidth().heightIn(max = 140.dp)
                     )
 
                     if (entries.isNotEmpty()) {
-                        Text("He entendido:", style = MaterialTheme.typography.titleSmall)
+                        Text(localized("He entendido:"), style = MaterialTheme.typography.titleSmall)
                         entries.forEach { entry ->
                             androidx.compose.material3.Card(
                                 modifier = Modifier.fillMaxWidth()
@@ -283,20 +288,20 @@ fun VoiceLogDialog(
                             Button(onClick = {
                                 VoiceStt.stop()
                                 onDismiss(entries)
-                            }) { Text("Usar resultado") }
+                            }) { Text(localized("Usar resultado")) }
                         }
                         TextButton(onClick = {
                             VoiceStt.stop()
                             onDismiss(null)
                         }) { Text("Cancelar") }
                         if (transcript.isNotBlank()) {
-                            TextButton(onClick = { acceptTranscript(transcript) }) { Text("Reanalizar") }
+                            TextButton(onClick = { acceptTranscript(transcript) }) { Text(localized("Reanalizar")) }
                         }
                     }
 
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        "Prueba: “press de banca 80 kilos 10 repeticiones 3 series”.",
+                        localized("Prueba: “press de banca 80 kilos 10 repeticiones 3 series”."),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

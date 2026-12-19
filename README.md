@@ -15,7 +15,7 @@ GymTracker es una app solo para Android para llevar tu entrenamiento en el telé
 
 ## Cómo empezar
 
-1. Abre la última versión en la página de descargas de GitHub: https://github.com/luisnzx/GymRep/releases/latest
+1. Abre la última versión en la página de descargas de GitHub: https://github.com/luisnzx/GymTracker/releases/latest
 2. Descarga el archivo de instalación y ábrelo. Si Android pide permitir instalaciones de orígenes desconocidos, actívalo para esta app.
 3. Abre la app, crea una cuenta o entra con la que ya tengas y responde el paso inicial. Puedes cambiar tu plan después en Perfil.
 4. Empieza a entrenar.
@@ -33,10 +33,10 @@ La app es para Android 8.0 o superior. Si actualizas desde la versión que ya te
 
 ## Enlaces
 
-- [Política de privacidad](https://github.com/luisnzx/GymRep/blob/main/privacy.html)
-- [Términos](https://github.com/luisnzx/GymRep/blob/main/terms.html)
-- [Eliminar cuenta](https://github.com/luisnzx/GymRep/blob/main/delete-account.html)
-- [Licencias y atribuciones](https://github.com/luisnzx/GymRep/blob/main/licenses.html)
+- [Política de privacidad](https://github.com/luisnzx/GymTracker/blob/main/privacy.html)
+- [Términos](https://github.com/luisnzx/GymTracker/blob/main/terms.html)
+- [Eliminar cuenta](https://github.com/luisnzx/GymTracker/blob/main/delete-account.html)
+- [Licencias y atribuciones](https://github.com/luisnzx/GymTracker/blob/main/licenses.html)
 
 ## Si algo falla
 
@@ -59,7 +59,7 @@ GymTracker is an app only for Android. You use it to log your workouts on your p
 
 ## Getting started
 
-1. Open the latest version on the GitHub downloads page: https://github.com/luisnzx/GymRep/releases/latest
+1. Open the latest version on the GitHub downloads page: https://github.com/luisnzx/GymTracker/releases/latest
 2. Download the install file and open it. If Android asks you to allow apps from unknown sources, enable it for this app.
 3. Open the app, create an account or log in with the one you have, and answer the initial step. You can change your plan later in Profile.
 4. Start training.
@@ -77,10 +77,10 @@ The app is for Android 8.0 or higher. If you update from the version you already
 
 ## Links
 
-- [Privacy policy](https://github.com/luisnzx/GymRep/blob/main/privacy.html)
-- [Terms](https://github.com/luisnzx/GymRep/blob/main/terms.html)
-- [Delete account](https://github.com/luisnzx/GymRep/blob/main/delete-account.html)
-- [Licenses and attributions](https://github.com/luisnzx/GymRep/blob/main/licenses.html)
+- [Privacy policy](https://github.com/luisnzx/GymTracker/blob/main/privacy.html)
+- [Terms](https://github.com/luisnzx/GymTracker/blob/main/terms.html)
+- [Delete account](https://github.com/luisnzx/GymTracker/blob/main/delete-account.html)
+- [Licenses and attributions](https://github.com/luisnzx/GymTracker/blob/main/licenses.html)
 
 ## If something goes wrong
 

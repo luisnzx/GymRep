@@ -57,15 +57,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.gymtracker.ui.theme.GymAppTheme
 import com.example.gymtracker.data.SyncManager
 import com.example.gymtracker.database.GymTrackerDatabase
 import com.example.gymtracker.entities.UserEntity
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
-private val OnboardInk = Color(0xFF0B0C09)
-private val OnboardLime = Color(0xFFD8FF3E)
-private val OnboardBone = Color(0xFFF2EDE4)
+
 
 /**
  * First-run plan intake and the same flow for editing an existing plan.
@@ -78,8 +77,9 @@ fun OnboardingScreen(
     database: GymTrackerDatabase,
     initial: UserEntity,
     editing: Boolean = false,
-    darkTheme: Boolean,
-    onThemeChange: (Boolean) -> Unit,
+        darkTheme: Boolean,
+        designTheme: DesignTheme,
+        onThemeChange: (Boolean) -> Unit,
     onComplete: (UserEntity) -> Unit,
     syncManager: SyncManager? = null
 ) {
@@ -132,8 +132,8 @@ fun OnboardingScreen(
         }
     }
 
-    GymAppTheme(darkTheme) {
-        Scaffold(
+    GymAppTheme(darkTheme, designTheme) {
+            Scaffold(
             containerColor = MaterialTheme.colorScheme.background,
             topBar = {
                 OnboardingTopBar(
@@ -556,51 +556,51 @@ private fun RhythmStep(
             fontWeight = FontWeight.SemiBold
         )
         Surface(
-            color = OnboardInk,
-            shape = RoundedCornerShape(24.dp),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    text = "TU PLAN",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = OnboardLime
-                )
-                Text(
-                    text = "${days} días · ${minutes} min",
-                    style = androidx.compose.ui.text.TextStyle(
-                        fontFamily = PlanDisplayFont,
-                        fontSize = 30.sp,
-                        fontWeight = FontWeight.Black,
-                        color = OnboardBone
-                    )
-                )
-                Text(
-                    text = buildString {
-                        append(plan.goal.label)
-                        plan.experience?.let { append(" · ${it.label}") }
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = OnboardBone.copy(alpha = 0.8f)
-                )
-                Text(
-                    text = suggestedSplit(days),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = OnboardBone
-                )
-                Text(
-                    text = planFocus(plan),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = OnboardBone.copy(alpha = 0.72f)
-                )
-                Text(
-                    text = planExperienceNote(plan.experience),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = OnboardLime
-                )
-            }
-        }
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    shape = RoundedCornerShape(24.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            text = "TU PLAN",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Text(
+                            text = "${days} días · ${minutes} min",
+                            style = androidx.compose.ui.text.TextStyle(
+                                fontFamily = PlanDisplayFont,
+                                fontSize = 30.sp,
+                                fontWeight = FontWeight.Black,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        )
+                        Text(
+                            text = buildString {
+                                append(plan.goal.label)
+                                plan.experience?.let { append(" · ${it.label}") }
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                        )
+                        Text(
+                            text = suggestedSplit(days),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                        Text(
+                            text = planFocus(plan),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.72f)
+                        )
+                        Text(
+                            text = planExperienceNote(plan.experience),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.secondary
+                        )
+                    }
+                }
     }
 }
 

@@ -39,7 +39,7 @@ GymTracker es tu registro de entrenamientos simple y rápido para el gimnasio. C
 - Corrección de Google Sign-In: app de Firebase para `com.luisnzx.gymtracker`, SHA y `google-services.json` actualizados.
 
 ### Privacidad y cuenta
-Los datos se guardan en el teléfono y, si usas Google, se sincronizan en Firebase. La copia de seguridad de Android está desactivada. Puedes eliminar tu cuenta y tus datos desde Perfil → Eliminar cuenta o desde la web, sin tener la app instalada: https://luisnzx.github.io/GymRep/delete-account.html. La política completa está en https://luisnzx.github.io/GymRep/privacy.html. La app pide consentimiento explícito antes de guardar peso, altura o edad y lo registra; puedes retirarlo cuando quieras y la app borra esos datos. Si indicas una edad menor de 16, no se guardan datos de salud. La app no muestra anuncios, no usa analítica y no vende datos.
+Los datos se guardan en el teléfono y, si usas Google, se sincronizan en Firebase. La copia de seguridad de Android está desactivada. Puedes eliminar tu cuenta y tus datos desde Perfil → Eliminar cuenta o desde la web, sin tener la app instalada: https://luisnzx.github.io/GymTracker/delete-account.html. La política completa está en https://luisnzx.github.io/GymTracker/privacy.html. La app pide consentimiento explícito antes de guardar peso, altura o edad y lo registra; puedes retirarlo cuando quieras y la app borra esos datos. Si indicas una edad menor de 16, no se guardan datos de salud. La app no muestra anuncios, no usa analítica y no vende datos.
 
 ### Requisitos
 - Android 8.0 (API 26) o superior.
@@ -65,7 +65,7 @@ entrenamiento, gimnasio, rutina, fuerza, progreso
 - Puntaje: Everyone (sin violencias, lenguajeaje ni sexualidad explícita).
 - Público: 16 años o más.
 - La app pide consentimiento explícito antes de guardar peso, altura o edad (datos de salud) y permite retirarlo en Perfil → Privacidad y consentimiento. Sin consentimiento no se guardan ni se sincronizan esos datos.
-- Atribuciones y licencias: https://luisnzx.github.io/GymRep/licenses.html
+- Atribuciones y licencias: https://luisnzx.github.io/GymTracker/licenses.html
 
 ## Anuncios
 No.
@@ -73,7 +73,7 @@ No.
 ## Datos y seguridad
 - Recopila: cuenta (correo/nombre) y datos de entrenamiento.
 - Sincroniza: opcional con Google/Firestore.
-- Eliminación: dentro de la app (Perfil → Eliminar cuenta) y desde la web (https://luisnzx.github.io/GymRep/delete-account.html).
+- Eliminación: dentro de la app (Perfil → Eliminar cuenta) y desde la web (https://luisnzx.github.io/GymTracker/delete-account.html).
 - Seguridad: TLS, Firebase Auth, almacenamiento local, sandbox Android, copia de seguridad desactivada.
 - No se comparten datos con anunciantes; no hay analítica ni crash reporting.
 - Permisos: Internet y micrófono (solo para voz activa). No se piden contactos ni ubicación.

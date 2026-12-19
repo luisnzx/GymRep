@@ -43,6 +43,7 @@ import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialException
+import com.example.gymtracker.ui.theme.GymAppTheme
 import com.example.gymtracker.BuildConfig
 import com.example.gymtracker.data.AuthException
 import com.example.gymtracker.data.AuthManager
@@ -88,6 +89,7 @@ private suspend fun signInWithGoogleId(
 fun AuthScreen(
     database: GymTrackerDatabase,
     darkTheme: Boolean,
+    designTheme: DesignTheme,
     onThemeChange: (Boolean) -> Unit,
         onAuthenticated: (UserEntity) -> Unit
     ) {
@@ -167,8 +169,8 @@ fun AuthScreen(
         }
     }
 
-    GymAppTheme(darkTheme) {
-        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    GymAppTheme(darkTheme, designTheme) {
+            Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()

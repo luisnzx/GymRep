@@ -28,6 +28,7 @@ import com.example.gymtracker.data.SyncManager
 import com.example.gymtracker.database.GymTrackerDatabase
 import com.example.gymtracker.entities.UserEntity
 import com.example.gymtracker.ui.AuthScreen
+import com.example.gymtracker.ui.DesignTheme
 import com.example.gymtracker.ui.HomeScreen
 import com.example.gymtracker.ui.OnboardingScreen
 import com.google.firebase.auth.FirebaseAuth
@@ -40,7 +41,8 @@ class MainActivity : ComponentActivity() {
         val database = GymTrackerDatabase.getDatabase(applicationContext)
         val prefs = getSharedPreferences("gym_tracker", MODE_PRIVATE)
         setContent {
-            var darkTheme by remember { mutableStateOf(prefs.getBoolean("dark_theme", true)) }
+            val designTheme = DesignTheme.fromPref(prefs.getString("design_theme", null))
+            var darkTheme by remember { mutableStateOf(prefs.getBoolean("dark_theme", designTheme != DesignTheme.SAGE)) }
             var currentUserId by remember {
                 mutableStateOf<Long?>(prefs.getLong("current_user_id", -1L).takeIf { it > 0 })
             }
@@ -99,9 +101,10 @@ class MainActivity : ComponentActivity() {
                         val user = authUser
                         when {
                             currentUserId == null -> AuthScreen(
-                                database = database,
-                                darkTheme = darkTheme,
-                                onThemeChange = { enabled ->
+                                                            database = database,
+                                                            darkTheme = darkTheme,
+                                                            designTheme = designTheme,
+                                                            onThemeChange = { enabled ->
                                     prefs.edit().putBoolean("dark_theme", enabled).apply()
                                     darkTheme = enabled
                                 },
@@ -115,11 +118,12 @@ class MainActivity : ComponentActivity() {
                             userLoading || profileSyncing -> LoadingScreen()
                             user == null -> LoadingScreen()
                             !user.onboardingCompleted -> OnboardingScreen(
-                                database = database,
-                                initial = user,
-                                editing = false,
-                                darkTheme = darkTheme,
-                                onThemeChange = { enabled ->
+                                                            database = database,
+                                                            initial = user,
+                                                            editing = false,
+                                                            darkTheme = darkTheme,
+                                                            designTheme = designTheme,
+                                                            onThemeChange = { enabled ->
                                     prefs.edit().putBoolean("dark_theme", enabled).apply()
                                     darkTheme = enabled
                                 },

@@ -86,6 +86,7 @@ internal val EnglishStrings: Map<String, String> = mapOf(
   "Edad (16+)" to "Age (16+)",
   "Ejercicios" to "Exercises",
   "Ejercicios destacados" to "Featured exercises",
+  "El diseño se aplica en todas las pantallas y se guarda en tu teléfono." to "The design applies across all screens and is saved on your phone.",
   "El modo oscuro es el look por defecto. Puedes volver al claro cuando quieras." to "Dark mode is the default look. You can switch to light whenever you want.",
   "Elevaciones frontales" to "Front Raises",
   "Elevaciones laterales" to "Lateral Raises",

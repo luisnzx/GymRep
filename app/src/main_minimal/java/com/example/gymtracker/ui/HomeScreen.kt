@@ -1,5 +1,9 @@
 package com.example.gymtracker.ui
 
+import com.example.gymtracker.ui.theme.GymAppTheme
+import com.example.gymtracker.ui.theme.RepDisplayFont
+import com.example.gymtracker.ui.theme.RepMonoFont
+
 import android.content.Intent
 import android.content.Context
 import android.net.Uri
@@ -9,6 +13,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -124,10 +130,10 @@ import java.util.Date
 import java.util.Locale
 import java.util.UUID
 
-private const val PRIVACY_POLICY_URL = "https://luisnzx.github.io/GymRep/privacy.html"
-private const val TERMS_URL = "https://luisnzx.github.io/GymRep/terms.html"
-private const val DELETE_ACCOUNT_URL = "https://luisnzx.github.io/GymRep/delete-account.html"
-private const val LICENSES_URL = "https://luisnzx.github.io/GymRep/licenses.html"
+private const val PRIVACY_POLICY_URL = "https://luisnzx.github.io/GymTracker/privacy.html"
+private const val TERMS_URL = "https://luisnzx.github.io/GymTracker/terms.html"
+private const val DELETE_ACCOUNT_URL = "https://luisnzx.github.io/GymTracker/delete-account.html"
+private const val LICENSES_URL = "https://luisnzx.github.io/GymTracker/licenses.html"
 
 private data class ExerciseSeed(val name: String, val category: String, val drawable: Int, val description: String)
 
@@ -198,319 +204,6 @@ private val exerciseSeeds = listOf(
 )
 private val quickStartRoutine = "Torso completo" to listOf("Press de banca", "Jalón al pecho", "Press de hombros")
 
-private val RepDisplayFont = FontFamily(Font(R.font.anton))
-private val RepTextFont = FontFamily(Font(R.font.manrope))
-private val RepMonoFont = FontFamily(Font(R.font.jetbrainsmono))
-
-private val RepOrange = Color(0xFFFF6B35)
-private val RepLime = Color(0xFFD8FF3E)
-private val RepBone = Color(0xFFF2EDE4)
-private val RepInk = Color(0xFF0B0C09)
-private val RepSurfaceDark = Color(0xFF12140E)
-private val RepSurface2Dark = Color(0xFF1B1D17)
-private val RepMutedDark = Color(0xFF8E9184)
-
-private val RepTypography = Typography(
-    displayLarge = TextStyle(fontFamily = RepDisplayFont, fontSize = 46.sp, fontWeight = FontWeight.Black, letterSpacing = (-1).sp),
-    headlineLarge = TextStyle(fontFamily = RepDisplayFont, fontSize = 36.sp, fontWeight = FontWeight.Black),
-    headlineMedium = TextStyle(fontFamily = RepDisplayFont, fontSize = 28.sp, fontWeight = FontWeight.Black),
-    titleLarge = TextStyle(fontFamily = RepTextFont, fontSize = 24.sp, fontWeight = FontWeight.SemiBold),
-    titleMedium = TextStyle(fontFamily = RepTextFont, fontSize = 17.sp, fontWeight = FontWeight.SemiBold),
-    titleSmall = TextStyle(fontFamily = RepTextFont, fontSize = 15.sp, fontWeight = FontWeight.SemiBold),
-    bodyLarge = TextStyle(fontFamily = RepTextFont, fontSize = 16.sp),
-    bodyMedium = TextStyle(fontFamily = RepTextFont, fontSize = 14.sp),
-    bodySmall = TextStyle(fontFamily = RepTextFont, fontSize = 12.sp),
-    labelLarge = TextStyle(fontFamily = RepTextFont, fontSize = 14.sp, fontWeight = FontWeight.Bold),
-    labelMedium = TextStyle(fontFamily = RepTextFont, fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
-    labelSmall = TextStyle(fontFamily = RepTextFont, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-)
-
-@Composable
-fun GymAppTheme(
-    darkTheme: Boolean,
-    design: DesignTheme = DesignTheme.CLASSIC,
-    content: @Composable () -> Unit
-) {
-    val light: androidx.compose.material3.ColorScheme
-    val dark: androidx.compose.material3.ColorScheme
-    val typography: Typography
-    val shapes: androidx.compose.material3.Shapes
-    when (design) {
-        DesignTheme.CLASSIC -> {
-            light = androidx.compose.material3.lightColorScheme(
-                primary = RepOrange,
-                onPrimary = RepInk,
-                primaryContainer = Color(0xFFFFE0D2),
-                onPrimaryContainer = Color(0xFF3A170C),
-                secondary = RepLime,
-                onSecondary = RepInk,
-                secondaryContainer = Color(0xFFE9FFB0),
-                onSecondaryContainer = Color(0xFF1B1D17),
-                tertiary = RepLime,
-                onTertiary = RepInk,
-                background = RepBone,
-                onBackground = RepInk,
-                surface = Color(0xFFFBF8F1),
-                onSurface = RepInk,
-                surfaceVariant = Color(0xFFE8E2D6),
-                onSurfaceVariant = Color(0xFF5E6255),
-                surfaceContainerLow = Color(0xFFF1ECE1),
-                outline = Color(0xFF8A8577),
-                outlineVariant = Color(0xFFD8D2C4),
-                error = Color(0xFFB3261E),
-                onError = Color.White,
-                errorContainer = Color(0xFFFDDCDE),
-                onErrorContainer = Color(0xFF410E0B)
-            )
-            dark = androidx.compose.material3.darkColorScheme(
-                primary = RepOrange,
-                onPrimary = RepInk,
-                primaryContainer = Color(0xFF3A170C),
-                onPrimaryContainer = Color(0xFFFFDDD3),
-                secondary = RepLime,
-                onSecondary = RepInk,
-                secondaryContainer = Color(0xFF35352B),
-                onSecondaryContainer = Color(0xFFE5E2D1),
-                tertiary = RepLime,
-                onTertiary = RepInk,
-                background = RepInk,
-                onBackground = RepBone,
-                surface = RepSurfaceDark,
-                onSurface = RepBone,
-                surfaceVariant = RepSurface2Dark,
-                onSurfaceVariant = RepMutedDark,
-                surfaceContainerLow = RepSurface2Dark,
-                outline = Color(0xFF9A9E8E),
-                outlineVariant = Color(0xFF2A2D24),
-                error = Color(0xFFFFB4AB),
-                onError = Color(0xFF690101),
-                errorContainer = Color(0xFF93000A),
-                onErrorContainer = Color(0xFFFFDAD6)
-            )
-            typography = RepTypography
-            shapes = androidx.compose.material3.Shapes()
-        }
-        DesignTheme.ONYX -> {
-            light = androidx.compose.material3.lightColorScheme(
-                primary = Color(0xFF0B0C09),
-                onPrimary = Color(0xFFD8FF3E),
-                primaryContainer = Color(0xFFD8FF3E),
-                onPrimaryContainer = Color(0xFF0B0C09),
-                secondary = Color(0xFFE4572E),
-                onSecondary = Color.White,
-                secondaryContainer = Color(0xFFFBE0D5),
-                onSecondaryContainer = Color(0xFF3E1107),
-                tertiary = Color(0xFF2F6B4F),
-                onTertiary = Color.White,
-                tertiaryContainer = Color(0xFFCDEBD8),
-                onTertiaryContainer = Color(0xFF103722),
-                background = Color(0xFFF4F1E9),
-                onBackground = Color(0xFF14160F),
-                surface = Color.White,
-                onSurface = Color(0xFF14160F),
-                surfaceVariant = Color(0xFFE7E3D8),
-                onSurfaceVariant = Color(0xFF4C4F45),
-                surfaceContainerLow = Color(0xFFF0EDE3),
-                outline = Color(0xFF8A8D82),
-                outlineVariant = Color(0xFFD9D6CA),
-                error = Color(0xFFB3261E),
-                onError = Color.White,
-                errorContainer = Color(0xFFFDDCDE),
-                onErrorContainer = Color(0xFF410E0B)
-            )
-            dark = androidx.compose.material3.darkColorScheme(
-                primary = Color(0xFFD8FF3E),
-                onPrimary = Color(0xFF0B0C09),
-                primaryContainer = Color(0xFF353D14),
-                onPrimaryContainer = Color(0xFFE4FF7A),
-                secondary = Color(0xFFFF8A5C),
-                onSecondary = Color(0xFF3E1107),
-                secondaryContainer = Color(0xFF4A2418),
-                onSecondaryContainer = Color(0xFFFFDACD),
-                tertiary = Color(0xFF8FBF9E),
-                onTertiary = Color(0xFF0E2A1A),
-                tertiaryContainer = Color(0xFF1E3A28),
-                onTertiaryContainer = Color(0xFFCDEBD8),
-                background = Color(0xFF0B0C09),
-                onBackground = Color(0xFFE9E6DA),
-                surface = Color(0xFF12140F),
-                onSurface = Color(0xFFE9E6DA),
-                surfaceVariant = Color(0xFF1E2119),
-                onSurfaceVariant = Color(0xFFA2A79A),
-                surfaceContainerLow = Color(0xFF1C1F18),
-                outline = Color(0xFF565B4C),
-                outlineVariant = Color(0xFF2E3328),
-                error = Color(0xFFFFB4AB),
-                onError = Color(0xFF690101),
-                errorContainer = Color(0xFF93000A),
-                onErrorContainer = Color(0xFFFFDAD6)
-            )
-            typography = RepTypography
-            shapes = androidx.compose.material3.Shapes(
-                small = androidx.compose.foundation.shape.RoundedCornerShape(4.dp),
-                medium = androidx.compose.foundation.shape.RoundedCornerShape(6.dp),
-                large = androidx.compose.foundation.shape.RoundedCornerShape(10.dp)
-            )
-        }
-        DesignTheme.PAPER -> {
-            light = androidx.compose.material3.lightColorScheme(
-                primary = Color(0xFFD6492B),
-                onPrimary = Color(0xFFFFF7F1),
-                primaryContainer = Color(0xFFFBE0D5),
-                onPrimaryContainer = Color(0xFF3E1107),
-                secondary = Color(0xFF2F6B4F),
-                onSecondary = Color.White,
-                secondaryContainer = Color(0xFFCDEBD8),
-                onSecondaryContainer = Color(0xFF103722),
-                tertiary = Color(0xFFB07A2A),
-                onTertiary = Color.White,
-                tertiaryContainer = Color(0xFFF2DFC0),
-                onTertiaryContainer = Color(0xFF3D2A0E),
-                background = Color(0xFFF5EFE3),
-                onBackground = Color(0xFF1C1812),
-                surface = Color(0xFFFCFAF4),
-                onSurface = Color(0xFF1C1812),
-                surfaceVariant = Color(0xFFE9E1D0),
-                onSurfaceVariant = Color(0xFF5C5648),
-                surfaceContainerLow = Color(0xFFF0EADD),
-                outline = Color(0xFF8B8474),
-                outlineVariant = Color(0xFFD9D0BE),
-                error = Color(0xFFB3261E),
-                onError = Color.White,
-                errorContainer = Color(0xFFFDDCDE),
-                onErrorContainer = Color(0xFF410E0B)
-            )
-            dark = androidx.compose.material3.darkColorScheme(
-                primary = Color(0xFFFF9B76),
-                onPrimary = Color(0xFF3E1107),
-                primaryContainer = Color(0xFF5A2116),
-                onPrimaryContainer = Color(0xFFFFDDD0),
-                secondary = Color(0xFF8FBF9E),
-                onSecondary = Color(0xFF103722),
-                secondaryContainer = Color(0xFF1E3A28),
-                onSecondaryContainer = Color(0xFFCDEBD8),
-                tertiary = Color(0xFFE3C58F),
-                onTertiary = Color(0xFF3D2A0E),
-                tertiaryContainer = Color(0xFF3D2F1B),
-                onTertiaryContainer = Color(0xFFF2DFC0),
-                background = Color(0xFF15120E),
-                onBackground = Color(0xFFEDE6D8),
-                surface = Color(0xFF1C1813),
-                onSurface = Color(0xFFEDE6D8),
-                surfaceVariant = Color(0xFF2B251D),
-                onSurfaceVariant = Color(0xFFB6AD99),
-                surfaceContainerLow = Color(0xFF262119),
-                outline = Color(0xFF6E6657),
-                outlineVariant = Color(0xFF352F26),
-                error = Color(0xFFFFB4AB),
-                onError = Color(0xFF690101),
-                errorContainer = Color(0xFF93000A),
-                onErrorContainer = Color(0xFFFFDAD6)
-            )
-            typography = Typography(
-                displayLarge = TextStyle(fontFamily = FontFamily.Serif, fontSize = 44.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.5).sp),
-                headlineLarge = TextStyle(fontFamily = FontFamily.Serif, fontSize = 34.sp, fontWeight = FontWeight.SemiBold),
-                headlineMedium = TextStyle(fontFamily = FontFamily.Serif, fontSize = 26.sp, fontWeight = FontWeight.Medium),
-                titleLarge = TextStyle(fontFamily = RepTextFont, fontSize = 24.sp, fontWeight = FontWeight.SemiBold),
-                titleMedium = TextStyle(fontFamily = RepTextFont, fontSize = 17.sp, fontWeight = FontWeight.SemiBold),
-                titleSmall = TextStyle(fontFamily = RepTextFont, fontSize = 15.sp, fontWeight = FontWeight.SemiBold),
-                bodyLarge = TextStyle(fontFamily = RepTextFont, fontSize = 16.sp),
-                bodyMedium = TextStyle(fontFamily = RepTextFont, fontSize = 14.sp),
-                bodySmall = TextStyle(fontFamily = RepTextFont, fontSize = 12.sp),
-                labelLarge = TextStyle(fontFamily = RepTextFont, fontSize = 14.sp, fontWeight = FontWeight.Bold),
-                labelMedium = TextStyle(fontFamily = RepTextFont, fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
-                labelSmall = TextStyle(fontFamily = RepTextFont, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-            )
-            shapes = androidx.compose.material3.Shapes(
-                small = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
-                medium = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
-                large = androidx.compose.foundation.shape.RoundedCornerShape(28.dp)
-            )
-        }
-        DesignTheme.MONO -> {
-            light = androidx.compose.material3.lightColorScheme(
-                primary = Color(0xFF000000),
-                onPrimary = Color(0xFF00FF00),
-                primaryContainer = Color(0xFF00FF00),
-                onPrimaryContainer = Color(0xFF000000),
-                secondary = Color(0xFF00FF00),
-                onSecondary = Color(0xFF000000),
-                secondaryContainer = Color(0xFFE5E5E5),
-                onSecondaryContainer = Color(0xFF000000),
-                tertiary = Color(0xFF000000),
-                onTertiary = Color(0xFF00FF00),
-                tertiaryContainer = Color(0xFF000000),
-                onTertiaryContainer = Color(0xFF00FF00),
-                background = Color(0xFFFFFFFF),
-                onBackground = Color(0xFF000000),
-                surface = Color(0xFFFFFFFF),
-                onSurface = Color(0xFF000000),
-                surfaceVariant = Color(0xFFF0F0F0),
-                onSurfaceVariant = Color(0xFF4A4A4A),
-                surfaceContainerLow = Color(0xF2F2F2),
-                outline = Color(0xFF000000),
-                outlineVariant = Color(0xFFBDBDBD),
-                error = Color(0xFFB3261E),
-                onError = Color(0xFFFFFFFF),
-                errorContainer = Color(0xFFFDDCDE),
-                onErrorContainer = Color(0xFF410E0B)
-            )
-            dark = androidx.compose.material3.darkColorScheme(
-                primary = Color(0xFF00FF00),
-                onPrimary = Color(0xFF000000),
-                primaryContainer = Color(0xFF00FF00),
-                onPrimaryContainer = Color(0xFF000000),
-                secondary = Color(0xFFFFFFFF),
-                onSecondary = Color(0xFF000000),
-                secondaryContainer = Color(0xFF1F1F1F),
-                onSecondaryContainer = Color(0xFFE5E5E5),
-                tertiary = Color(0xFFFFFFFF),
-                onTertiary = Color(0xFF000000),
-                tertiaryContainer = Color(0xFF2B2B2B),
-                onTertiaryContainer = Color(0xFFFFFFFF),
-                background = Color(0xFF000000),
-                onBackground = Color(0xFFFFFFFF),
-                surface = Color(0xFF0A0A0A),
-                onSurface = Color(0xFFFFFFFF),
-                surfaceVariant = Color(0xFF1A1A1A),
-                onSurfaceVariant = Color(0xFFA0A0A0),
-                surfaceContainerLow = Color(0xFF141414),
-                outline = Color(0xFF8A8A8A),
-                outlineVariant = Color(0xFF333333),
-                error = Color(0xFFFFB4AB),
-                onError = Color(0xFF690101),
-                errorContainer = Color(0xFF93000A),
-                onErrorContainer = Color(0xFFFFDAD6)
-            )
-            typography = Typography(
-                displayLarge = TextStyle(fontFamily = RepDisplayFont, fontSize = 46.sp, fontWeight = FontWeight.Black, letterSpacing = (-1).sp),
-                headlineLarge = TextStyle(fontFamily = RepDisplayFont, fontSize = 36.sp, fontWeight = FontWeight.Black),
-                headlineMedium = TextStyle(fontFamily = RepDisplayFont, fontSize = 28.sp, fontWeight = FontWeight.Black),
-                titleLarge = TextStyle(fontFamily = RepTextFont, fontSize = 24.sp, fontWeight = FontWeight.Bold),
-                titleMedium = TextStyle(fontFamily = RepTextFont, fontSize = 17.sp, fontWeight = FontWeight.Bold),
-                titleSmall = TextStyle(fontFamily = RepMonoFont, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp),
-                bodyLarge = TextStyle(fontFamily = RepTextFont, fontSize = 16.sp),
-                bodyMedium = TextStyle(fontFamily = RepTextFont, fontSize = 14.sp),
-                bodySmall = TextStyle(fontFamily = RepMonoFont, fontSize = 11.sp, letterSpacing = 0.4.sp),
-                labelLarge = TextStyle(fontFamily = RepMonoFont, fontSize = 14.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp),
-                labelMedium = TextStyle(fontFamily = RepMonoFont, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp),
-                labelSmall = TextStyle(fontFamily = RepMonoFont, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp)
-            )
-            shapes = androidx.compose.material3.Shapes(
-                small = androidx.compose.foundation.shape.RoundedCornerShape(0.dp),
-                medium = androidx.compose.foundation.shape.RoundedCornerShape(2.dp),
-                large = androidx.compose.foundation.shape.RoundedCornerShape(4.dp)
-            )
-        }
-    }
-    androidx.compose.material3.MaterialTheme(
-        colorScheme = if (darkTheme) dark else light,
-        typography = typography,
-        shapes = shapes,
-        content = content
-    )
-}
-
 @Composable
 fun HomeScreen(
     database: GymTrackerDatabase,
@@ -521,8 +214,8 @@ fun HomeScreen(
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("gym_tracker", Context.MODE_PRIVATE) }
         val syncManager = remember(database, prefs) { SyncManager(database, prefs) }
-        var darkTheme by remember { mutableStateOf(prefs.getBoolean("dark_theme", true)) }
         var designTheme by remember { mutableStateOf(DesignTheme.fromPref(prefs.getString("design_theme", null))) }
+                var darkTheme by remember { mutableStateOf(prefs.getBoolean("dark_theme", designTheme != DesignTheme.SAGE)) }
         var appLanguage by remember { mutableStateOf(readAppLanguage(prefs)) }
         LaunchedEffect(appLanguage) { AppLanguageState.english = appLanguage == AppLanguage.ENGLISH }
         var tab by remember { mutableIntStateOf(0) }
@@ -545,9 +238,10 @@ fun HomeScreen(
                 OnboardingScreen(
                     database = database,
                     initial = currentUser!!,
-                    editing = true,
-                    darkTheme = darkTheme,
-                    onThemeChange = { enabled ->
+                                        editing = true,
+                                        darkTheme = darkTheme,
+                                        designTheme = designTheme,
+                                        onThemeChange = { enabled ->
                         prefs.edit().putBoolean("dark_theme", enabled).apply()
                         darkTheme = enabled
                     },
@@ -631,11 +325,32 @@ private fun HomeTab(
     val dateLocale = if (LocalAppLanguage.current == AppLanguage.ENGLISH) Locale.ENGLISH else Locale("es", "ES")
         val lastLabel = lastDay?.let { DateTimeFormatter.ofPattern("d MMM", dateLocale).format(it) }
         val fmt = NumberFormat.getIntegerInstance(dateLocale)
+            val dateLabel = DateTimeFormatter.ofPattern("d MMM", dateLocale).format(today)
 
-    LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        item {
-                    Text(localized("Buen entrenamiento"), style = androidx.compose.material3.MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-                    Text(localized("Tu sesión está lista"), style = androidx.compose.material3.MaterialTheme.typography.bodyMedium, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
+            LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                item {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            "GYMTRACKER",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            letterSpacing = 1.4.sp
+                        )
+                        Spacer(Modifier.weight(1f))
+                        Text(dateLabel, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        localized("Buen entrenamiento"),
+                        style = TextStyle(
+                            fontFamily = RepDisplayFont,
+                            fontSize = 38.sp,
+                            fontWeight = FontWeight.Black,
+                            letterSpacing = (-0.6).sp,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    )
+                    Text(localized("Tu sesión está lista"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 item {
                     PlanOverviewCard(plan = plan)
@@ -1693,6 +1408,7 @@ private fun ProgressTab(
 }
 
 @Composable
+@OptIn(ExperimentalLayoutApi::class)
 private fun ProfileTab(
     database: GymTrackerDatabase,
     darkTheme: Boolean,
@@ -2404,7 +2120,7 @@ private fun ProfileTab(
             Card(modifier = Modifier.fillMaxWidth(), shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp)) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(localized("Apariencia"), fontWeight = FontWeight.SemiBold)
-                    Text(localized("El modo oscuro es el look por defecto. Puedes volver al claro cuando quieras."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(localized("El diseño se aplica en todas las pantallas y se guarda en tu teléfono."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilterChip(
                             selected = !darkTheme,
@@ -2432,15 +2148,22 @@ private fun ProfileTab(
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(localized("Diseño"), fontWeight = FontWeight.SemiBold)
                     Text(localized("Elige el look de la app. Se aplica en todas las pantallas y se guarda en tu teléfono."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        DesignTheme.values().forEach { d ->
-                            FilterChip(
-                                selected = designTheme == d,
-                                onClick = { onDesignChange(d) },
-                                label = { Text(localized(if (language == AppLanguage.ENGLISH) d.en else d.es)) }
-                            )
-                        }
-                    }
+                    FlowRow(
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                                            maxItemsInEachRow = 3
+                                        ) {
+                                            DesignTheme.values().forEach { d ->
+                                                FilterChip(
+                                                    selected = designTheme == d,
+                                                    onClick = { onDesignChange(d) },
+                                                    leadingIcon = {
+                                                        Box(Modifier.size(10.dp).clip(CircleShape).background(d.swatch))
+                                                    },
+                                                    label = { Text(localized(if (language == AppLanguage.ENGLISH) d.en else d.es)) }
+                                                )
+                                            }
+                                        }
                 }
             }
         }

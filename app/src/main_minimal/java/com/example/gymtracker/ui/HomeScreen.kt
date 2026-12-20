@@ -53,6 +53,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
@@ -249,14 +250,15 @@ private fun TonalInput(
     modifier: Modifier = Modifier,
     singleLine: Boolean = true,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
-    enabled: Boolean = true
+    enabled: Boolean = true,
+    containerColor: Color? = null
 ) {
     val colorScheme = MaterialTheme.colorScheme
     Column(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .background(colorScheme.surfaceContainer)
+            .background(containerColor ?: colorScheme.surfaceContainer)
             .padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 10.dp)
     ) {
         Text(
@@ -397,48 +399,46 @@ private fun VoiceEntryCard(
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Surface(
-                modifier = Modifier.size(40.dp),
-                shape = CircleShape,
-                color = scheme.primaryContainer
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.Default.Mic,
-                        contentDescription = null,
-                        tint = scheme.primary,
-                        modifier = Modifier.size(22.dp)
-                    )
-                }
-            }
-            Column(Modifier.weight(1f)) {
-                Text(
-                    text = localized("Entrenar por voz"),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = scheme.onSurface
-                )
-                Text(
-                    text = localized("Di el ejercicio, peso, reps y series"),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = scheme.onSurfaceVariant
-                )
-            }
-            if (showVideo) {
-                IconButton(onClick = onVideo) {
-                    Icon(
-                        imageVector = Icons.Default.PlayArrow,
-                        contentDescription = localized("Ver video: %s", videoLabel),
-                        tint = scheme.primary
-                    )
-                }
-            }
-            IconButton(onClick = onVoice) {
-                Icon(
-                    imageVector = Icons.Default.Mic,
-                    contentDescription = localized("Entrenar por voz"),
-                    tint = scheme.primary
-                )
-            }
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clickable(onClick = onVoice),
+                            shape = CircleShape,
+                            color = scheme.primaryContainer
+                        ) {
+                            Box(
+                                modifier = Modifier.fillMaxSize().padding(4.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Mic,
+                                    contentDescription = localized("Entrenar por voz"),
+                                    tint = scheme.primary,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+                        }
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                text = localized("Entrenar por voz"),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = scheme.onSurface
+                            )
+                            Text(
+                                text = localized("Di el ejercicio, peso, reps y series"),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = scheme.onSurfaceVariant
+                            )
+                        }
+                        if (showVideo) {
+                            IconButton(onClick = onVideo) {
+                                Icon(
+                                    imageVector = Icons.Default.PlayArrow,
+                                    contentDescription = localized("Ver video: %s", videoLabel),
+                                    tint = scheme.primary
+                                )
+                            }
+                        }
         }
     }
 }
@@ -1008,6 +1008,7 @@ private fun RoutinesTab(
     var selectedExerciseNames by remember { mutableStateOf(emptyList<String>()) }
     val machines by database.machineDao().getAllMachines().observeAsState(emptyList())
     var activeRoutine by remember { mutableStateOf<Pair<String, List<String>>?>(null) }
+    val routineSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var sessionRoutine by remember { mutableStateOf<Pair<String, List<String>>?>(null) }
     val exerciseCategories = listOf("Todas") + exerciseSeeds.map { it.category }.distinct()
     val visibleExercises = exerciseSeeds.filter { exercise ->
@@ -1156,28 +1157,82 @@ private fun RoutinesTab(
     }
 
     activeRoutine?.let { routine ->
-        AlertDialog(
-            onDismissRequest = { activeRoutine = null },
-            confirmButton = {
-                TextButton(onClick = { activeRoutine = null }) { Text(localized("Cerrar")) }
-            },
-            title = { Text(localized(routine.first)) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    routine.second.forEach { exerciseName ->
-                        val exercise = exerciseSeeds.firstOrNull { it.name == exerciseName }
+            ModalBottomSheet(
+                onDismissRequest = { activeRoutine = null },
+                sheetState = routineSheetState,
+                dragHandle = { BottomSheetDefaults.DragHandle() },
+                containerColor = MaterialTheme.colorScheme.surface,
+                tonalElevation = 0.dp
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 420.dp)
+                            .verticalScroll(rememberScrollState())
+                            .padding(horizontal = 20.dp, vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            if (exercise != null) {
-                                Image(painterResource(exercise.drawable), localized(exercise.name), modifier = Modifier.size(42.dp).clip(RoundedCornerShape(12.dp)), contentScale = ContentScale.Crop)
-                                Spacer(Modifier.width(8.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    text = localized(routine.first),
+                                    style = MaterialTheme.typography.headlineSmall,
+                                    fontFamily = RepDisplayFont,
+                                    fontWeight = FontWeight.Black,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = localized("%s ejercicios · 3 series cada uno", routine.second.size),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             }
-                            Text(localized("%s · 3 series", exerciseName))
+                            IconButton(onClick = { activeRoutine = null }) {
+                                Icon(Icons.Default.Close, contentDescription = localized("Cerrar"))
+                            }
+                        }
+                        HorizontalDivider()
+                        routine.second.forEach { exerciseName ->
+                            val exercise = exerciseSeeds.firstOrNull { it.name == exerciseName }
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                if (exercise != null) {
+                                    Image(
+                                        painterResource(exercise.drawable),
+                                        localized(exercise.name),
+                                        modifier = Modifier.size(42.dp).clip(RoundedCornerShape(12.dp)),
+                                        contentScale = ContentScale.Crop
+                                    )
+                                }
+                                Text(
+                                    text = localized("%s · 3 series", exerciseName),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                        }
+                    }
+                    HorizontalDivider()
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .navigationBarsPadding()
+                            .padding(horizontal = 16.dp, vertical = 12.dp)
+                    ) {
+                        FilledTonalButton(
+                            onClick = { activeRoutine = null },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.filledTonalButtonColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                contentColor = MaterialTheme.colorScheme.onSurface
+                            )
+                        ) {
+                            Text(localized("Cerrar"))
                         }
                     }
                 }
             }
-        )
-    }
+        }
 
     sessionRoutine?.let { routine ->
             RoutineSessionDialog(
@@ -2363,26 +2418,30 @@ private fun ProfileTab(
                     TonalInput(
                         value = name,
                         onValueChange = { name = it; dirty = true },
-                        label = localized("Nombre")
+                        label = localized("Nombre"),
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
                     )
                     Spacer(Modifier.height(8.dp))
                     TonalInput(
                         value = weight,
                         onValueChange = { weight = it; dirty = true },
-                        label = localized("Peso corporal kg")
+                        label = localized("Peso corporal kg"),
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
                     )
                     Spacer(Modifier.height(8.dp))
                     TonalInput(
                         value = height,
                         onValueChange = { height = it; dirty = true },
-                        label = localized("Altura cm")
+                        label = localized("Altura cm"),
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
                     )
                     Spacer(Modifier.height(8.dp))
                     TonalInput(
                         value = age,
                         onValueChange = { age = it; dirty = true },
                         label = localized("Edad (16+)"),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
                     )
                     Spacer(Modifier.height(8.dp))
                     Text(
@@ -3342,23 +3401,43 @@ private fun RoutineSessionDialog(
                             TextButton(onClick = { RestTimerService.stop(context) }) { Text(localized("Omitir")) }
                         }
                     } else {
-                        TextButton(onClick = { RestTimerService.start(context, restSeconds) }, contentPadding = PaddingValues(0.dp)) {
-                            Text(localized("Poner descanso de %s s", restSeconds))
+                        FilledTonalButton(
+                            onClick = { RestTimerService.start(context, restSeconds) },
+                            shape = RoundedCornerShape(50.dp),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                            colors = ButtonDefaults.filledTonalButtonColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                contentColor = MaterialTheme.colorScheme.onSurface
+                            )
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Icon(Icons.Default.Timer, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Text(localized("Poner descanso de %s s", restSeconds))
+                            }
                         }
                     }
 
                     if (group == null) {
-                        TextButton(
-                            onClick = onOpenProgress,
-                            contentPadding = PaddingValues(0.dp)
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(14.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            tonalElevation = 0.dp
                         ) {
-                            Text(
-                                localized("Sin grupo: crea una escuadra en Ranked para comparar."),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.primary,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
-                            )
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(Icons.Default.Info, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                                Text(
+                                    text = localized("Sin grupo: crea una escuadra en Ranked para comparar."),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                TextButton(onClick = onOpenProgress) { Text(localized("Ver Ranked")) }
+                            }
                         }
                     } else {
                         Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {

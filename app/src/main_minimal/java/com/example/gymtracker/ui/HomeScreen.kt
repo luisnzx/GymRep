@@ -236,6 +236,10 @@ private fun TonalButton(
 }
 
 @Composable
+private fun navContentColor(selected: Boolean): Color =
+    if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+
+@Composable
 fun HomeScreen(
     database: GymTrackerDatabase,
     userId: Long,
@@ -283,13 +287,22 @@ fun HomeScreen(
                     syncManager = syncManager
                 )
             } else {
+                val navItemColors = NavigationBarItemDefaults.colors(
+                    selectedIconColor = MaterialTheme.colorScheme.primary,
+                    selectedTextColor = MaterialTheme.colorScheme.primary,
+                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    indicatorColor = MaterialTheme.colorScheme.primaryContainer
+                )
                 Scaffold(bottomBar = {
                     NavigationBar {
-                        NavigationBarItem(selected = tab == 0, onClick = { tab = 0 }, icon = { Icon(Icons.Default.Home, null) }, label = { Text(localized("Inicio"), fontSize = 10.sp, maxLines = 1, softWrap = false) }, colors = NavigationBarItemDefaults.colors(indicatorColor = MaterialTheme.colorScheme.primaryContainer))
-                        NavigationBarItem(selected = tab == 1, onClick = { tab = 1 }, icon = { Icon(Icons.Default.FitnessCenter, null) }, label = { Text(localized("Ejercicios"), fontSize = 10.sp, maxLines = 1, softWrap = false) }, colors = NavigationBarItemDefaults.colors(indicatorColor = MaterialTheme.colorScheme.primaryContainer))
-                        NavigationBarItem(selected = tab == 2, onClick = { tab = 2 }, icon = { Icon(Icons.Default.CalendarMonth, null) }, label = { Text(localized("Rutinas"), fontSize = 10.sp, maxLines = 1, softWrap = false) }, colors = NavigationBarItemDefaults.colors(indicatorColor = MaterialTheme.colorScheme.primaryContainer))
-                        NavigationBarItem(selected = tab == 3, onClick = { tab = 3 }, icon = { Icon(Icons.Default.BarChart, null) }, label = { Text(localized("Progreso"), fontSize = 10.sp, maxLines = 1, softWrap = false) }, colors = NavigationBarItemDefaults.colors(indicatorColor = MaterialTheme.colorScheme.primaryContainer))
-                        NavigationBarItem(selected = tab == 4, onClick = { tab = 4 }, icon = { Icon(Icons.Default.Person, null) }, label = { Text(localized("Perfil"), fontSize = 10.sp, maxLines = 1, softWrap = false) }, colors = NavigationBarItemDefaults.colors(indicatorColor = MaterialTheme.colorScheme.primaryContainer))
+                        // Explicit tint/color alongside the item colors keeps labels legible
+                        // on the dark bar in both selected and unselected states.
+                        NavigationBarItem(selected = tab == 0, onClick = { tab = 0 }, icon = { Icon(Icons.Default.Home, null, tint = navContentColor(tab == 0)) }, label = { Text(localized("Inicio"), color = navContentColor(tab == 0), fontSize = 10.sp, maxLines = 1, softWrap = false) }, colors = navItemColors)
+                        NavigationBarItem(selected = tab == 1, onClick = { tab = 1 }, icon = { Icon(Icons.Default.FitnessCenter, null, tint = navContentColor(tab == 1)) }, label = { Text(localized("Ejercicios"), color = navContentColor(tab == 1), fontSize = 10.sp, maxLines = 1, softWrap = false) }, colors = navItemColors)
+                        NavigationBarItem(selected = tab == 2, onClick = { tab = 2 }, icon = { Icon(Icons.Default.CalendarMonth, null, tint = navContentColor(tab == 2)) }, label = { Text(localized("Rutinas"), color = navContentColor(tab == 2), fontSize = 10.sp, maxLines = 1, softWrap = false) }, colors = navItemColors)
+                        NavigationBarItem(selected = tab == 3, onClick = { tab = 3 }, icon = { Icon(Icons.Default.BarChart, null, tint = navContentColor(tab == 3)) }, label = { Text(localized("Progreso"), color = navContentColor(tab == 3), fontSize = 10.sp, maxLines = 1, softWrap = false) }, colors = navItemColors)
+                        NavigationBarItem(selected = tab == 4, onClick = { tab = 4 }, icon = { Icon(Icons.Default.Person, null, tint = navContentColor(tab == 4)) }, label = { Text(localized("Perfil"), color = navContentColor(tab == 4), fontSize = 10.sp, maxLines = 1, softWrap = false) }, colors = navItemColors)
                     }
                 }) { padding ->
                     Box(Modifier.fillMaxSize().padding(padding)) {
@@ -435,7 +448,7 @@ private fun HomeTab(
                                     colors = ButtonDefaults.textButtonColors(contentColor = androidx.compose.material3.MaterialTheme.colorScheme.onPrimary),
                                     contentPadding = PaddingValues(8.dp)
                                 ) {
-                                    Text(localized("Ver detalle"), style = androidx.compose.material3.MaterialTheme.typography.labelSmall)
+                                    Text(localized("Ver detalle"), style = androidx.compose.material3.MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
                                 }
                             }
                             Text(
@@ -447,9 +460,10 @@ private fun HomeTab(
                                                                     color = androidx.compose.material3.MaterialTheme.colorScheme.onPrimary
                                                                 )
                                                             )
-                                                            Text(
-                                                                localized(quickStartRoutine.second.joinToString(" · ")),
+                            Text(
+                                localized(quickStartRoutine.second.joinToString(" · ")),
                                 style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.Bold,
                                 color = androidx.compose.material3.MaterialTheme.colorScheme.onPrimary
                             )
                             Spacer(Modifier.height(6.dp))
@@ -459,7 +473,8 @@ private fun HomeTab(
                                     Text(
                                         localized("~%s min · 9 series", plan.sessionMinutes),
                                         color = androidx.compose.material3.MaterialTheme.colorScheme.onPrimary,
-                                        style = androidx.compose.material3.MaterialTheme.typography.bodySmall
+                                        style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                                        fontWeight = FontWeight.SemiBold
                                     )
                                 }
                             }
@@ -2095,7 +2110,7 @@ private fun ProfileTab(
                     } else {
                         Text(localized("Sin consentimiento de datos de salud. No se guardan ni se sincronizan peso, altura o edad."), style = MaterialTheme.typography.bodySmall)
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.Center) {
                         TextButton(onClick = { showRevokeDialog = true }, enabled = consentActive) { Text(localized("Retirar consentimiento")) }
                         TextButton(onClick = { openWebUrl(context, PRIVACY_POLICY_URL) }) { Text(localized("Política de privacidad")) }
                         TextButton(onClick = { showLicenses = true }) { Text(localized("Licencias")) }

@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -61,12 +62,11 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
@@ -217,6 +217,25 @@ private val exerciseSeeds = listOf(
 private val quickStartRoutine = "Torso completo" to listOf("Press de banca", "Jalón al pecho", "Press de hombros")
 
 @Composable
+private fun TonalButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    content: @Composable RowScope.() -> Unit
+) {
+    Button(
+        onClick = onClick,
+        modifier = modifier,
+        enabled = enabled,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+            contentColor = MaterialTheme.colorScheme.onSurface
+        ),
+        content = content
+    )
+}
+
+@Composable
 fun HomeScreen(
     database: GymTrackerDatabase,
     userId: Long,
@@ -266,11 +285,11 @@ fun HomeScreen(
             } else {
                 Scaffold(bottomBar = {
                     NavigationBar {
-                        NavigationBarItem(selected = tab == 0, onClick = { tab = 0 }, icon = { Icon(Icons.Default.Home, null) }, label = { Text(localized("Inicio"), fontSize = 10.sp, maxLines = 1, softWrap = false) })
-                        NavigationBarItem(selected = tab == 1, onClick = { tab = 1 }, icon = { Icon(Icons.Default.FitnessCenter, null) }, label = { Text(localized("Ejercicios"), fontSize = 10.sp, maxLines = 1, softWrap = false) })
-                        NavigationBarItem(selected = tab == 2, onClick = { tab = 2 }, icon = { Icon(Icons.Default.CalendarMonth, null) }, label = { Text(localized("Rutinas"), fontSize = 10.sp, maxLines = 1, softWrap = false) })
-                        NavigationBarItem(selected = tab == 3, onClick = { tab = 3 }, icon = { Icon(Icons.Default.BarChart, null) }, label = { Text(localized("Progreso"), fontSize = 10.sp, maxLines = 1, softWrap = false) })
-                        NavigationBarItem(selected = tab == 4, onClick = { tab = 4 }, icon = { Icon(Icons.Default.Person, null) }, label = { Text(localized("Perfil"), fontSize = 10.sp, maxLines = 1, softWrap = false) })
+                        NavigationBarItem(selected = tab == 0, onClick = { tab = 0 }, icon = { Icon(Icons.Default.Home, null) }, label = { Text(localized("Inicio"), fontSize = 10.sp, maxLines = 1, softWrap = false) }, colors = NavigationBarItemDefaults.colors(indicatorColor = MaterialTheme.colorScheme.primaryContainer))
+                        NavigationBarItem(selected = tab == 1, onClick = { tab = 1 }, icon = { Icon(Icons.Default.FitnessCenter, null) }, label = { Text(localized("Ejercicios"), fontSize = 10.sp, maxLines = 1, softWrap = false) }, colors = NavigationBarItemDefaults.colors(indicatorColor = MaterialTheme.colorScheme.primaryContainer))
+                        NavigationBarItem(selected = tab == 2, onClick = { tab = 2 }, icon = { Icon(Icons.Default.CalendarMonth, null) }, label = { Text(localized("Rutinas"), fontSize = 10.sp, maxLines = 1, softWrap = false) }, colors = NavigationBarItemDefaults.colors(indicatorColor = MaterialTheme.colorScheme.primaryContainer))
+                        NavigationBarItem(selected = tab == 3, onClick = { tab = 3 }, icon = { Icon(Icons.Default.BarChart, null) }, label = { Text(localized("Progreso"), fontSize = 10.sp, maxLines = 1, softWrap = false) }, colors = NavigationBarItemDefaults.colors(indicatorColor = MaterialTheme.colorScheme.primaryContainer))
+                        NavigationBarItem(selected = tab == 4, onClick = { tab = 4 }, icon = { Icon(Icons.Default.Person, null) }, label = { Text(localized("Perfil"), fontSize = 10.sp, maxLines = 1, softWrap = false) }, colors = NavigationBarItemDefaults.colors(indicatorColor = MaterialTheme.colorScheme.primaryContainer))
                     }
                 }) { padding ->
                     Box(Modifier.fillMaxSize().padding(padding)) {
@@ -373,7 +392,7 @@ private fun HomeTab(
             Box(Modifier.fillMaxSize()) {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(16.dp, 16.dp, 16.dp, 96.dp),
+                    contentPadding = PaddingValues(16.dp, 16.dp, 16.dp, 32.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                 item {
@@ -408,7 +427,7 @@ private fun HomeTab(
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(localized("SESION DE HOY"),
                                     style = androidx.compose.material3.MaterialTheme.typography.labelSmall,
-                                    color = androidx.compose.material3.MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f)
+                                    color = androidx.compose.material3.MaterialTheme.colorScheme.onPrimary
                                 )
                                 Spacer(Modifier.weight(1f))
                                 TextButton(
@@ -423,7 +442,7 @@ private fun HomeTab(
                                 localized(quickStartRoutine.first),
                                                                 style = TextStyle(
                                                                     fontFamily = RepDisplayFont,
-                                                                    fontSize = 34.sp,
+                                                                    fontSize = 30.sp,
                                                                     fontWeight = FontWeight.Black,
                                                                     color = androidx.compose.material3.MaterialTheme.colorScheme.onPrimary
                                                                 )
@@ -439,7 +458,7 @@ private fun HomeTab(
                                     Text(localized("Comenzar sesión"), color = androidx.compose.material3.MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.Bold)
                                     Text(
                                         localized("~%s min · 9 series", plan.sessionMinutes),
-                                        color = androidx.compose.material3.MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f),
+                                        color = androidx.compose.material3.MaterialTheme.colorScheme.onPrimary,
                                         style = androidx.compose.material3.MaterialTheme.typography.bodySmall
                                     )
                                 }
@@ -507,8 +526,8 @@ private fun HomeTab(
                 Image(
                     painterResource(exercise.drawable),
                     null,
-                    modifier = Modifier.size(56.dp),
-                    contentScale = ContentScale.Fit
+                    modifier = Modifier.size(56.dp).clip(RoundedCornerShape(12.dp)),
+                    contentScale = ContentScale.Crop
                 )
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
@@ -522,12 +541,6 @@ private fun HomeTab(
             }
         }
     }
-    ExtendedFloatingActionButton(
-        onClick = { quickRoutine = quickStartRoutine },
-        icon = { },
-        text = { Text(localized("Comenzar sesión")) },
-        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp)
-    )
 }
 
     quickRoutine?.let { routine ->
@@ -584,7 +597,7 @@ private fun ExercisesTab(
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             item {
-                Text(localized("Ejercicios"), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                Text(localized("Ejercicios"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             }
             item {
                 LazyRow(
@@ -601,8 +614,7 @@ private fun ExercisesTab(
                                 selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
                                 labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                 selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
-                            )
-                        )
+                            ), border = null)
                     }
                 }
             }
@@ -618,8 +630,8 @@ private fun ExercisesTab(
                     Image(
                         painterResource(exercise.drawable),
                         null,
-                        modifier = Modifier.size(56.dp),
-                        contentScale = ContentScale.Fit
+                        modifier = Modifier.size(56.dp).clip(RoundedCornerShape(12.dp)),
+                        contentScale = ContentScale.Crop
                     )
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
@@ -700,7 +712,7 @@ private fun RoutinesTab(
 
     LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
-            Text(localized("Mis rutinas"), style = androidx.compose.material3.MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+            Text(localized("Mis rutinas"), style = androidx.compose.material3.MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             Text(localized("Crea entrenamientos para tus días"), style = androidx.compose.material3.MaterialTheme.typography.bodyMedium, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(8.dp))
             Button(onClick = {
@@ -730,8 +742,8 @@ private fun RoutinesTab(
                                 Image(
                                     painterResource(exercise.drawable),
                                     localized(exercise.name),
-                                    modifier = Modifier.size(56.dp),
-                                    contentScale = ContentScale.Fit
+                                    modifier = Modifier.size(56.dp).clip(RoundedCornerShape(12.dp)),
+                                    contentScale = ContentScale.Crop
                                 )
                             }
                         }
@@ -742,7 +754,7 @@ private fun RoutinesTab(
                         }
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = { activeRoutine = routine }, modifier = Modifier.weight(1f)) {
+                        TonalButton(onClick = { activeRoutine = routine }, modifier = Modifier.weight(1f)) {
                             Text(localized("Ver rutina"))
                         }
                         Button(onClick = { sessionRoutine = routine }, modifier = Modifier.weight(1f)) {
@@ -772,8 +784,8 @@ private fun RoutinesTab(
                                     Image(
                                         painterResource(exercise.drawable),
                                         localized(exercise.name),
-                                        modifier = Modifier.size(56.dp),
-                                        contentScale = ContentScale.Fit
+                                        modifier = Modifier.size(56.dp).clip(RoundedCornerShape(12.dp)),
+                                        contentScale = ContentScale.Crop
                                     )
                                 }
                             }
@@ -784,7 +796,7 @@ private fun RoutinesTab(
                             }
                         }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(onClick = { activeRoutine = routine }, modifier = Modifier.weight(1f)) { Text(localized("Ver rutina")) }
+                            TonalButton(onClick = { activeRoutine = routine }, modifier = Modifier.weight(1f)) { Text(localized("Ver rutina")) }
                             Button(onClick = { sessionRoutine = routine }, modifier = Modifier.weight(1f)) { Text(localized("Empezar")) }
                         }
                         TextButton(onClick = {
@@ -822,15 +834,15 @@ private fun RoutinesTab(
                     OutlinedTextField(value = exerciseSearch, onValueChange = { exerciseSearch = it }, label = { Text(localized("Buscar ejercicio")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         items(exerciseCategories) { categoryName ->
-                            FilterChip(selected = exerciseCategory == categoryName, onClick = { exerciseCategory = categoryName }, label = { Text(categoryName) })
+                            FilterChip(selected = exerciseCategory == categoryName, onClick = { exerciseCategory = categoryName }, label = { Text(categoryName) }, border = null)
                         }
                     }
-                    Text("Seleccionados: ${selectedExerciseNames.size}", style = androidx.compose.material3.MaterialTheme.typography.labelLarge)
+                    Text(localized("Seleccionados: %s", selectedExerciseNames.size), style = androidx.compose.material3.MaterialTheme.typography.labelLarge)
                     LazyColumn(Modifier.heightIn(max = 300.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         items(visibleExercises) { exercise ->
                             val checked = exercise.name in selectedExerciseNames
                             Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Image(painterResource(exercise.drawable), localized(exercise.name), modifier = Modifier.size(48.dp).clip(RoundedCornerShape(7.dp)), contentScale = ContentScale.Fit)
+                                Image(painterResource(exercise.drawable), localized(exercise.name), modifier = Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)), contentScale = ContentScale.Crop)
                                 Spacer(Modifier.width(8.dp))
                                 Column(Modifier.weight(1f)) {
                                     Text(localized(exercise.name), fontWeight = FontWeight.Medium)
@@ -860,10 +872,10 @@ private fun RoutinesTab(
                         val exercise = exerciseSeeds.firstOrNull { it.name == exerciseName }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             if (exercise != null) {
-                                Image(painterResource(exercise.drawable), localized(exercise.name), modifier = Modifier.size(42.dp).clip(RoundedCornerShape(6.dp)), contentScale = ContentScale.Fit)
+                                Image(painterResource(exercise.drawable), localized(exercise.name), modifier = Modifier.size(42.dp).clip(RoundedCornerShape(12.dp)), contentScale = ContentScale.Crop)
                                 Spacer(Modifier.width(8.dp))
                             }
-                            Text("$exerciseName · 3 series")
+                            Text(localized("%s · 3 series", exerciseName))
                         }
                     }
                 }
@@ -1138,7 +1150,7 @@ private fun RankedTab(
 
     LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
-            Text(if (LocalAppLanguage.current == AppLanguage.ENGLISH) localized("Ranked") else "Posiciones", style = androidx.compose.material3.MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+            Text(localized("Posiciones"), style = androidx.compose.material3.MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
             Text(localized("Ligas, escuadras y marcas semanales"), style = androidx.compose.material3.MaterialTheme.typography.bodyMedium, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
         }
         item {
@@ -1168,7 +1180,7 @@ private fun RankedTab(
                             type = "text/plain"
                             putExtra(Intent.EXTRA_TEXT, localized("Mi rango semanal de GymTracker: %s", ownRankCode))
                         }
-                        context.startActivity(Intent.createChooser(sendIntent, "Compartir rango"))
+                        context.startActivity(Intent.createChooser(sendIntent, localized("Compartir rango")))
                     }, modifier = Modifier.fillMaxWidth()) { Text(localized("Compartir mi rango y máquinas")) }
                 }
             }
@@ -1176,12 +1188,12 @@ private fun RankedTab(
         item {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(localized("Mis grupos"), modifier = Modifier.weight(1f), style = androidx.compose.material3.MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                OutlinedButton(onClick = { groupNameInput = ""; showCreateGroup = true }) { Text(localized("Crear grupo")) }
+                TonalButton(onClick = { groupNameInput = ""; showCreateGroup = true }) { Text(localized("Crear grupo")) }
             }
             if (groups.isNotEmpty()) {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(groups) { group ->
-                        FilterChip(selected = group.id == selectedGroupId, onClick = { selectedGroupId = group.id }, label = { Text(group.name) })
+                        FilterChip(selected = group.id == selectedGroupId, onClick = { selectedGroupId = group.id }, label = { Text(group.name) }, border = null)
                     }
                 }
             }
@@ -1191,7 +1203,7 @@ private fun RankedTab(
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(selectedGroup.name, style = androidx.compose.material3.MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                        Text("${leaderboard.size} competidores · semana actual", style = androidx.compose.material3.MaterialTheme.typography.bodySmall, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(localized("%s competidores · semana actual", leaderboard.size), style = androidx.compose.material3.MaterialTheme.typography.bodySmall, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     TextButton(onClick = {
                         val invite = createGroupInviteCode(selectedGroup)
@@ -1217,7 +1229,7 @@ private fun RankedTab(
                                 persistGroups(updated)
                                 selectedGroupId = invite.id
                                 sharedCode = ""
-                                statusMessage = "Grupo ${invite.name} añadido. Importa los rangos de tus amigos para verlos."
+                                statusMessage = localized("Grupo %s añadido. Importa los rangos de tus amigos para verlos.", invite.name)
                             } else {
                                 val imported = parseRankCode(sharedCode)
                                 when {
@@ -1240,7 +1252,7 @@ private fun RankedTab(
                                                 .map(::createRankCode).toSet()
                                         ).apply()
                                         sharedCode = ""
-                                        statusMessage = "${imported.name} añadido a ${target.name}."
+                                        statusMessage = localized("%s añadido a %s.", imported.name, target.name)
                                     }
                                 }
                             }
@@ -1249,7 +1261,7 @@ private fun RankedTab(
                     }
                 }
             }
-            item { Text("Clasificación · ${selectedGroup.name}", style = androidx.compose.material3.MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) }
+            item { Text(localized("Clasificación · %s", selectedGroup.name), style = androidx.compose.material3.MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) }
             items(leaderboard) { entry ->
                 val tier = tierFor(entry.score)
                 Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
@@ -1373,7 +1385,7 @@ private fun ProgressTab(
                     color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 TextButton(onClick = { showRanked = true }) {
-                    Text(if (LocalAppLanguage.current == AppLanguage.ENGLISH) "Ranked" else "Posiciones")
+                    Text(localized("Posiciones"))
                 }
             }
         }
@@ -1393,7 +1405,7 @@ private fun ProgressTab(
                 Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(localized("VOLUMEN TOTAL"),
                         style = androidx.compose.material3.MaterialTheme.typography.labelSmall,
-                        color = androidx.compose.material3.MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f)
+                        color = androidx.compose.material3.MaterialTheme.colorScheme.onPrimary
                     )
                     Text(
                         formatKg(totalVolume),
@@ -1403,7 +1415,7 @@ private fun ProgressTab(
                     )
                     Text(localized("peso × repeticiones × series de todos tus registros"),
                         style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
-                        color = androidx.compose.material3.MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f)
+                        color = androidx.compose.material3.MaterialTheme.colorScheme.onPrimary
                     )
                 }
             }
@@ -1466,8 +1478,7 @@ private fun ProgressTab(
                             FilterChip(
                                 selected = id == selectedId,
                                 onClick = { selectedId = id },
-                                label = { Text(localized(machineNames[id] ?: localized("Ejercicio")), maxLines = 1, softWrap = false) }
-                            )
+                                label = { Text(localized(machineNames[id] ?: localized("Ejercicio")), maxLines = 1, softWrap = false) }, border = null)
                         }
                     }
                     Text(selectedName, style = androidx.compose.material3.MaterialTheme.typography.bodySmall, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
@@ -1480,8 +1491,7 @@ private fun ProgressTab(
                                 FilterChip(
                                     selected = windowDays == days,
                                     onClick = { windowDays = days; tappedIndex = -1 },
-                                    label = { Text(label) }
-                                )
+                                    label = { Text(label) }, border = null)
                             }
                         }
                         Text(localized("Mejor peso por día"), style = androidx.compose.material3.MaterialTheme.typography.labelSmall, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
@@ -1947,41 +1957,34 @@ private fun ProfileTab(
                         FilterChip(
                             selected = sex == "male",
                             onClick = { sex = "male"; dirty = true },
-                            label = { Text(localized("Hombre")) }
-                        )
+                            label = { Text(localized("Hombre")) }, border = null)
                         FilterChip(
                             selected = sex == "female",
                             onClick = { sex = "female"; dirty = true },
-                            label = { Text(localized("Mujer")) }
-                        )
+                            label = { Text(localized("Mujer")) }, border = null)
                         FilterChip(
                             selected = sex == "other",
                             onClick = { sex = "other"; dirty = true },
-                            label = { Text(localized("Otro")) }
-                        )
+                            label = { Text(localized("Otro")) }, border = null)
                     }
                     Text(localized("Actividad diaria"), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Medium)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilterChip(
                             selected = activity == "sedentary",
                             onClick = { activity = "sedentary"; dirty = true },
-                            label = { Text(localized("Sedentaria")) }
-                        )
+                            label = { Text(localized("Sedentaria")) }, border = null)
                         FilterChip(
                             selected = activity == "light",
                             onClick = { activity = "light"; dirty = true },
-                            label = { Text(localized("Ligera")) }
-                        )
+                            label = { Text(localized("Ligera")) }, border = null)
                         FilterChip(
                             selected = activity == "moderate",
                             onClick = { activity = "moderate"; dirty = true },
-                            label = { Text(localized("Moderada")) }
-                        )
+                            label = { Text(localized("Moderada")) }, border = null)
                         FilterChip(
                             selected = activity == "active",
                             onClick = { activity = "active"; dirty = true },
-                            label = { Text(localized("Activa")) }
-                        )
+                            label = { Text(localized("Activa")) }, border = null)
                     }
                     Spacer(Modifier.height(8.dp))
                     OutlinedTextField(value = goal, onValueChange = { goal = it; dirty = true }, label = { Text(localized("Objetivo")) }, modifier = Modifier.fillMaxWidth())
@@ -2019,15 +2022,15 @@ private fun ProfileTab(
                         val estimates = HealthMath.estimates(current)
                         val fmt = NumberFormat.getIntegerInstance(Locale("es", "ES"))
                         Text(
-                            estimates.bmi?.let { "IMC: %.1f".format(it) } ?: localized("Añade peso y altura para ver el IMC."),
+                            estimates.bmi?.let { localized("IMC: %s", String.format(if (LocalAppLanguage.current == AppLanguage.ENGLISH) Locale.ENGLISH else Locale("es", "ES"), "%.1f", it)) } ?: localized("Añade peso y altura para ver el IMC."),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold
                         )
                         if (estimates.tdee != null) {
-                            Text("Gasto estimado: ${fmt.format(estimates.tdee)} kcal/día")
-                            Text("Objetivo: ${fmt.format(estimates.target ?: 0.0)} kcal/día")
+                            Text(localized("Gasto estimado: %s kcal/día", fmt.format(estimates.tdee)))
+                            Text(localized("Objetivo: %s kcal/día", fmt.format(estimates.target ?: 0.0)))
                             Text(
-                                "Proteína: ${fmt.format(estimates.proteinMin ?: 0.0)}–${fmt.format(estimates.proteinMax ?: 0.0)} g/día"
+                                localized("Proteína: %s–%s g/día", fmt.format(estimates.proteinMin ?: 0.0), fmt.format(estimates.proteinMax ?: 0.0))
                             )
                             Text(localized("Estimación con Mifflin-St Jeor y tu actividad; no es consejo médico."),
                                 style = MaterialTheme.typography.bodySmall,
@@ -2056,9 +2059,9 @@ private fun ProfileTab(
                             healthState is HealthState.Ready -> {
                                 val today = healthDays.lastOrNull()
                                 val weekSteps = healthDays.sumOf { it.steps }
-                                Text("Hoy: ${fmt.format(today?.steps ?: 0L)} pasos · 7 días: ${fmt.format(weekSteps)}")
+                                Text(localized("Hoy: %s pasos · 7 días: %s", fmt.format(today?.steps ?: 0L), fmt.format(weekSteps)))
                                 Text(
-                                    "Caminata estimada: ${fmt.format(HealthConnectManager.walkingCalories(weekSteps, current.weightKg).toLong())} kcal",
+                                    localized("Caminata estimada: %s kcal", fmt.format(HealthConnectManager.walkingCalories(weekSteps, current.weightKg).toLong())),
                                     fontWeight = FontWeight.SemiBold
                                 )
                                 StepsBars(healthDays)
@@ -2067,7 +2070,7 @@ private fun ProfileTab(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-                            else -> Text(healthMessage.ifBlank { "No se pudo leer Health Connect." }, style = MaterialTheme.typography.bodySmall)
+                            else -> Text(healthMessage.ifBlank { localized("No se pudo leer Health Connect.") }, style = MaterialTheme.typography.bodySmall)
                         }
                     }
                     Text(localized("Peso, altura, edad, sexo y actividad son datos de salud. Se guardan con tu consentimiento y puedes retirarlo cuando quieras."),
@@ -2088,7 +2091,7 @@ private fun ProfileTab(
                     if (consentActive) {
                         val consentAt = user?.healthConsentAt ?: 0L
                         val consentText = if (consentAt > 0) SimpleDateFormat("d MMMM yyyy", Locale("es", "ES")).format(Date(consentAt)) else "—"
-                        Text("Consentimiento activo desde $consentText.", style = MaterialTheme.typography.bodySmall)
+                        Text(localized("Consentimiento activo desde %s.", consentText), style = MaterialTheme.typography.bodySmall)
                     } else {
                         Text(localized("Sin consentimiento de datos de salud. No se guardan ni se sincronizan peso, altura o edad."), style = MaterialTheme.typography.bodySmall)
                     }
@@ -2110,7 +2113,7 @@ private fun ProfileTab(
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = { exportLauncher.launch("gymtracker-backup-${SimpleDateFormat("yyyyMMdd", Locale.US).format(Date())}.csv") }) { Text(localized("Exportar CSV")) }
-                        OutlinedButton(onClick = { importLauncher.launch(arrayOf("text/csv")) }) { Text(localized("Importar CSV")) }
+                        TonalButton(onClick = { importLauncher.launch(arrayOf("text/csv")) }) { Text(localized("Importar CSV")) }
                     }
                     Spacer(Modifier.height(4.dp))
                     Text(localized("Copia completa (JSON)"), fontWeight = FontWeight.SemiBold)
@@ -2119,7 +2122,7 @@ private fun ProfileTab(
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = { exportJsonLauncher.launch("gymtracker-backup-${SimpleDateFormat("yyyyMMdd", Locale.US).format(Date())}.json") }) { Text(localized("Exportar JSON")) }
-                        OutlinedButton(onClick = { importJsonLauncher.launch(arrayOf("application/json")) }) { Text(localized("Importar JSON")) }
+                        TonalButton(onClick = { importJsonLauncher.launch(arrayOf("application/json")) }) { Text(localized("Importar JSON")) }
                     }
                     if (backupMessage.isNotEmpty()) {
                         Text(backupMessage, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
@@ -2261,16 +2264,14 @@ private fun ProfileTab(
                                 onThemeChange(false)
                                 prefs.edit().putBoolean("dark_theme", false).apply()
                             },
-                            label = { Text(localized("Claro")) }
-                        )
+                            label = { Text(localized("Claro")) }, border = null)
                         FilterChip(
                             selected = darkTheme,
                             onClick = {
                                 onThemeChange(true)
                                 prefs.edit().putBoolean("dark_theme", true).apply()
                             },
-                            label = { Text(localized("Oscuro")) }
-                        )
+                            label = { Text(localized("Oscuro")) }, border = null)
                     }
                 }
             }
@@ -2293,8 +2294,7 @@ private fun ProfileTab(
                                                     leadingIcon = {
                                                         Box(Modifier.size(10.dp).clip(CircleShape).background(d.swatch))
                                                     },
-                                                    label = { Text(localized(if (language == AppLanguage.ENGLISH) d.en else d.es)) }
-                                                )
+                                                    label = { Text(localized(if (language == AppLanguage.ENGLISH) d.en else d.es)) }, border = null)
                                             }
                                         }
                 }
@@ -2313,16 +2313,14 @@ private fun ProfileTab(
                                 onLanguageChange(AppLanguage.SPANISH)
                                 prefs.edit().putString("app_language", "es").apply()
                             },
-                            label = { Text(localized("Español")) }
-                        )
+                            label = { Text(localized("Español")) }, border = null)
                         FilterChip(
                             selected = language == AppLanguage.ENGLISH,
                             onClick = {
                                 onLanguageChange(AppLanguage.ENGLISH)
                                 prefs.edit().putString("app_language", "en").apply()
                             },
-                            label = { Text(localized("English")) }
-                        )
+                            label = { Text(localized("English")) }, border = null)
                     }
                 }
             }
@@ -2876,7 +2874,7 @@ private fun RoutineSessionDialog(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             val plan = TrainingMath.platePlan(enteredWeight)
-                            Text("Discos: ${plan.summary}", style = MaterialTheme.typography.bodySmall)
+                            Text(localized("Discos: %s", plan.summary), style = MaterialTheme.typography.bodySmall)
                             val ramp = TrainingMath.warmUpRamp(enteredWeight)
                             if (ramp.isNotEmpty()) {
                                 Text(localized("Calentamiento: ") + ramp.joinToString(" · ") { "${it.first} kg × ${it.second}" },
@@ -2886,7 +2884,7 @@ private fun RoutineSessionDialog(
                             val suggestion = TrainingMath.suggestNextWeight(enteredWeight, currentReps.first().toIntOrNull() ?: 0)
                             Text(
                                 if (suggestion != null) localized("Sugerencia: subir a %s kg", suggestion)
-                                else "Sube cuando llegues a ${TrainingMath.DEFAULT_TOP_REPS} reps",
+                                else localized("Sube cuando llegues a %s reps", TrainingMath.DEFAULT_TOP_REPS),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = if (suggestion != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -2895,12 +2893,12 @@ private fun RoutineSessionDialog(
 
                     if (restRemaining != null) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("Descanso: ${TrainingMath.formatDuration(restRemaining ?: 0)}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                            Text(localized("Descanso: %s", TrainingMath.formatDuration(restRemaining ?: 0)), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                             TextButton(onClick = { RestTimerService.stop(context) }) { Text(localized("Omitir")) }
                         }
                     } else {
                         TextButton(onClick = { RestTimerService.start(context, restSeconds) }, contentPadding = PaddingValues(0.dp)) {
-                            Text("Poner descanso de ${restSeconds} s")
+                            Text(localized("Poner descanso de %s s", restSeconds))
                         }
                     }
 

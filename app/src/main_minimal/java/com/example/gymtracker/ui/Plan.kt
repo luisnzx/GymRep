@@ -98,9 +98,10 @@ data class UserPlan(
 fun suggestedSplit(days: Int): String = when (days) {
     2 -> "Full body · 2 días"
     3 -> "Torso / Pierna / Full body"
-    4 -> "Push / Pull / Legs / Full body"
-    5 -> "Push / Pull / Legs / Push / Pull"
-    else -> "Push / Pull / Legs / Push / Pull / Legs"
+    4 -> "Empujar / Tirar / Piernas / Full body"
+    5 -> "Empujar / Tirar / Piernas / Empujar / Tirar"
+    6 -> "Empujar / Tirar / Piernas / Empujar / Tirar / Piernas"
+    else -> "Empujar / Tirar / Piernas / Empujar / Tirar / Piernas / Empujar / Tirar"
 }
 
 fun planFocus(plan: UserPlan): String = when (plan.goal) {
@@ -127,8 +128,7 @@ fun PlanOverviewCard(
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        color = MaterialTheme.colorScheme.surfaceContainerLow
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {

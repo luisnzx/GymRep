@@ -515,4 +515,13 @@ internal val EnglishStrings: Map<String, String> = mapOf(
   "%s RP · mejor %s kg" to "%s RP · best %s kg",
   "%s · #%d de %d · mejor %s kg" to "%s · #%d of %d · best %s kg",
   "Grupo: %s" to "Group: %s",
+  "Editar foto" to "Edit photo",
+  "Quitar foto" to "Remove photo",
+  "Foto de perfil" to "Profile photo",
+  "Foto de perfil actualizada." to "Profile photo updated.",
+  "Foto de perfil eliminada." to "Profile photo removed.",
+  "No se pudo actualizar la foto: %s" to "Could not update profile photo: %s",
+  "No se pudo quitar la foto: %s" to "Could not remove profile photo: %s",
+  "La selección no es una imagen." to "The selection is not an image.",
+  "No se pudo leer la imagen" to "Could not read the image",
 )

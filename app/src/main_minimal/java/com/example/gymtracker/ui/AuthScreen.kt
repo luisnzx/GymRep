@@ -37,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
+import android.util.Base64
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.credentials.CredentialManager
@@ -52,27 +53,51 @@ import com.example.gymtracker.database.GymTrackerDatabase
 import com.example.gymtracker.entities.UserEntity
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
-import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.auth.GoogleAuthProvider
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.tasks.await
+import org.json.JSONObject
 
 @Suppress("CredentialManagerSignInWithGoogle") // the flow already uses GoogleIdTokenCredential for the ID token
+private data class GoogleProfile(
+    val id: String,
+    val name: String?,
+    val email: String,
+    val pictureUrl: String?
+)
+
+private fun decodeGoogleIdToken(idToken: String): GoogleProfile {
+    val parts = idToken.split('.')
+    if (parts.size != 3) throw AuthException("Token de Google inválido.")
+    val payload = parts[1]
+    val base64 = payload.replace('-', '+').replace('_', '/')
+    val padded = base64.padEnd(base64.length + (4 - base64.length % 4) % 4, '=')
+    val json = String(Base64.decode(padded, Base64.DEFAULT), Charsets.UTF_8)
+    val token = JSONObject(json)
+    val email = token.optString("email").trim()
+    if (email.isEmpty()) throw AuthException("La cuenta de Google no tiene correo.")
+    val id = token.optString("sub").trim()
+    if (id.isEmpty()) throw AuthException("El token de Google no tiene identificador.")
+    return GoogleProfile(
+        id = id,
+        name = token.optString("name").trim().takeIf { it.length >= 2 },
+        email = email,
+        pictureUrl = token.optString("picture").trim().takeIf { it.isNotBlank() }
+    )
+}
+
 private suspend fun signInWithGoogleId(
     context: Context,
     credentialManager: CredentialManager,
-    firebaseAuth: FirebaseAuth,
     webClientId: String
-): com.google.firebase.auth.FirebaseUser {
+): GoogleProfile {
     if (webClientId.isBlank()) {
         throw AuthException("Falta configurar el web client ID de Google. Habilita Google en Firebase y descarga google-services.json actualizado.")
     }
     // false para que aparezca la cuenta aunque no se haya usado antes en la app.
-        // Con true solo se ofrecen cuentas Google ya usadas; útil después del primer inicio.
-        val googleIdOption = GetGoogleIdOption.Builder()
-            .setServerClientId(webClientId)
-            .setFilterByAuthorizedAccounts(false)
-            .build()
+    // Con true solo se ofrecen cuentas Google ya usadas; útil después del primer inicio.
+    val googleIdOption = GetGoogleIdOption.Builder()
+        .setServerClientId(webClientId)
+        .setFilterByAuthorizedAccounts(false)
+        .build()
     val request = GetCredentialRequest.Builder().addCredentialOption(googleIdOption).build()
     val result = try {
         credentialManager.getCredential(context = context, request = request)
@@ -86,9 +111,9 @@ private suspend fun signInWithGoogleId(
         throw AuthException("La credencial no es de Google.")
     }
     val googleIdTokenCredential = GoogleIdTokenCredential.createFrom(credential.data)
-    val firebaseCredential = GoogleAuthProvider.getCredential(googleIdTokenCredential.idToken, null)
-    val signInResult = firebaseAuth.signInWithCredential(firebaseCredential).await()
-    return signInResult.user ?: throw AuthException("Firebase no devolvió el usuario.")
+    // No se crea ningún usuario en Firebase Auth: la identidad y la foto se
+    // leen del ID token y la cuenta se gestiona en la base de datos local.
+    return decodeGoogleIdToken(googleIdTokenCredential.idToken)
 }
 
 @Composable
@@ -103,8 +128,7 @@ fun AuthScreen(
     val english = LocalAppLanguage.current == AppLanguage.ENGLISH
     val scope = rememberCoroutineScope()
     val authManager = remember(database) { AuthManager(database) }
-    val firebaseAuth = remember { FirebaseAuth.getInstance() }
-    val credentialManager = remember(context) { CredentialManager.create(context) }
+        val credentialManager = remember(context) { CredentialManager.create(context) }
     val webClientId = BuildConfig.DEFAULT_WEB_CLIENT_ID
 
     var isRegister by remember { mutableStateOf(false) }
@@ -120,22 +144,18 @@ fun AuthScreen(
             loading = true
             error = null
             try {
-                val firebaseUser = signInWithGoogleId(
-                    context = context,
-                    credentialManager = credentialManager,
-                    firebaseAuth = firebaseAuth,
-                    webClientId = webClientId
-                )
-                val userEmail = firebaseUser.email
-                if (userEmail.isNullOrBlank()) {
-                    throw AuthException("La cuenta de Google no tiene correo.")
-                }
-                val user = authManager.loginOrRegisterGoogle(
-                    userEmail,
-                    firebaseUser.displayName,
-                    firebaseUser.uid
-                )
-                onAuthenticated(user)
+                val profile = signInWithGoogleId(
+                                    context = context,
+                                    credentialManager = credentialManager,
+                                    webClientId = webClientId
+                                )
+                                val user = authManager.loginOrRegisterGoogle(
+                                    profile.email,
+                                    profile.name,
+                                    profile.id,
+                                    profile.pictureUrl
+                                )
+                                onAuthenticated(user)
             } catch (e: GetCredentialException) {
                 error = e.message ?: "No se pudo iniciar sesión con Google."
             } catch (e: AuthException) {

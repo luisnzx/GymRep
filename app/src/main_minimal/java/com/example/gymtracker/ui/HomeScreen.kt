@@ -4,6 +4,9 @@ import com.example.gymtracker.ui.theme.GymAppTheme
 import com.example.gymtracker.ui.theme.RepDisplayFont
 import com.example.gymtracker.ui.theme.RepMonoFont
 
+import coil.compose.AsyncImage
+import java.io.File
+
 import android.content.Intent
 import android.content.Context
 import android.net.Uri
@@ -46,6 +49,7 @@ import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Mic
@@ -1705,6 +1709,64 @@ private fun ProfileTab(
         }
     }
 
+    val photoLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            saving = true
+            try {
+                val current = database.userDao().getUserById(userId) ?: error("Sin perfil")
+                val mime = context.contentResolver.getType(uri)
+                if (mime == null || !mime.startsWith("image/")) error("La selección no es una imagen.")
+                val dir = File(context.filesDir, "avatars").apply { mkdirs() }
+                val ext = when (mime) {
+                    "image/png" -> "png"
+                    "image/webp" -> "webp"
+                    "image/gif" -> "gif"
+                    else -> "jpg"
+                }
+                val file = File(dir, "avatar_$userId.$ext")
+                context.contentResolver.openInputStream(uri)?.use { input ->
+                    file.outputStream().use { output -> input.copyTo(output) }
+                } ?: error("No se pudo leer la imagen")
+                val oldAvatar = current.avatarUrl
+                val updated = current.copy(avatarUrl = file.absolutePath)
+                database.userDao().updateUser(updated)
+                if (oldAvatar != null && oldAvatar != file.absolutePath &&
+                    !oldAvatar.startsWith("http://") && !oldAvatar.startsWith("https://")
+                ) {
+                    runCatching { File(oldAvatar).delete() }
+                }
+                user = updated
+                dirty = false
+                message = localized("Foto de perfil actualizada.")
+            } catch (e: Exception) {
+                message = "No se pudo actualizar la foto: ${e.message}"
+            } finally {
+                saving = false
+            }
+        }
+    }
+
+    fun clearAvatar() {
+        val current = user ?: return
+        scope.launch {
+            saving = true
+            try {
+                val updated = current.copy(avatarUrl = null)
+                database.userDao().updateUser(updated)
+                user = updated
+                dirty = false
+                message = localized("Foto de perfil eliminada.")
+            } catch (e: Exception) {
+                message = "No se pudo quitar la foto: ${e.message}"
+            } finally {
+                saving = false
+            }
+        }
+    }
+
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(BackupCsv.MIME)) { uri ->
         if (uri == null) {
             backupMessage = "Exportación cancelada."
@@ -1943,7 +2005,30 @@ private fun ProfileTab(
         item {
             Card(modifier = Modifier.fillMaxWidth(), shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp)) {
                 Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Image(painterResource(R.drawable.profile_reference), null, modifier = Modifier.size(120.dp).clip(CircleShape), contentScale = ContentScale.Crop)
+                    val avatarUrl = user?.avatarUrl
+                    val avatarModel = remember(avatarUrl) {
+                        when {
+                            avatarUrl == null -> null
+                            avatarUrl.startsWith("http://") || avatarUrl.startsWith("https://") -> avatarUrl
+                            File(avatarUrl).exists() -> File(avatarUrl)
+                            else -> null
+                        }
+                    }
+                    if (avatarModel != null) {
+                        AsyncImage(
+                            model = avatarModel,
+                            contentDescription = localized("Foto de perfil"),
+                            modifier = Modifier.size(120.dp).clip(CircleShape),
+                            contentScale = ContentScale.Crop
+                        )
+                    } else {
+                        Box(
+                            modifier = Modifier.size(120.dp).clip(CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Default.Edit, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
                     Spacer(Modifier.height(12.dp))
                     Text(localized("Hola, %s", user?.name ?: userName), style = androidx.compose.material3.MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     Text(
@@ -1952,6 +2037,13 @@ private fun ProfileTab(
                         color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(user?.email ?: "", style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
+                    Spacer(Modifier.height(4.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        TextButton(onClick = { photoLauncher.launch(arrayOf("image/*")) }) { Text(localized("Editar foto")) }
+                        if (avatarModel != null) {
+                            TextButton(onClick = { clearAvatar() }) { Text(localized("Quitar foto")) }
+                        }
+                    }
                     Spacer(Modifier.height(8.dp))
                     OutlinedTextField(value = name, onValueChange = { name = it; dirty = true }, label = { Text(localized("Nombre")) }, modifier = Modifier.fillMaxWidth())
                     Spacer(Modifier.height(8.dp))

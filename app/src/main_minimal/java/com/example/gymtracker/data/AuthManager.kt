@@ -47,42 +47,55 @@ class AuthManager(private val database: GymTrackerDatabase) {
         return user
     }
 
-    suspend fun loginOrRegisterGoogle(
-            email: String,
-            displayName: String?,
-            googleId: String,
-            avatarUrl: String?
-        ): UserEntity {
-            val normalized = email.trim().lowercase()
-            val existing = dao.getUserByEmail(normalized) ?: dao.getUserByGoogleId(googleId)
-            if (existing != null) {
-                // Link an existing local/Google record to the Google ID instead of
-                // creating a second account or leaving the provider/ID unlinked.
-                // Google users get the profile picture from their account (or none
-                // if the account has no picture); the field stays editable.
-                if (existing.provider != "google" || existing.googleId != googleId || existing.avatarUrl != avatarUrl) {
-                    val linked = existing.copy(provider = "google", googleId = googleId, avatarUrl = avatarUrl)
-                    dao.updateUser(linked)
-                    return linked
-                }
-                return existing
-            }
+    suspend fun findUserByEmail(email: String): UserEntity? =
+        dao.getUserByEmail(email.trim().lowercase())
 
-            val fallbackName = normalized.substringBefore('@').ifBlank { "Usuario" }
-            val cleanName = displayName?.trim()?.takeIf { it.length >= 2 } ?: fallbackName
-            val user = UserEntity(
-                email = normalized,
-                name = cleanName,
-                phone = null,
-                avatarUrl = avatarUrl,
-                passwordHash = "",
-                provider = "google",
-                googleId = googleId,
-                createdAt = System.currentTimeMillis()
-            )
-            val id = dao.insertUser(user)
-            return user.copy(id = id)
+    suspend fun loginOrRegisterGoogle(
+        email: String,
+        displayName: String?,
+        googleId: String,
+        avatarUrl: String?,
+        firebaseUid: String? = null
+    ): UserEntity {
+        val normalized = email.trim().lowercase()
+        val existing = dao.getUserByEmail(normalized) ?: dao.getUserByGoogleId(googleId)
+        if (existing != null) {
+            // Link an existing local/Google record to the Google ID instead of
+            // creating a second account or leaving the provider/ID unlinked.
+            // Google users get the profile picture from their account (or none
+            // if the account has no picture); the field stays editable.
+            val linkedFirebaseUid = firebaseUid ?: existing.firebaseUid
+            if (existing.provider != "google" || existing.googleId != googleId ||
+                existing.avatarUrl != avatarUrl || existing.firebaseUid != linkedFirebaseUid
+            ) {
+                val linked = existing.copy(
+                    provider = "google",
+                    googleId = googleId,
+                    avatarUrl = avatarUrl,
+                    firebaseUid = linkedFirebaseUid
+                )
+                dao.updateUser(linked)
+                return linked
+            }
+            return existing
         }
+
+        val fallbackName = normalized.substringBefore('@').ifBlank { "Usuario" }
+        val cleanName = displayName?.trim()?.takeIf { it.length >= 2 } ?: fallbackName
+        val user = UserEntity(
+            email = normalized,
+            name = cleanName,
+            phone = null,
+            avatarUrl = avatarUrl,
+            passwordHash = "",
+            provider = "google",
+            googleId = googleId,
+            firebaseUid = firebaseUid,
+            createdAt = System.currentTimeMillis()
+        )
+        val id = dao.insertUser(user)
+        return user.copy(id = id)
+    }
 
     private fun hashPassword(password: String): String {
         val salt = ByteArray(16).also { SecureRandom().nextBytes(it) }

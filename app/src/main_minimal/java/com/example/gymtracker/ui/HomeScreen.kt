@@ -2242,12 +2242,19 @@ private fun ProfileTab(
             Card(modifier = Modifier.fillMaxWidth(), shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp)) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(localized("Sincronización"), fontWeight = FontWeight.SemiBold)
+                    val syncText = when {
+                        syncManager.isAvailable() ->
+                            localized("Tu cuenta de Google sincroniza tus series y perfil con Firebase.")
+                        user?.let { it.provider == "google" && it.firebaseUid == null } == true ->
+                            localized("Tu cuenta de Google no tiene una cuenta de Firebase existente. Para no crear usuarios, la sincronización está desactivada y tus datos son locales.")
+                        else ->
+                            localized("La sincronización requiere una sesión de Firebase válida. Tu cuenta de correo sigue siendo local.")
+                    }
                     Text(
-                                            if (syncManager.isAvailable()) localized("Tu cuenta de Google sincroniza tus series y perfil con Firebase.")
-                                            else localized("La sincronización usa Firebase y requiere cuenta de Google. Tu cuenta de correo sigue siendo local."),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
+                        syncText,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                     if (!consentActive && hasHealthData) {
                         Text(localized("Tienes datos de salud sin consentimiento: la sincronización no los publicará. Acepta el consentimiento para incluirlos."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
                     }
@@ -2262,7 +2269,7 @@ private fun ProfileTab(
                         onClick = {
                             scope.launch {
                                 if (!syncManager.isAvailable()) {
-                                    syncMessage = localized("La sincronización requiere iniciar sesión con Google.")
+                                    syncMessage = localized("La sincronización requiere una sesión de Firebase válida.")
                                     return@launch
                                 }
                                 syncing = true

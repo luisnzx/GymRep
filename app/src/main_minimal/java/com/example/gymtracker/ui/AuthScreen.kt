@@ -38,6 +38,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import android.util.Base64
+import android.widget.Toast
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.credentials.CredentialManager
@@ -53,7 +54,10 @@ import com.example.gymtracker.database.GymTrackerDatabase
 import com.example.gymtracker.entities.UserEntity
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.GoogleAuthProvider
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.tasks.await
 import org.json.JSONObject
 
 @Suppress("CredentialManagerSignInWithGoogle") // the flow already uses GoogleIdTokenCredential for the ID token
@@ -61,7 +65,8 @@ private data class GoogleProfile(
     val id: String,
     val name: String?,
     val email: String,
-    val pictureUrl: String?
+    val pictureUrl: String?,
+    val idToken: String
 )
 
 private fun decodeGoogleIdToken(idToken: String): GoogleProfile {
@@ -80,7 +85,8 @@ private fun decodeGoogleIdToken(idToken: String): GoogleProfile {
         id = id,
         name = token.optString("name").trim().takeIf { it.length >= 2 },
         email = email,
-        pictureUrl = token.optString("picture").trim().takeIf { it.isNotBlank() }
+        pictureUrl = token.optString("picture").trim().takeIf { it.isNotBlank() },
+        idToken = idToken
     )
 }
 
@@ -145,17 +151,61 @@ fun AuthScreen(
             error = null
             try {
                 val profile = signInWithGoogleId(
-                                    context = context,
-                                    credentialManager = credentialManager,
-                                    webClientId = webClientId
-                                )
-                                val user = authManager.loginOrRegisterGoogle(
-                                    profile.email,
-                                    profile.name,
-                                    profile.id,
-                                    profile.pictureUrl
-                                )
-                                onAuthenticated(user)
+                    context = context,
+                    credentialManager = credentialManager,
+                    webClientId = webClientId
+                )
+
+                // Firebase Auth cannot sign in with a Google credential without
+                // creating a user when no Firebase account exists. Only use it
+                // when the local profile already stores a Firebase UID (account
+                // created by an older build); new Google accounts stay local so
+                // no new Firebase users are created.
+                val existing = authManager.findUserByEmail(profile.email)
+                val firebaseUid = existing?.firebaseUid
+                    ?: existing?.takeIf {
+                        it.provider == "google" &&
+                            it.googleId != null &&
+                            it.googleId != profile.id
+                    }?.googleId
+
+                var syncWarning: String? = null
+                if (firebaseUid != null) {
+                    try {
+                        val credential = GoogleAuthProvider.getCredential(profile.idToken, null)
+                        val firebaseUser = FirebaseAuth.getInstance()
+                            .signInWithCredential(credential)
+                            .await()
+                            .user
+                            ?: throw AuthException("Firebase no devolvió el usuario.")
+                        if (firebaseUser.uid != firebaseUid) {
+                            // If the stored UID no longer exists, Firebase would
+                            // create a new account. Remove it so the app never
+                            // leaves an unexpected Firebase user behind.
+                            val createdRecently = firebaseUser.metadata?.creationTimestamp?.let {
+                                it > System.currentTimeMillis() - 120_000L
+                            } == true
+                            if (createdRecently) runCatching { firebaseUser.delete().await() }
+                            FirebaseAuth.getInstance().signOut()
+                            throw AuthException("La cuenta Google no coincide con la cuenta de Firebase guardada.")
+                        }
+                    } catch (e: Exception) {
+                        runCatching { FirebaseAuth.getInstance().signOut() }
+                        syncWarning = "No se pudo abrir la sesión de Firebase para sincronizar. La cuenta queda local; prueba a sincronizar más tarde."
+                    }
+                }
+
+                val user = authManager.loginOrRegisterGoogle(
+                    profile.email,
+                    profile.name,
+                    profile.id,
+                    profile.pictureUrl,
+                    firebaseUid
+                )
+                onAuthenticated(user)
+                if (syncWarning != null) {
+                    Toast.makeText(context, translate(syncWarning, english), Toast.LENGTH_LONG).show()
+                }
             } catch (e: GetCredentialException) {
                 error = e.message ?: "No se pudo iniciar sesión con Google."
             } catch (e: AuthException) {

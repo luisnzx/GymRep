@@ -3,21 +3,23 @@ package com.example.gymtracker.ui
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
@@ -32,6 +34,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -39,6 +43,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.viewinterop.AndroidView
 import com.example.gymtracker.ui.theme.RepDisplayFont
 import androidx.compose.ui.unit.dp
 
@@ -114,33 +119,30 @@ fun ExerciseVideoOverlay(exerciseName: String, onClose: () -> Unit) {
                 )
 
                 if (video != null) {
-                    Text(
-                        text = localized(video.tip),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+                                    Text(
+                                        text = localized(video.tip),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    ExerciseVideoPlayer(url = video.url)
+                                    Text(
+                                        text = localized("Animación: Open Exercises Dataset (CC BY 4.0). Se reproduce dentro de la app, sin audio."),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    TextButton(onClick = { openUrl(context, video.url) }) {
+                                        Text(localized("Abrir animación en el navegador"))
+                                    }
+                                }
 
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (video != null) {
-                        FilledTonalButton(
-                            onClick = { openUrl(context, video.url) },
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Icon(Icons.Default.PlayArrow, contentDescription = null)
-                            Spacer(Modifier.width(6.dp))
-                            Text(localized("Reproducir animación"))
-                        }
-                    }
-                    Button(
-                        onClick = { openUrl(context, searchUrl) },
-                        modifier = if (video == null) Modifier.fillMaxWidth() else Modifier.weight(1f)
-                    ) {
-                        Icon(Icons.Default.Search, contentDescription = null)
-                        Spacer(Modifier.width(6.dp))
-                        Text(localized("Buscar en YouTube"))
-                    }
-                }
+                                Button(
+                                    onClick = { openUrl(context, searchUrl) },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Icon(Icons.Default.Search, contentDescription = null)
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(localized("Buscar en YouTube"))
+                                }
 
                 Text(
                     text = localized("Animación: Open Exercises Dataset (CC BY 4.0)"),
@@ -157,4 +159,42 @@ fun ExerciseVideoOverlay(exerciseName: String, onClose: () -> Unit) {
 
 private fun openUrl(context: Context, url: String) {
     runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+}
+
+@Composable
+private fun ExerciseVideoPlayer(url: String) {
+    val context = LocalContext.current
+    val webView = remember { WebView(context) }
+    DisposableEffect(url) {
+        webView.settings.javaScriptEnabled = false
+        webView.settings.mediaPlaybackRequiresUserGesture = false
+        webView.webViewClient = WebViewClient()
+        webView.loadUrl(url)
+        onDispose {
+            runCatching { webView.stopLoading() }
+            webView.destroy()
+        }
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        AndroidView(
+            factory = { webView },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(240.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant)
+        )
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilledTonalButton(onClick = { webView.reload() }) {
+                Text(localized("Repetir animación"))
+            }
+            Text(
+                text = localized("Se reproduce de nuevo al abrirlo."),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f)
+            )
+        }
+    }
 }

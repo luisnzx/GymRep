@@ -1710,8 +1710,22 @@ private fun ProgressTab(
     var selectedId by remember(machineIds) { mutableStateOf(machineIds.firstOrNull() ?: -1L) }
 
     LaunchedEffect(machineIds) {
-        if (selectedId !in machineIds) selectedId = machineIds.firstOrNull() ?: -1L
-    }
+            if (selectedId !in machineIds) selectedId = machineIds.firstOrNull() ?: -1L
+        }
+
+        val user by produceState<UserEntity?>(null, database, userId) {
+            value = database.userDao().getUserById(userId)
+        }
+        var bodySex by remember(user?.sex) { mutableStateOf(if (user?.sex == "female") "female" else "male") }
+        var bodyBack by remember { mutableStateOf(false) }
+        var bodyWindow by remember { mutableIntStateOf(7) }
+        var selectedMuscle by remember { mutableStateOf<Muscle?>(null) }
+        val machinesById = remember(machines) { machines.associate { it.id to it } }
+        val heat = remember(allSets, machinesById, bodyWindow) {
+            muscleSnapshot(allSets, machinesById, bodyWindow)
+        }
+        val goal = remember(user?.fitnessGoal) { goalKey(user?.fitnessGoal) }
+        val recs = remember(heat, goal) { recommendations(heat, goal) }
 
     val selectedSets = remember(allSets, selectedId) {
         if (selectedId < 0) emptyList() else allSets.filter { it.machineId == selectedId }
@@ -1740,11 +1754,65 @@ private fun ProgressTab(
                 }
             }
         }
-        if (allSets.isEmpty()) {
-            item {
-                ProgressEmptyState(onStartWorkout = onStartWorkout)
-            }
-        } else {
+        item {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        MuscleBodyCard(
+                            snapshot = heat,
+                            sex = bodySex,
+                            onSexChange = { bodySex = it },
+                            back = bodyBack,
+                            onBackChange = { bodyBack = it },
+                            selected = selectedMuscle,
+                                                onSelect = { selectedMuscle = it },
+                                                windowDays = bodyWindow,
+                                                onWindowChange = { bodyWindow = it }
+                                            )
+                        MuscleListFallback(heat)
+                        Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
+                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(localized("Siguiente paso"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    when (goal) {
+                                        GoalKey.GAIN -> localized("Objetivo: ganar masa. Trabaja los grupos con menos volumen y añade 2–4 series.")
+                                        GoalKey.LOSE_FAT -> localized("Objetivo: perder grasa. Mantén la fuerza con trabajo full-body y sube el cardio.")
+                                        GoalKey.MAINTAIN -> localized("Objetivo: mantener. Una o dos series por grupo conservan el estímulo.")
+                                        GoalKey.ENDURANCE -> localized("Objetivo: resistencia. Sube repeticiones y añade cardio regular.")
+                                        GoalKey.UNKNOWN -> localized("Añade un objetivo en Perfil para ver recomendaciones ajustadas.")
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                recs.forEach { rec ->
+                                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                            Text(localized(rec.muscle.es), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                                            Text(
+                                                if (rec.sets == 0) localized("Sin series en esta ventana.")
+                                                else localized("%s · %s series", formatKg(rec.volumeKg), rec.sets.toString()),
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                        Text(
+                                            when {
+                                                rec.sets == 0 -> localized("Empezar")
+                                                rec.neglected -> localized("Añadir volumen")
+                                                else -> localized("Mantener")
+                                            },
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = if (rec.neglected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                if (allSets.isEmpty()) {
+                    item {
+                        ProgressEmptyState(onStartWorkout = onStartWorkout)
+                    }
+                } else {
         item {
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -1946,6 +2014,7 @@ private fun ProfileTab(
     var healthState by remember { mutableStateOf<HealthState>(HealthState.Unavailable) }
     var healthLoading by remember { mutableStateOf(false) }
     var healthMessage by remember { mutableStateOf("") }
+    var healthAvailability by remember { mutableStateOf(HealthConnectManager.Availability.AVAILABLE) }
 
     fun refreshHealth() {
         scope.launch {
@@ -1954,8 +2023,10 @@ private fun ProfileTab(
             try {
                 val client = HealthConnectManager.client(context)
                 if (client == null) {
+                    healthAvailability = HealthConnectManager.availability(context)
                     healthState = HealthState.Unavailable
                 } else {
+                    healthAvailability = HealthConnectManager.Availability.AVAILABLE
                     val granted = client.permissionController.getGrantedPermissions()
                     if (HealthConnectManager.stepsPermission !in granted) {
                         healthState = HealthState.NoPermission
@@ -2537,20 +2608,29 @@ private fun ProfileTab(
 
                         when {
                             healthLoading -> Text(localized("Leyendo pasos de Health Connect..."), style = MaterialTheme.typography.bodySmall)
-                            healthState is HealthState.Unavailable -> Text(localized("Health Connect no está disponible en este teléfono; no se pueden leer pasos."),
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                            healthState is HealthState.NoPermission -> {
-                                Text(localized("Todavía no has permitido leer tus pasos."), style = MaterialTheme.typography.bodySmall)
-                                Button(onClick = { healthPermissionLauncher.launch(setOf(HealthConnectManager.stepsPermission)) }) {
-                                    Text(localized("Permitir leer pasos"))
-                                }
-                            }
-                            healthState is HealthState.Error -> Text(
-                                (healthState as HealthState.Error).message,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.error
-                            )
+                                                        healthState is HealthState.Unavailable -> {
+                                                            Text(
+                                                                when (healthAvailability) {
+                                                                    HealthConnectManager.Availability.NOT_INSTALLED -> localized("Health Connect no está instalado. Ábrela o actívala en los ajustes del sistema para leer pasos.")
+                                                                    HealthConnectManager.Availability.TOO_OLD -> localized("Health Connect es demasiado antigua en este teléfono para leer pasos. Actualízala y reintenta.")
+                                                                    HealthConnectManager.Availability.UNSUPPORTED -> localized("Health Connect no es compatible con este teléfono.")
+                                                                    else -> localized("Health Connect no está disponible; no se pueden leer pasos.")
+                                                                },
+                                                                style = MaterialTheme.typography.bodySmall
+                                                            )
+                                                            TextButton(onClick = { refreshHealth() }) { Text(localized("Reintentar")) }
+                                                        }
+                                                        healthState is HealthState.NoPermission -> {
+                                                            Text(localized("Todavía no has permitido leer tus pasos."), style = MaterialTheme.typography.bodySmall)
+                                                            Button(onClick = { healthPermissionLauncher.launch(setOf(HealthConnectManager.stepsPermission)) }) {
+                                                                Text(localized("Permitir leer pasos"))
+                                                            }
+                                                        }
+                                                        healthState is HealthState.Error -> {
+                                                            Text((healthState as HealthState.Error).message, style = MaterialTheme.typography.bodySmall,
+                                                                color = MaterialTheme.colorScheme.error)
+                                                            TextButton(onClick = { refreshHealth() }) { Text(localized("Reintentar")) }
+                                                        }
                             healthState is HealthState.Ready -> {
                                 val today = healthDays.lastOrNull()
                                 val weekSteps = healthDays.sumOf { it.steps }

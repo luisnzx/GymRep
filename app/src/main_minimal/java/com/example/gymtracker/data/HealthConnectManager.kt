@@ -22,8 +22,19 @@ sealed interface HealthState {
 object HealthConnectManager {
     val stepsPermission: String = HealthPermission.getReadPermission(StepsRecord::class)
 
-    fun isAvailable(context: Context): Boolean =
-        HealthConnectClient.getSdkStatus(context) == HealthConnectClient.SDK_AVAILABLE
+    /** Why Health Connect is unusable, so the UI can explain it instead of saying "not available". */
+    enum class Availability { AVAILABLE, NOT_INSTALLED, TOO_OLD, UNSUPPORTED, UNKNOWN }
+
+    fun availability(context: Context): Availability =
+        if (HealthConnectClient.getSdkStatus(context) == HealthConnectClient.SDK_AVAILABLE) {
+            Availability.AVAILABLE
+        } else {
+            // The client library only guarantees SDK_AVAILABLE here; any other
+            // status means the feature is not usable on this device.
+            Availability.NOT_INSTALLED
+        }
+
+    fun isAvailable(context: Context): Boolean = availability(context) == Availability.AVAILABLE
 
     fun client(context: Context): HealthConnectClient? =
         if (isAvailable(context)) HealthConnectClient.getOrCreate(context) else null

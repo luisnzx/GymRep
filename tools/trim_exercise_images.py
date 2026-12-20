@@ -87,7 +87,7 @@ def main() -> None:
             if path.suffix.lower() == ".png":
                 cropped.save(path, optimize=True)
             else:
-                cropped.save(path, quality=95, subsampling=0, optimize=True, progressive=True)
+                cropped.save(path, quality=90, subsampling=2, optimize=True, progressive=True)
             trimmed += 1
             print(f"TRIM  {path.name}: {im.width}x{im.height} -> {cropped.width}x{cropped.height}")
 
@@ -114,7 +114,7 @@ def main() -> None:
             if path.suffix.lower() == ".png":
                 cropped.save(path, optimize=True)
             else:
-                cropped.save(path, quality=95, subsampling=0, optimize=True, progressive=True)
+                cropped.save(path, quality=90, subsampling=2, optimize=True, progressive=True)
             aggressive += 1
             print(f"CROP  {path.name}: {im.width}x{im.height} -> {cropped.width}x{cropped.height} (light mat)")
 
@@ -126,7 +126,27 @@ def main() -> None:
             im = opened.convert("RGBA" if opened.mode in ("RGBA", "LA") else "RGB")
             if border_is_white(im):
                 remaining.append(path.name)
-    print(f"\n{trimmed} trimmed, {aggressive} light-mat cropped, {skipped} skipped, {len(files)} total")
+    # Re-encode every JPG at the delivery setting (q90 / 4:2:0), including
+    # images that had no white border to trim. This keeps the folder near the
+    # original ~6 MB size while preserving the trimmed crops.
+    reencoded = 0
+    for path in files:
+        if path.suffix.lower() != ".jpg":
+            continue
+        with Image.open(path) as opened:
+            has_alpha = opened.mode in ("RGBA", "LA") or "transparency" in opened.info
+            im = opened.convert("RGBA" if has_alpha else "RGB")
+            if has_alpha:
+                # Flatten transparent edges onto the image's own background to
+                # keep the JPEG deliverable simple; exercise photos are opaque.
+                bg = Image.new("RGBA", im.size, (255, 255, 255, 255))
+                im = Image.alpha_composite(bg, im).convert("RGB")
+            else:
+                im = im.convert("RGB")
+            im.save(path, quality=90, subsampling=2, optimize=True, progressive=True)
+            reencoded += 1
+
+    print(f"\n{trimmed} trimmed, {aggressive} light-mat cropped, {skipped} skipped, {reencoded} JPEGs re-encoded at q90/4:2:0, {len(files)} total")
     if remaining:
         print("Still has a near-white outer frame (inspect; may be content, not padding):")
         for name in remaining:

@@ -59,9 +59,9 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -71,15 +71,17 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Typography
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -151,9 +153,9 @@ private const val TERMS_URL = "https://luisnzx.github.io/GymTracker/terms.html"
 private const val DELETE_ACCOUNT_URL = "https://luisnzx.github.io/GymTracker/delete-account.html"
 private const val LICENSES_URL = "https://luisnzx.github.io/GymTracker/licenses.html"
 
-private data class ExerciseSeed(val name: String, val category: String, val drawable: Int, val description: String)
+internal data class ExerciseSeed(val name: String, val category: String, val drawable: Int, val description: String)
 
-private val exerciseSeeds = listOf(
+internal val exerciseSeeds = listOf(
     ExerciseSeed("Sentadilla con barra", "Piernas", R.drawable.squat, "Piernas y glúteos"),
     ExerciseSeed("Sentadilla búlgara", "Piernas", R.drawable.bulgarian_split_squat, "Cuádriceps y estabilidad"),
     ExerciseSeed("Zancadas", "Piernas", R.drawable.dumbbell_lunge, "Piernas y glúteos"),
@@ -232,7 +234,7 @@ private fun TonalButton(
         modifier = modifier,
         enabled = enabled,
         colors = ButtonDefaults.buttonColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
             contentColor = MaterialTheme.colorScheme.onSurface
         ),
         content = content
@@ -246,7 +248,8 @@ private fun TonalInput(
     label: String,
     modifier: Modifier = Modifier,
     singleLine: Boolean = true,
-    keyboardOptions: KeyboardOptions = KeyboardOptions.Default
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    enabled: Boolean = true
 ) {
     val colorScheme = MaterialTheme.colorScheme
     Column(
@@ -265,6 +268,7 @@ private fun TonalInput(
             value = value,
             onValueChange = onValueChange,
             singleLine = singleLine,
+            enabled = enabled,
             textStyle = MaterialTheme.typography.bodyLarge.copy(color = colorScheme.onSurface),
             keyboardOptions = keyboardOptions,
             modifier = Modifier.fillMaxWidth(),
@@ -277,6 +281,165 @@ private fun TonalInput(
                 }
             }
         )
+    }
+}
+
+private fun localizedPlateSummary(summary: String, english: Boolean): String =
+    if (english) summary.replace(" por lado", " per side") else summary
+
+@Composable
+private fun PillChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = { Text(label, maxLines = 1, softWrap = false) },
+        shape = CircleShape,
+        colors = FilterChipDefaults.filterChipColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+            labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            selectedContainerColor = MaterialTheme.colorScheme.primary,
+            selectedLabelColor = MaterialTheme.colorScheme.onPrimary
+        ),
+        border = null,
+        modifier = modifier
+    )
+}
+
+@Composable
+private fun ExerciseSelectRow(
+    exercise: ExerciseSeed,
+    checked: Boolean,
+    onToggle: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        modifier = modifier.fillMaxWidth().clickable(onClick = onToggle),
+        shape = RoundedCornerShape(14.dp),
+        color = if (checked) scheme.primaryContainer else scheme.surfaceContainerHighest,
+        tonalElevation = 0.dp
+    ) {
+        Row(
+            modifier = Modifier.padding(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Image(
+                painterResource(exercise.drawable),
+                contentDescription = localized(exercise.name),
+                modifier = Modifier.size(52.dp).clip(RoundedCornerShape(10.dp)),
+                contentScale = ContentScale.Crop
+            )
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = localized(exercise.name),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (checked) scheme.onPrimaryContainer else scheme.onSurface
+                )
+                Text(
+                    text = localized(exercise.description),
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.Normal,
+                    color = if (checked) scheme.onPrimaryContainer.copy(alpha = 0.82f) else scheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .size(24.dp)
+                    .clip(CircleShape)
+                    .background(if (checked) scheme.primary else Color.Transparent)
+                    .border(
+                        width = 1.5.dp,
+                        color = if (checked) scheme.primary else scheme.outlineVariant,
+                        shape = CircleShape
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                if (checked) {
+                    Icon(
+                        imageVector = Icons.Default.Check,
+                        contentDescription = null,
+                        tint = scheme.onPrimary,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun VoiceEntryCard(
+    onVoice: () -> Unit,
+    onVideo: () -> Unit,
+    showVideo: Boolean,
+    videoLabel: String = "",
+    modifier: Modifier = Modifier
+) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        color = scheme.surfaceContainerHighest,
+        tonalElevation = 0.dp
+    ) {
+        Row(
+            modifier = Modifier.padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Surface(
+                modifier = Modifier.size(40.dp),
+                shape = CircleShape,
+                color = scheme.primaryContainer
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Default.Mic,
+                        contentDescription = null,
+                        tint = scheme.primary,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+            }
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = localized("Entrenar por voz"),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = scheme.onSurface
+                )
+                Text(
+                    text = localized("Di el ejercicio, peso, reps y series"),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = scheme.onSurfaceVariant
+                )
+            }
+            if (showVideo) {
+                IconButton(onClick = onVideo) {
+                    Icon(
+                        imageVector = Icons.Default.PlayArrow,
+                        contentDescription = localized("Ver video: %s", videoLabel),
+                        tint = scheme.primary
+                    )
+                }
+            }
+            IconButton(onClick = onVoice) {
+                Icon(
+                    imageVector = Icons.Default.Mic,
+                    contentDescription = localized("Entrenar por voz"),
+                    tint = scheme.primary
+                )
+            }
+        }
     }
 }
 
@@ -327,7 +490,7 @@ private fun ExerciseRow(
                 IconButton(onClick = { onPlayVideo(exercise.name) }) {
                     Icon(
                         Icons.Default.PlayArrow,
-                        contentDescription = "Ver video: ${exercise.name}",
+                        contentDescription = localized("Ver video: %s", exercise.name),
                         tint = colorScheme.primary
                     )
                 }
@@ -359,8 +522,8 @@ private fun RoutineCard(
             )
             Text(
                 text = localized("%s ejercicios · %s series", routine.second.size, routine.second.size * 3),
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Medium,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
                 color = colorScheme.onSurface
             )
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -381,7 +544,7 @@ private fun RoutineCard(
                     Text(
                         text = localized(exerciseName),
                         style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Medium,
+                        fontWeight = FontWeight.SemiBold,
                         color = colorScheme.onSurface
                     )
                 }
@@ -416,7 +579,7 @@ fun HomeScreen(
     val prefs = remember { context.getSharedPreferences("gym_tracker", Context.MODE_PRIVATE) }
         val syncManager = remember(database, prefs) { SyncManager(database, prefs) }
         var designTheme by remember { mutableStateOf(DesignTheme.fromPref(prefs.getString("design_theme", null))) }
-                var darkTheme by remember { mutableStateOf(prefs.getBoolean("dark_theme", designTheme != DesignTheme.SAGE)) }
+                var darkTheme by remember { mutableStateOf(prefs.getBoolean("dark_theme", true)) }
         var appLanguage by remember { mutableStateOf(readAppLanguage(prefs)) }
         LaunchedEffect(appLanguage) { AppLanguageState.english = appLanguage == AppLanguage.ENGLISH }
         var tab by remember { mutableIntStateOf(0) }
@@ -458,17 +621,19 @@ fun HomeScreen(
                     selectedTextColor = MaterialTheme.colorScheme.primary,
                     unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
                     unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    indicatorColor = MaterialTheme.colorScheme.primaryContainer
+                    indicatorColor = MaterialTheme.colorScheme.surfaceContainerHigh
                 )
                 Scaffold(bottomBar = {
-                    NavigationBar {
+                    NavigationBar(
+                        containerColor = Color(0xFF111114)
+                    ) {
                         // Explicit tint/color alongside the item colors keeps labels legible
                         // on the dark bar in both selected and unselected states.
-                        NavigationBarItem(selected = tab == 0, onClick = { tab = 0 }, icon = { Icon(Icons.Default.Home, null, tint = navContentColor(tab == 0)) }, label = { Text(localized("Inicio"), color = navContentColor(tab == 0), fontSize = 10.sp, maxLines = 1, softWrap = false) }, colors = navItemColors)
-                        NavigationBarItem(selected = tab == 1, onClick = { tab = 1 }, icon = { Icon(Icons.Default.FitnessCenter, null, tint = navContentColor(tab == 1)) }, label = { Text(localized("Ejercicios"), color = navContentColor(tab == 1), fontSize = 10.sp, maxLines = 1, softWrap = false) }, colors = navItemColors)
-                        NavigationBarItem(selected = tab == 2, onClick = { tab = 2 }, icon = { Icon(Icons.Default.CalendarMonth, null, tint = navContentColor(tab == 2)) }, label = { Text(localized("Rutinas"), color = navContentColor(tab == 2), fontSize = 10.sp, maxLines = 1, softWrap = false) }, colors = navItemColors)
-                        NavigationBarItem(selected = tab == 3, onClick = { tab = 3 }, icon = { Icon(Icons.Default.BarChart, null, tint = navContentColor(tab == 3)) }, label = { Text(localized("Progreso"), color = navContentColor(tab == 3), fontSize = 10.sp, maxLines = 1, softWrap = false) }, colors = navItemColors)
-                        NavigationBarItem(selected = tab == 4, onClick = { tab = 4 }, icon = { Icon(Icons.Default.Person, null, tint = navContentColor(tab == 4)) }, label = { Text(localized("Perfil"), color = navContentColor(tab == 4), fontSize = 10.sp, maxLines = 1, softWrap = false) }, colors = navItemColors)
+                        NavigationBarItem(selected = tab == 0, onClick = { tab = 0 }, icon = { Icon(Icons.Default.Home, null, tint = navContentColor(tab == 0)) }, label = { Text(localized("Inicio"), color = navContentColor(tab == 0), style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false) }, colors = navItemColors)
+                        NavigationBarItem(selected = tab == 1, onClick = { tab = 1 }, icon = { Icon(Icons.Default.FitnessCenter, null, tint = navContentColor(tab == 1)) }, label = { Text(localized("Ejercicios"), color = navContentColor(tab == 1), style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false) }, colors = navItemColors)
+                        NavigationBarItem(selected = tab == 2, onClick = { tab = 2 }, icon = { Icon(Icons.Default.CalendarMonth, null, tint = navContentColor(tab == 2)) }, label = { Text(localized("Rutinas"), color = navContentColor(tab == 2), style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false) }, colors = navItemColors)
+                        NavigationBarItem(selected = tab == 3, onClick = { tab = 3 }, icon = { Icon(Icons.Default.BarChart, null, tint = navContentColor(tab == 3)) }, label = { Text(localized("Progreso"), color = navContentColor(tab == 3), style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false) }, colors = navItemColors)
+                        NavigationBarItem(selected = tab == 4, onClick = { tab = 4 }, icon = { Icon(Icons.Default.Person, null, tint = navContentColor(tab == 4)) }, label = { Text(localized("Perfil"), color = navContentColor(tab == 4), style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false) }, colors = navItemColors)
                     }
                 }) { padding ->
                     Box(Modifier.fillMaxSize().padding(padding)) {
@@ -732,6 +897,7 @@ private fun HomeTab(
     }
 
 @Composable
+@OptIn(ExperimentalMaterial3Api::class)
 private fun ExercisesTab(
     database: GymTrackerDatabase,
     userId: Long,
@@ -767,16 +933,11 @@ private fun ExercisesTab(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     items(categories) { name ->
-                        FilterChip(
+                        PillChip(
+                            label = localized(name),
                             selected = category == name,
-                            onClick = { category = name },
-                            label = { Text(localized(name)) },
-                            colors = FilterChipDefaults.filterChipColors(
-                                containerColor = MaterialTheme.colorScheme.surface,
-                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
-                            ), border = null)
+                            onClick = { category = name }
+                        )
                     }
                 }
             }
@@ -803,6 +964,7 @@ private fun ExercisesTab(
         }
 
 @Composable
+@OptIn(ExperimentalMaterial3Api::class)
 private fun RoutinesTab(
     database: GymTrackerDatabase,
     userId: Long,
@@ -892,52 +1054,105 @@ private fun RoutinesTab(
     }
 
     if (showCreate) {
-        AlertDialog(
+        ModalBottomSheet(
             onDismissRequest = { showCreate = false },
-            confirmButton = {
-                TextButton(
-                    enabled = nameInput.isNotBlank() && selectedExerciseNames.isNotEmpty(),
-                    onClick = {
-                    val exercises = selectedExerciseNames
-                    if (nameInput.trim().isNotEmpty() && exercises.isNotEmpty()) {
-                        val updated = customRoutines + (nameInput.trim() to exercises)
-                        customRoutines = updated
-                        saveCustomRoutines(updated)
-                        showCreate = false
-                    }
-                }) { Text(localized("Guardar")) }
-            },
-            dismissButton = { TextButton(onClick = { showCreate = false }) { Text(localized("Cancelar")) } },
-            title = { Text(localized("Nueva rutina")) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedTextField(value = nameInput, onValueChange = { nameInput = it }, label = { Text(localized("Nombre del día")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = exerciseSearch, onValueChange = { exerciseSearch = it }, label = { Text(localized("Buscar ejercicio")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        items(exerciseCategories) { categoryName ->
-                            FilterChip(selected = exerciseCategory == categoryName, onClick = { exerciseCategory = categoryName }, label = { Text(categoryName) }, border = null)
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            dragHandle = { BottomSheetDefaults.DragHandle() },
+            containerColor = MaterialTheme.colorScheme.surface,
+            tonalElevation = 0.dp
+        ) {
+            Column(modifier = Modifier.fillMaxWidth().height(1000.dp)) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 20.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                text = localized("Nueva rutina"),
+                                style = MaterialTheme.typography.headlineSmall,
+                                fontFamily = RepDisplayFont,
+                                fontWeight = FontWeight.Black,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = localized("Nombra el día y elige los ejercicios."),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        IconButton(onClick = { showCreate = false }) {
+                            Icon(Icons.Default.Close, contentDescription = localized("Cerrar"))
                         }
                     }
-                    Text(localized("Seleccionados: %s", selectedExerciseNames.size), style = androidx.compose.material3.MaterialTheme.typography.labelLarge)
-                    LazyColumn(Modifier.heightIn(max = 300.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    TonalInput(
+                        value = nameInput,
+                        onValueChange = { nameInput = it },
+                        label = localized("Nombre del día")
+                    )
+                    TonalInput(
+                        value = exerciseSearch,
+                        onValueChange = { exerciseSearch = it },
+                        label = localized("Buscar ejercicio")
+                    )
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        items(exerciseCategories) { categoryName ->
+                            PillChip(
+                                label = localized(categoryName),
+                                selected = exerciseCategory == categoryName,
+                                onClick = { exerciseCategory = categoryName }
+                            )
+                        }
+                    }
+                    Text(
+                        text = localized("Seleccionados: %s", selectedExerciseNames.size),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    LazyColumn(Modifier.heightIn(max = 320.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         items(visibleExercises) { exercise ->
                             val checked = exercise.name in selectedExerciseNames
-                            Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Image(painterResource(exercise.drawable), localized(exercise.name), modifier = Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)), contentScale = ContentScale.Crop)
-                                Spacer(Modifier.width(8.dp))
-                                Column(Modifier.weight(1f)) {
-                                    Text(localized(exercise.name), fontWeight = FontWeight.Medium)
-                                    Text(localized(exercise.description), style = androidx.compose.material3.MaterialTheme.typography.bodySmall, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
+                            ExerciseSelectRow(
+                                exercise = exercise,
+                                checked = checked,
+                                onToggle = {
+                                    selectedExerciseNames = if (checked) selectedExerciseNames - exercise.name else selectedExerciseNames + exercise.name
                                 }
-                                Checkbox(checked = checked, onCheckedChange = { shouldSelect ->
-                                    selectedExerciseNames = if (shouldSelect) selectedExerciseNames + exercise.name else selectedExerciseNames - exercise.name
-                                })
-                            }
+                            )
                         }
                     }
                 }
+                HorizontalDivider()
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilledTonalButton(onClick = { showCreate = false }, modifier = Modifier.weight(1f)) { Text(localized("Cancelar")) }
+                        Button(
+                            onClick = {
+                                val exercises = selectedExerciseNames
+                                if (nameInput.trim().isNotEmpty() && exercises.isNotEmpty()) {
+                                    val updated = customRoutines + (nameInput.trim() to exercises)
+                                    customRoutines = updated
+                                    saveCustomRoutines(updated)
+                                    showCreate = false
+                                }
+                            },
+                            enabled = nameInput.isNotBlank() && selectedExerciseNames.isNotEmpty(),
+                            modifier = Modifier.weight(1f)
+                        ) { Text(localized("Guardar")) }
+                    }
+                }
             }
-        )
+        }
     }
 
     activeRoutine?.let { routine ->
@@ -1274,7 +1489,7 @@ private fun RankedTab(
             if (groups.isNotEmpty()) {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(groups) { group ->
-                        FilterChip(selected = group.id == selectedGroupId, onClick = { selectedGroupId = group.id }, label = { Text(group.name) }, border = null)
+                        PillChip(label = group.name, selected = group.id == selectedGroupId, onClick = { selectedGroupId = group.id })
                     }
                 }
             }
@@ -1301,7 +1516,7 @@ private fun RankedTab(
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(localized("Añadir amigo o unirse a un grupo"), fontWeight = FontWeight.SemiBold)
                         Text(localized("Pega el código de rango de un amigo o la invitación del grupo."), style = androidx.compose.material3.MaterialTheme.typography.bodySmall, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
-                        OutlinedTextField(value = sharedCode, onValueChange = { sharedCode = it }, label = { Text(localized("Código de GymTracker")) }, minLines = 2, modifier = Modifier.fillMaxWidth())
+                        TonalInput(value = sharedCode, onValueChange = { sharedCode = it }, label = localized("Código de GymTracker"))
                         Button(onClick = {
                             val invite = parseGroupInviteCode(sharedCode)
                             if (invite != null) {
@@ -1401,7 +1616,7 @@ private fun RankedTab(
             dismissButton = { TextButton(onClick = { showCreateGroup = false }) { Text(localized("Cancelar")) } },
             title = { Text(localized("Nuevo grupo")) },
             text = {
-                OutlinedTextField(value = groupNameInput, onValueChange = { groupNameInput = it }, label = { Text(localized("Nombre del grupo")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                TonalInput(value = groupNameInput, onValueChange = { groupNameInput = it }, label = localized("Nombre del grupo"))
             }
         )
     }
@@ -1556,10 +1771,11 @@ private fun ProgressTab(
                     Text(localized("Progreso por ejercicio"), style = androidx.compose.material3.MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(machineIds) { id ->
-                            FilterChip(
+                            PillChip(
+                                label = localized(machineNames[id] ?: localized("Ejercicio")),
                                 selected = id == selectedId,
-                                onClick = { selectedId = id },
-                                label = { Text(localized(machineNames[id] ?: localized("Ejercicio")), maxLines = 1, softWrap = false) }, border = null)
+                                onClick = { selectedId = id }
+                            )
                         }
                     }
                     Text(selectedName, style = androidx.compose.material3.MaterialTheme.typography.bodySmall, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
@@ -1569,10 +1785,11 @@ private fun ProgressTab(
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             val windows = listOf(0 to "Todo", 7 to "7 días", 30 to "30 días")
                             windows.forEach { (days, label) ->
-                                FilterChip(
+                                PillChip(
+                                    label = label,
                                     selected = windowDays == days,
-                                    onClick = { windowDays = days; tappedIndex = -1 },
-                                    label = { Text(label) }, border = null)
+                                    onClick = { windowDays = days; tappedIndex = -1 }
+                                )
                             }
                         }
                         Text(localized("Mejor peso por día"), style = androidx.compose.material3.MaterialTheme.typography.labelSmall, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
@@ -2066,7 +2283,7 @@ private fun ProfileTab(
 
         item {
             Card(modifier = Modifier.fillMaxWidth(), shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp)) {
-                Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(Modifier.padding(16.dp)) {
                     val avatarUrl = user?.avatarUrl
                     val avatarModel = remember(avatarUrl) {
                         when {
@@ -2076,37 +2293,73 @@ private fun ProfileTab(
                             else -> null
                         }
                     }
-                    if (avatarModel != null) {
-                        AsyncImage(
-                            model = avatarModel,
-                            contentDescription = localized("Foto de perfil"),
-                            modifier = Modifier.size(120.dp).clip(CircleShape),
-                            contentScale = ContentScale.Crop
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Box(modifier = Modifier.size(120.dp)) {
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.Center)
+                                    .size(120.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (avatarModel != null) {
+                                    AsyncImage(
+                                        model = avatarModel,
+                                        contentDescription = localized("Foto de perfil"),
+                                        modifier = Modifier.fillMaxSize(),
+                                        contentScale = ContentScale.Crop
+                                    )
+                                } else {
+                                    Icon(
+                                        imageVector = Icons.Default.Person,
+                                        contentDescription = localized("Foto de perfil"),
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(48.dp)
+                                    )
+                                }
+                            }
+                            Surface(
+                                modifier = Modifier
+                                    .align(Alignment.BottomEnd)
+                                    .size(40.dp),
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.primary,
+                                shadowElevation = 2.dp
+                            ) {
+                                IconButton(onClick = { photoLauncher.launch(arrayOf("image/*")) }) {
+                                    Icon(
+                                        imageVector = Icons.Default.Edit,
+                                        contentDescription = localized("Editar foto"),
+                                        tint = MaterialTheme.colorScheme.onPrimary,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                            }
+                        }
+                        Text(
+                            text = localized("Hola, %s", user?.name ?: userName),
+                            style = androidx.compose.material3.MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold
                         )
-                    } else {
-                        Box(
-                            modifier = Modifier.size(120.dp).clip(CircleShape),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(Icons.Default.Edit, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(
+                            text = if (user?.provider == "google") localized("Cuenta de Google") else localized("Correo electrónico"),
+                            style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                            color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(user?.email ?: "", style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            TextButton(onClick = { photoLauncher.launch(arrayOf("image/*")) }) { Text(localized("Editar foto")) }
+                            if (avatarModel != null) {
+                                TextButton(onClick = { clearAvatar() }) { Text(localized("Quitar foto")) }
+                            }
                         }
                     }
                     Spacer(Modifier.height(12.dp))
-                    Text(localized("Hola, %s", user?.name ?: userName), style = androidx.compose.material3.MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    Text(
-                        if (user?.provider == "google") localized("Cuenta de Google") else localized("Correo electrónico"),
-                        style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
-                        color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Text(user?.email ?: "", style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
-                    Spacer(Modifier.height(4.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        TextButton(onClick = { photoLauncher.launch(arrayOf("image/*")) }) { Text(localized("Editar foto")) }
-                        if (avatarModel != null) {
-                            TextButton(onClick = { clearAvatar() }) { Text(localized("Quitar foto")) }
-                        }
-                    }
-                    Spacer(Modifier.height(8.dp))
                     TonalInput(
                         value = name,
                         onValueChange = { name = it; dirty = true },
@@ -2132,108 +2385,38 @@ private fun ProfileTab(
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                     )
                     Spacer(Modifier.height(8.dp))
-                    Text(localized("Sexo"), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Medium)
+                    Text(
+                        text = localized("Sexo"),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.fillMaxWidth()
+                    )
                     FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        FilterChip(
-                            selected = sex == "male",
-                            onClick = { sex = "male"; dirty = true },
-                            label = { Text(localized("Hombre"), maxLines = 1, softWrap = false) },
-                            shape = CircleShape,
-                            colors = FilterChipDefaults.filterChipColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
-                            ),
-                            border = null
-                        )
-                        FilterChip(
-                            selected = sex == "female",
-                            onClick = { sex = "female"; dirty = true },
-                            label = { Text(localized("Mujer"), maxLines = 1, softWrap = false) },
-                            shape = CircleShape,
-                            colors = FilterChipDefaults.filterChipColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
-                            ),
-                            border = null
-                        )
-                        FilterChip(
-                            selected = sex == "other",
-                            onClick = { sex = "other"; dirty = true },
-                            label = { Text(localized("Otro"), maxLines = 1, softWrap = false) },
-                            shape = CircleShape,
-                            colors = FilterChipDefaults.filterChipColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
-                            ),
-                            border = null
-                        )
+                        PillChip(label = localized("Hombre"), selected = sex == "male", onClick = { sex = "male"; dirty = true })
+                        PillChip(label = localized("Mujer"), selected = sex == "female", onClick = { sex = "female"; dirty = true })
+                        PillChip(label = localized("Otro"), selected = sex == "other", onClick = { sex = "other"; dirty = true })
                     }
-                    Text(localized("Actividad diaria"), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Medium)
+                    Text(
+                        text = localized("Actividad diaria"),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.fillMaxWidth()
+                    )
                     FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        FilterChip(
-                            selected = activity == "sedentary",
-                            onClick = { activity = "sedentary"; dirty = true },
-                            label = { Text(localized("Sedentaria"), maxLines = 1, softWrap = false) },
-                            shape = CircleShape,
-                            colors = FilterChipDefaults.filterChipColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
-                            ),
-                            border = null
-                        )
-                        FilterChip(
-                            selected = activity == "light",
-                            onClick = { activity = "light"; dirty = true },
-                            label = { Text(localized("Ligera"), maxLines = 1, softWrap = false) },
-                            shape = CircleShape,
-                            colors = FilterChipDefaults.filterChipColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
-                            ),
-                            border = null
-                        )
-                        FilterChip(
-                            selected = activity == "moderate",
-                            onClick = { activity = "moderate"; dirty = true },
-                            label = { Text(localized("Moderada"), maxLines = 1, softWrap = false) },
-                            shape = CircleShape,
-                            colors = FilterChipDefaults.filterChipColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
-                            ),
-                            border = null
-                        )
-                        FilterChip(
-                            selected = activity == "active",
-                            onClick = { activity = "active"; dirty = true },
-                            label = { Text(localized("Activa"), maxLines = 1, softWrap = false) },
-                            shape = CircleShape,
-                            colors = FilterChipDefaults.filterChipColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
-                            ),
-                            border = null
-                        )
+                        PillChip(label = localized("Sedentaria"), selected = activity == "sedentary", onClick = { activity = "sedentary"; dirty = true })
+                        PillChip(label = localized("Ligera"), selected = activity == "light", onClick = { activity = "light"; dirty = true })
+                        PillChip(label = localized("Moderada"), selected = activity == "moderate", onClick = { activity = "moderate"; dirty = true })
+                        PillChip(label = localized("Activa"), selected = activity == "active", onClick = { activity = "active"; dirty = true })
                     }
                     Spacer(Modifier.height(8.dp))
                     TonalInput(
@@ -2518,20 +2701,22 @@ private fun ProfileTab(
                     Text(localized("Apariencia"), fontWeight = FontWeight.SemiBold)
                     Text(localized("El diseño se aplica en todas las pantallas y se guarda en tu teléfono."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(
+                        PillChip(
+                            label = localized("Claro"),
                             selected = !darkTheme,
                             onClick = {
                                 onThemeChange(false)
                                 prefs.edit().putBoolean("dark_theme", false).apply()
-                            },
-                            label = { Text(localized("Claro")) }, border = null)
-                        FilterChip(
+                            }
+                        )
+                        PillChip(
+                            label = localized("Oscuro"),
                             selected = darkTheme,
                             onClick = {
                                 onThemeChange(true)
                                 prefs.edit().putBoolean("dark_theme", true).apply()
-                            },
-                            label = { Text(localized("Oscuro")) }, border = null)
+                            }
+                        )
                     }
                 }
             }
@@ -2554,7 +2739,15 @@ private fun ProfileTab(
                                                     leadingIcon = {
                                                         Box(Modifier.size(10.dp).clip(CircleShape).background(d.swatch))
                                                     },
-                                                    label = { Text(localized(if (language == AppLanguage.ENGLISH) d.en else d.es)) }, border = null)
+                                                    label = { Text(localized(if (language == AppLanguage.ENGLISH) d.en else d.es)) },
+                                                    shape = CircleShape,
+                                                    colors = FilterChipDefaults.filterChipColors(
+                                                        containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                                        labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        selectedContainerColor = MaterialTheme.colorScheme.primary,
+                                                        selectedLabelColor = MaterialTheme.colorScheme.onPrimary
+                                                    ),
+                                                    border = null)
                                             }
                                         }
                 }
@@ -2567,20 +2760,22 @@ private fun ProfileTab(
                     Text(localized("Idioma"), fontWeight = FontWeight.SemiBold)
                     Text(localized("Elige el idioma de la interfaz. Tus entrenamientos y datos no cambian."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(
+                        PillChip(
+                            label = localized("Español"),
                             selected = language == AppLanguage.SPANISH,
                             onClick = {
                                 onLanguageChange(AppLanguage.SPANISH)
                                 prefs.edit().putString("app_language", "es").apply()
-                            },
-                            label = { Text(localized("Español")) }, border = null)
-                        FilterChip(
+                            }
+                        )
+                        PillChip(
+                            label = localized("English"),
                             selected = language == AppLanguage.ENGLISH,
                             onClick = {
                                 onLanguageChange(AppLanguage.ENGLISH)
                                 prefs.edit().putString("app_language", "en").apply()
-                            },
-                            label = { Text(localized("English")) }, border = null)
+                            }
+                        )
                     }
                 }
             }
@@ -2727,7 +2922,7 @@ private fun ProfileTab(
             enabled = enabled && count > 1,
             modifier = Modifier.size(40.dp)
         ) {
-            Icon(Icons.Default.Remove, contentDescription = "Menos series", modifier = Modifier.size(18.dp))
+            Icon(Icons.Default.Remove, contentDescription = localized("Menos series"), modifier = Modifier.size(18.dp))
         }
         Text(
             text = count.toString(),
@@ -2742,7 +2937,7 @@ private fun ProfileTab(
             enabled = enabled && count < 20,
             modifier = Modifier.size(40.dp)
         ) {
-            Icon(Icons.Default.Add, contentDescription = "Más series", modifier = Modifier.size(18.dp))
+            Icon(Icons.Default.Add, contentDescription = localized("Más series"), modifier = Modifier.size(18.dp))
         }
     }
 }
@@ -2803,22 +2998,20 @@ private fun SeriesSlot(
     val scheme = MaterialTheme.colorScheme
     var focused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(14.dp)
-    val borderColor = if (focused) scheme.primary else scheme.outlineVariant
-    val backgroundColor = if (focused) scheme.primary.copy(alpha = 0.08f) else scheme.surfaceVariant.copy(alpha = 0.5f)
+    val backgroundColor = if (focused) scheme.primaryContainer else scheme.surfaceContainerHighest
 
     Column(
         modifier = modifier
             .height(100.dp)
             .clip(shape)
-            .background(color = backgroundColor, shape = shape)
-            .border(1.dp, borderColor, shape),
+            .background(color = backgroundColor, shape = shape),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
         Text(
-            text = "Serie ${index + 1}",
+            text = localized("Serie %s", index + 1),
             style = MaterialTheme.typography.labelSmall,
-            color = if (focused) scheme.primary else scheme.onSurfaceVariant
+            color = if (focused) scheme.onPrimaryContainer else scheme.onSurfaceVariant
         )
         Spacer(Modifier.height(2.dp))
         BasicTextField(
@@ -2829,7 +3022,8 @@ private fun SeriesSlot(
                     textStyle = MaterialTheme.typography.headlineSmall.copy(
                         fontFamily = RepDisplayFont,
                         fontWeight = FontWeight.SemiBold,
-                        fontSize = 24.sp,
+                        fontSize = 28.sp,
+                        color = scheme.onSurface,
                         textAlign = TextAlign.Center
                     ),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
@@ -2923,7 +3117,7 @@ private fun RoutineSessionDialog(
                 val routineNames = routine.second
                 val lastPos = result.mapNotNull { entry -> routineNames.indexOf(entry.exercise).takeIf { it >= exerciseIndex } }.maxOrNull()
                 val next = (lastPos?.plus(1) ?: exerciseIndex)
-                voiceStatus = "Guardados ${entities.size} ejercicios por voz."
+                voiceStatus = localized("Guardados %s ejercicios por voz.", entities.size)
                 exerciseIndex = if (next < routine.second.size) next else routine.second.lastIndex
             }
         }
@@ -3038,20 +3232,12 @@ private fun RoutineSessionDialog(
                     Text(voiceStatus, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
                 }
 
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    IconButton(onClick = { showVoice = true; voiceStatus = "" }) {
-                        Icon(Icons.Default.Mic, contentDescription = localized("Entrenar por voz"))
-                    }
-                    Column(Modifier.weight(1f)) {
-                        Text(localized("Entrenar por voz"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                        Text(localized("Di el ejercicio, peso, reps y series"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    if (exerciseVideos.containsKey(machine?.name ?: "")) {
-                        IconButton(onClick = { machine?.let { onPlayVideo(it.name) } }) {
-                            Icon(Icons.Default.PlayArrow, contentDescription = "Ver video: ${machine?.name}", tint = MaterialTheme.colorScheme.primary)
-                        }
-                    }
-                }
+                VoiceEntryCard(
+                    onVoice = { showVoice = true; voiceStatus = "" },
+                    onVideo = { machine?.let { onPlayVideo(it.name) } },
+                    showVideo = exerciseVideos.containsKey(machine?.name ?: ""),
+                    videoLabel = machine?.name ?: ""
+                )
 
                 if (machine == null) {
                     Text(
@@ -3067,11 +3253,10 @@ private fun RoutineSessionDialog(
                     )
 
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(
+                        TonalInput(
                             value = weight,
                             onValueChange = { weight = it },
-                            label = { Text(localized("Peso usado (kg)")) },
-                            singleLine = true,
+                            label = localized("Peso usado (kg)"),
                             enabled = !saved,
                             modifier = Modifier.weight(1f)
                         )
@@ -3134,7 +3319,7 @@ private fun RoutineSessionDialog(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             val plan = TrainingMath.platePlan(enteredWeight)
-                            Text(localized("Discos: %s", plan.summary), style = MaterialTheme.typography.bodySmall)
+                            Text(localized("Discos: %s", localizedPlateSummary(plan.summary, LocalAppLanguage.current == AppLanguage.ENGLISH)), style = MaterialTheme.typography.bodySmall)
                             val ramp = TrainingMath.warmUpRamp(enteredWeight)
                             if (ramp.isNotEmpty()) {
                                 Text(localized("Calentamiento: ") + ramp.joinToString(" · ") { "${it.first} kg × ${it.second}" },
@@ -3231,10 +3416,10 @@ private fun RoutineSessionDialog(
                                 savedEntry = savedWithId
                                 sessionSets = sessionSets + savedWithId
                                 statusMessage = when {
-                                    latestWeight == null -> "Primer registro guardado. Volumen: ${entry.volumeKg()} kg."
-                                    enteredWeight > latestWeight -> "¡Subiste peso! +${enteredWeight - latestWeight} kg · Volumen: ${entry.volumeKg()} kg."
-                                    enteredWeight < latestWeight -> "Guardado. Bajaste ${latestWeight - enteredWeight} kg · Volumen: ${entry.volumeKg()} kg."
-                                    else -> "Guardado. Mantuviste el peso · Volumen: ${entry.volumeKg()} kg."
+                                    latestWeight == null -> localized("Primer registro guardado. Volumen: %s kg.", entry.volumeKg())
+                                    enteredWeight > latestWeight -> localized("¡Subiste peso! +%s kg · Volumen: %s kg.", enteredWeight - latestWeight, entry.volumeKg())
+                                    enteredWeight < latestWeight -> localized("Guardado. Bajaste %s kg · Volumen: %s kg.", latestWeight - enteredWeight, entry.volumeKg())
+                                    else -> localized("Guardado. Mantuviste el peso · Volumen: %s kg.", entry.volumeKg())
                                 }
                                 saving = false
                                 saved = true
@@ -3365,6 +3550,7 @@ private fun RoutineSessionDialog(
                     }
 
 @Composable
+@OptIn(ExperimentalMaterial3Api::class)
 private fun WorkoutDialog(
     database: GymTrackerDatabase,
     machine: MachineEntity,
@@ -3429,11 +3615,11 @@ private fun WorkoutDialog(
                         seriesCount = entry.sets
                         repsPerSet = entry.repsPerSet.map { it.toString() }
                         savedEntry = entities[0].copy(id = ids[0])
-                        voiceStatus = "Guardado por voz: ${entry.weightKg} kg, ${entry.sets} series."
+                        voiceStatus = localized("Guardado por voz: %s kg, %s series.", entry.weightKg, entry.sets)
                     } else {
                         voiceSaved = entities
                         showVoiceResult = true
-                        voiceStatus = "Guardados ${entities.size} ejercicios por voz."
+                        voiceStatus = localized("Guardados %s ejercicios por voz.", entities.size)
                     }
                 }
             }
@@ -3493,117 +3679,221 @@ private fun WorkoutDialog(
         androidx.compose.material3.MaterialTheme.colorScheme.onSurface
     }
 
-    AlertDialog(
+    ModalBottomSheet(
         onDismissRequest = onClose,
-        confirmButton = {
-            when {
-                savedEntry != null -> TextButton(onClick = onClose) { Text(localized("Cerrar")) }
-                else -> TextButton(
-                    enabled = validEntry && !saving,
-                    onClick = {
-                        val entry = previewEntry ?: return@TextButton
-                        saving = true
-                        scope.launch {
-                                                    database.workoutSetDao().insertWorkoutSet(entry)
-                                                    savedEntry = entry
-                                                    saving = false
-                                                }
-                                                scope.launch { syncManager.pushPendingSets(userId) }
-                    }
-                ) { Text(if (saving) "Guardando..." else "Guardar") }
-            }
-        },
-        dismissButton = { TextButton(onClick = onClose) { Text(localized("Cancelar")) } },
-        title = { Text(localized(machine.name)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                if (voiceStatus.isNotEmpty()) {
-                                    Text(voiceStatus, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-                                }
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    IconButton(onClick = { showVoice = true; voiceStatus = "" }) {
-                                                                Icon(Icons.Default.Mic, contentDescription = "Entrenar por voz")
-                                                            }
-                                                            if (exerciseVideos.containsKey(machine.name)) {
-                                                                                                                                IconButton(onClick = { onPlayVideo(machine.name) }) {
-                                                                                                                                    Icon(Icons.Default.PlayArrow, contentDescription = "Ver video: ${machine.name}", tint = MaterialTheme.colorScheme.primary)
-                                                                                                                                }
-                                                                                                                            }
-                                                            Text(localized("Entrenar por voz"), style = MaterialTheme.typography.titleSmall)
-                                                            Text(localized("Di el ejercicio, peso, reps y series"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                                        }
-                                                        OutlinedTextField(
-                                                            value = weight,
-                                                            onValueChange = { weight = it },
-                                                            label = { Text(localized("Peso kg")) },
-                                                            enabled = savedEntry == null
-                                                        )
+        sheetState = rememberModalBottomSheetState(),
+        dragHandle = { BottomSheetDefaults.DragHandle() },
+        containerColor = MaterialTheme.colorScheme.surface,
+        tonalElevation = 0.dp
+    ) {
+        Column(modifier = Modifier.fillMaxWidth().height(1000.dp)) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(localized("Series"), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    Spacer(Modifier.width(8.dp))
-                                    SeriesStepper(
-                                        count = seriesCount,
-                                        enabled = savedEntry == null,
-                                        onCountChange = { seriesCount = it }
-                                    )
-                                }
-                                Spacer(Modifier.height(2.dp))
-                                SeriesSlotsGrid(
-                                    reps = currentRepsList(),
-                                    enabled = savedEntry == null,
-                                    onRepsChange = { newList -> repsPerSet = newList }
-                                )
-if (savedEntry != null) {
-                    savedEntry?.let { entry ->
+                    Column(Modifier.weight(1f)) {
                         Text(
-                            "Guardado. Volumen: ${entry.volumeKg()} kg · ${entry.setsCompleted} series.",
-                            fontWeight = FontWeight.SemiBold,
-                            color = androidx.compose.material3.MaterialTheme.colorScheme.primary
+                            text = localized(machine.name),
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontFamily = RepDisplayFont,
+                            fontWeight = FontWeight.Black,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                    IconButton(onClick = onClose) {
+                        Icon(Icons.Default.Close, contentDescription = localized("Cerrar"))
+                    }
+                }
+
+                if (voiceStatus.isNotEmpty()) {
+                    Text(voiceStatus, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                }
+
+                VoiceEntryCard(
+                    onVoice = { showVoice = true; voiceStatus = "" },
+                    onVideo = { onPlayVideo(machine.name) },
+                    showVideo = exerciseVideos.containsKey(machine.name),
+                    videoLabel = machine.name
+                )
+
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TonalInput(
+                        value = weight,
+                        onValueChange = { weight = it },
+                        label = localized("Peso kg"),
+                        modifier = Modifier.weight(1f)
+                    )
+                    Row(
+                        modifier = Modifier
+                            .height(56.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(MaterialTheme.colorScheme.surfaceContainerHighest, RoundedCornerShape(12.dp)),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        IconButton(
+                            onClick = { weight = ((weight.toIntOrNull() ?: 0) - 5).coerceAtLeast(0).toString() },
+                            enabled = savedEntry == null
+                        ) {
+                            Icon(Icons.Default.Remove, contentDescription = localized("Quitar 5 kg"))
+                        }
+                        IconButton(
+                            onClick = { weight = ((weight.toIntOrNull() ?: 0) + 5).toString() },
+                            enabled = savedEntry == null
+                        ) {
+                            Icon(Icons.Default.Add, contentDescription = localized("Añadir 5 kg"))
+                        }
+                    }
+                }
+
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(localized("Series"), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.width(8.dp))
+                    SeriesStepper(
+                        count = seriesCount,
+                        enabled = savedEntry == null,
+                        onCountChange = { seriesCount = it }
+                    )
+                }
+                Spacer(Modifier.height(2.dp))
+                SeriesSlotsGrid(
+                    reps = currentRepsList(),
+                    enabled = savedEntry == null,
+                    onRepsChange = { newList -> repsPerSet = newList }
+                )
+
+                Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(
+                            localized("HERRAMIENTAS DE SERIE"),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        val plan = TrainingMath.platePlan(enteredWeight)
+                        Text(
+                            localized("Discos: %s", localizedPlateSummary(plan.summary, LocalAppLanguage.current == AppLanguage.ENGLISH)),
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        val ramp = TrainingMath.warmUpRamp(enteredWeight)
+                        if (ramp.isNotEmpty()) {
+                            Text(
+                                localized("Calentamiento: ") + ramp.joinToString(" · ") { "${it.first} kg × ${it.second}" },
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                        val suggestion = TrainingMath.suggestNextWeight(enteredWeight, currentReps.first().toIntOrNull() ?: 0)
+                        Text(
+                            if (suggestion != null) localized("Sugerencia: subir a %s kg", suggestion)
+                            else localized("Sube cuando llegues a %s reps", TrainingMath.DEFAULT_TOP_REPS),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (suggestion != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
-                if (group == null) {
-                    TextButton(
-                        onClick = onOpenProgress,
-                        contentPadding = PaddingValues(0.dp)
-                    ) {
+
+                if (savedEntry != null) {
+                    savedEntry?.let { entry ->
                         Text(
-                            localized("Sin grupo: crea una escuadra en Ranked para comparar."),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.primary,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
+                            localized("Guardado. Volumen: %s kg · %s series.", entry.volumeKg(), entry.setsCompleted),
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary
                         )
+                    }
+                }
+
+                if (group == null) {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                        tonalElevation = 0.dp
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(Icons.Default.Info, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(
+                                text = localized("Sin grupo: crea una escuadra en Ranked para comparar."),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f)
+                            )
+                            TextButton(onClick = onOpenProgress) { Text(localized("Ver Ranked")) }
+                        }
                     }
                 } else {
                     Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text(localized("TU POSICIÓN EN ESTA MÁQUINA"),
-                                style = androidx.compose.material3.MaterialTheme.typography.labelSmall,
-                                color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
+                            Text(
+                                localized("TU POSICIÓN EN ESTA MÁQUINA"),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Text(
                                 comparisonText,
-                                style = androidx.compose.material3.MaterialTheme.typography.titleMedium,
+                                style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = positionColor
                             )
                             Text(
                                 "${position.score} RP · mejor ${position.bestWeight} kg",
-                                style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
-                                color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Text(
-                                                            "Grupo: ${group.name}",
-                                                            style = androidx.compose.material3.MaterialTheme.typography.labelSmall,
-                                                            color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
-                                                        )
+                                "Grupo: ${group.name}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                     }
                 }
             }
+
+            HorizontalDivider()
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilledTonalButton(onClick = onClose, modifier = Modifier.weight(1f)) { Text(localized("Cancelar")) }
+                    Button(
+                        onClick = {
+                            if (savedEntry != null) {
+                                onClose()
+                            } else {
+                                val entry = previewEntry ?: return@Button
+                                saving = true
+                                scope.launch {
+                                    database.workoutSetDao().insertWorkoutSet(entry)
+                                    savedEntry = entry
+                                    saving = false
+                                }
+                                scope.launch { syncManager.pushPendingSets(userId) }
+                            }
+                        },
+                        enabled = savedEntry != null || (validEntry && !saving),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(
+                            if (saving) localized("Guardando...")
+                            else if (savedEntry != null) localized("Cerrar")
+                            else localized("Guardar")
+                        )
+                    }
+                }
+            }
         }
-    )
+    }
 
     if (showVoice) {
         VoiceLogDialog(

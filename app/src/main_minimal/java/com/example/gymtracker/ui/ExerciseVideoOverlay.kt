@@ -3,130 +3,152 @@ package com.example.gymtracker.ui
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.webkit.WebView
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.BottomSheetDefaults
+import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.res.painterResource
+import com.example.gymtracker.ui.theme.RepDisplayFont
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.ui.window.Dialog
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ExerciseVideoOverlay(exerciseName: String, onClose: () -> Unit) {
     val english = LocalAppLanguage.current == AppLanguage.ENGLISH
     val context = LocalContext.current
-    val video = exerciseVideos[exerciseName]
-    Dialog(onDismissRequest = onClose) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color.Black)
-        ) {
+    val exercise = exerciseSeeds.firstOrNull { it.name == exerciseName }
+    val video = videoFor(exerciseName)
+    val searchQuery = if (english) "$exerciseName how to" else "$exerciseName como hacer"
+    val searchUrl = "https://www.youtube.com/results?search_query=${Uri.encode(searchQuery)}"
+
+    ModalBottomSheet(
+        onDismissRequest = onClose,
+        sheetState = rememberModalBottomSheetState(),
+        dragHandle = { BottomSheetDefaults.DragHandle() },
+        containerColor = MaterialTheme.colorScheme.surface,
+        tonalElevation = 0.dp
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
             Column(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .padding(8.dp)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = localized(exerciseName),
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontFamily = RepDisplayFont,
+                            fontWeight = FontWeight.Black,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = localized(exercise?.category ?: ""),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    IconButton(onClick = onClose) {
+                        Icon(Icons.Default.Close, contentDescription = localized("Cerrar"))
+                    }
+                }
+
+                if (exercise != null) {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        tonalElevation = 0.dp
+                    ) {
+                        Image(
+                            painterResource(exercise.drawable),
+                            contentDescription = localized(exercise.name),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(220.dp)
+                                .padding(8.dp)
+                                .clip(RoundedCornerShape(12.dp)),
+                            contentScale = ContentScale.Crop
+                        )
+                    }
+                }
+
+                Text(
+                    text = localized(exercise?.description ?: localized("Sin descripción para este ejercicio.")),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+
+                if (video != null) {
                     Text(
-                        text = exerciseName,
-                        color = Color.White,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
+                        text = localized(video.tip),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    TextButton(onClick = onClose) {
-                        Text(localized("Cerrar"), color = Color.White)
-                    }
                 }
 
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f)
-                ) {
-                    if (video == null) {
-                        Text(
-                            text = localized("Sin animación para este ejercicio"),
-                            color = Color.White,
-                            modifier = Modifier.align(Alignment.Center)
-                        )
-                    } else {
-                        AndroidView(
-                            factory = { ctx ->
-                                WebView(ctx).apply {
-                                    settings.javaScriptEnabled = false
-                                    settings.loadWithOverviewMode = true
-                                    settings.useWideViewPort = true
-                                    setBackgroundColor(android.graphics.Color.BLACK)
-                                    loadUrl(video.url)
-                                }
-                            },
-                            modifier = Modifier.fillMaxSize(),
-                            onRelease = { it.destroy() }
-                        )
-                    }
-                }
-
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(8.dp),
-                    verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp)
-                ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (video != null) {
-                        Text(
-                            text = video.tip,
-                            color = Color.White.copy(alpha = 0.92f),
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                    }
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(
-                            text = localized("Animación: Open Exercises Dataset (CC BY 4.0)"),
-                            color = Color.White.copy(alpha = 0.65f),
-                            style = MaterialTheme.typography.bodySmall,
+                        FilledTonalButton(
+                            onClick = { openUrl(context, video.url) },
                             modifier = Modifier.weight(1f)
-                        )
-                        TextButton(onClick = {
-                            openUrl(context, "https://creativecommons.org/licenses/by/4.0/")
-                        }) {
-                            Text(localized("Licencia"), color = Color.White)
+                        ) {
+                            Icon(Icons.Default.PlayArrow, contentDescription = null)
+                            Spacer(Modifier.width(6.dp))
+                            Text(localized("Reproducir animación"))
                         }
                     }
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.fillMaxWidth()
+                    Button(
+                        onClick = { openUrl(context, searchUrl) },
+                        modifier = if (video == null) Modifier.fillMaxWidth() else Modifier.weight(1f)
                     ) {
-                        TextButton(onClick = {
-                            openUrl(
-                                context,
-                                "https://www.youtube.com/results?search_query=${Uri.encode(if (english) "$exerciseName how to" else "$exerciseName como hacer")}"
-                            )
-                        }) {
-                            Text(localized("Buscar vídeo en YouTube"), color = Color.White)
-                        }
+                        Icon(Icons.Default.Search, contentDescription = null)
+                        Spacer(Modifier.width(6.dp))
+                        Text(localized("Buscar en YouTube"))
                     }
+                }
+
+                Text(
+                    text = localized("Animación: Open Exercises Dataset (CC BY 4.0)"),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                TextButton(onClick = { openUrl(context, "https://creativecommons.org/licenses/by/4.0/") }) {
+                    Text(localized("Licencia"))
                 }
             }
         }

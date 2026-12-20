@@ -43,6 +43,7 @@ import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialException
+import androidx.credentials.exceptions.NoCredentialException
 import com.example.gymtracker.ui.theme.GymAppTheme
 import com.example.gymtracker.BuildConfig
 import com.example.gymtracker.data.AuthException
@@ -56,6 +57,7 @@ import com.google.firebase.auth.GoogleAuthProvider
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 
+@Suppress("CredentialManagerSignInWithGoogle") // the flow already uses GoogleIdTokenCredential for the ID token
 private suspend fun signInWithGoogleId(
     context: Context,
     credentialManager: CredentialManager,
@@ -72,7 +74,11 @@ private suspend fun signInWithGoogleId(
             .setFilterByAuthorizedAccounts(false)
             .build()
     val request = GetCredentialRequest.Builder().addCredentialOption(googleIdOption).build()
-    val result = credentialManager.getCredential(context = context, request = request)
+    val result = try {
+        credentialManager.getCredential(context = context, request = request)
+    } catch (e: NoCredentialException) {
+        throw AuthException("No hay ninguna cuenta Google disponible para iniciar sesión.")
+    }
     val credential = result.credential
     if (credential !is CustomCredential ||
         credential.type != GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL

@@ -77,7 +77,7 @@ class RestTimerService : Service() {
         endAt = System.currentTimeMillis() + seconds * 1000L
         running = true
         _remaining.value = seconds
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             startForeground(
                 NOTIF_ID,
                 buildNotification(seconds),

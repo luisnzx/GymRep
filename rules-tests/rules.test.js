@@ -86,8 +86,9 @@ function revocationPayload(over = {}) {
 let env;
 
 async function seed(uid, data) {
-  const admin = env.adminContext().firestore();
-  await setDoc(doc(admin, `users/${uid}`), data);
+  await env.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), `users/${uid}`), data);
+  });
 }
 
 async function clear() {
@@ -219,14 +220,16 @@ test('under-16: aging up to 16 with consent and health is allowed', async () => 
   await assertSucceeds(updateDoc(doc(db, 'users/alice'), profileWithHealth({ age: 18 })));
 });
 
-test('create: age 15 is denied', async () => {
+test('create: age 15 is denied, and age without consent is denied', async () => {
   const db = env.authenticatedContext('alice').firestore();
   await assertFails(setDoc(doc(db, 'users/alice'), profileWithHealth({ age: 15 })));
+  // age is health data: it cannot be stored without consent
+  await assertFails(setDoc(doc(env.authenticatedContext('bob').firestore(), 'users/bob'), baseProfile({ age: 16, healthConsentAt: 0 })));
 });
 
-test('create: age 16 without health is allowed', async () => {
+test('create: age 16 with consent and health is allowed', async () => {
   const db = env.authenticatedContext('alice').firestore();
-  await assertSucceeds(setDoc(doc(db, 'users/alice'), baseProfile({ age: 16, healthConsentAt: 0 })));
+  await assertSucceeds(setDoc(doc(db, 'users/alice'), profileWithHealth({ age: 16 })));
 });
 
 test('create/update: unexpected extra field is denied', async () => {

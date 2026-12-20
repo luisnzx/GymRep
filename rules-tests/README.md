@@ -8,17 +8,25 @@ under-16 purge.
 
 ## Run
 
-```bash
-# 1. start the emulator (separate terminal)
-firebase emulators:start --only firestore --project demo-gymtracker
+One shot (starts the emulator, runs the suite, stops it):
 
-# 2. run the suite
-cd rules-tests
-npm install
-npm test
+```bash
+firebase emulators:exec --only firestore --project demo-gymtracker "cd rules-tests && npm test"
 ```
 
-Optional overrides: `FIRESTORE_EMULATOR_HOST=127.0.0.1:8080`.
+Or split:
+
+```bash
+firebase emulators:start --only firestore --project demo-gymtracker   # terminal 1
+cd rules-tests && npm install && npm test                             # terminal 2
+```
+
+Optional override: `FIRESTORE_EMULATOR_HOST=127.0.0.1:8080`.
+
+The suite has 22 assertions/tests covering the full `pushProfile` create/update
+payload, `onboardingCompleted`, consent-gated `sex`/`activityLevel`, the revoke
+payload, the under-16 purge, and negatives (other user, anonymous, extra
+fields, wrong types, age without consent).
 
 Expected `PERMISSION_DENIED` emulator logs are passes — they come from the
 negative assertions (other-user writes, anonymous writes, consent 0 with health

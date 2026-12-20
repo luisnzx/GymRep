@@ -22,13 +22,12 @@ service cloud.firestore {
 
     // Type/range checks for the health fields other than age (age is gated by
     // validAgeCreate/validAgeUpdate so the under-16 rule stays explicit).
-    // weightKg is written by the client as a Double and read back as a Double,
-    // so both Firestore number types are accepted.
+    // weightKg is written by the client as a Double (a Firestore float), so it
+    // is validated as `number`, which covers both int and float values.
     function validHealth(data) {
       return (!('heightCm' in data) || (data.heightCm is int && data.heightCm >= 100 && data.heightCm <= 250))
         && (!('weightKg' in data)
-            || ((data.weightKg is int || data.weightKg is double)
-                && data.weightKg >= 20 && data.weightKg <= 500))
+            || (data.weightKg is number && data.weightKg >= 20 && data.weightKg <= 500))
         && (!('sex' in data) || (data.sex is string && data.sex.size() <= 20
             && (data.sex == '' || data.sex in ['male', 'female', 'other'])))
         && (!('activityLevel' in data) || (data.activityLevel is string

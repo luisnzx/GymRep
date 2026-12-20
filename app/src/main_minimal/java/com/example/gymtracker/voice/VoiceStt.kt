@@ -14,10 +14,6 @@ import org.json.JSONObject
 import org.vosk.Model
 import org.vosk.Recognizer
 import java.io.File
-import java.io.FileOutputStream
-import java.io.InputStream
-import java.net.HttpURLConnection
-import java.util.zip.ZipInputStream
 import kotlin.math.sqrt
 
 /**
@@ -34,6 +30,14 @@ import kotlin.math.sqrt
 object VoiceStt {
     private const val MODEL_NAME = "vosk-model-small-es-0.42"
     private const val MODEL_URL = "https://alphacephei.com/vosk/models/$MODEL_NAME.zip"
+
+    /**
+     * SHA-256 of the exact remote archive, or null to disable the remote
+     * download. The model is also bundled in assets/; the remote path only runs
+     * when the bundled copy is missing, and it must never extract bytes that
+     * were not verified against a pinned hash.
+     */
+    private val MODEL_SHA256: String? = null
     private const val SAMPLE_RATE = 16000
 
     @Volatile private var model: Model? = null
@@ -57,7 +61,14 @@ object VoiceStt {
         try {
             val dir = File(context.filesDir, MODEL_NAME)
             if (!isModelReady(dir)) {
-                val fromAssets = extractFromAssets(context, dir, onProgress).isSuccess
+                val fromAssets = try {
+                    extractFromAssets(context, dir, onProgress).isSuccess && isModelReady(dir)
+                } catch (e: UnsafeArchiveException) {
+                    // The bundled archive failed validation: do not fall back to
+                    // the network and extract something else.
+                    dir.deleteRecursively()
+                    throw e
+                }
                 if (!fromAssets) {
                     dir.deleteRecursively()
                     downloadAndUnzip(context, dir, onProgress)
@@ -75,57 +86,25 @@ object VoiceStt {
 
     private fun extractFromAssets(context: Context, dest: File, onProgress: (Int) -> Unit): Result<Unit> = runCatching {
         context.assets.open("voice/$MODEL_NAME.zip").use { input ->
-            extractZip(input, dest, onProgress)
+            ArchiveExtractor.extract(input, dest, onProgress)
         }
     }
 
     private fun downloadAndUnzip(context: Context, dest: File, onProgress: (Int) -> Unit) {
         val zip = File(context.cacheDir, "$MODEL_NAME.zip")
-        val connection = (java.net.URL(MODEL_URL).openConnection() as HttpURLConnection)
-        connection.connectTimeout = 20000
-        connection.readTimeout = 90000
-        val code = connection.responseCode
-        if (code !in 200..299) throw IllegalStateException("Descarga falló (HTTP $code)")
-
-        val total = connection.contentLengthLong.takeIf { it > 0 } ?: -1L
-        zip.outputStream().use { out ->
-            val input = connection.inputStream
-            val buffer = ByteArray(16 * 1024)
-            var read: Int
-            var done = 0L
-            while (input.read(buffer).also { read = it } != -1) {
-                out.write(buffer, 0, read)
-                done += read
-                if (total > 0) onProgress(((done * 100) / total).toInt().coerceIn(0, 100))
-            }
+        try {
+            ArchiveExtractor.downloadAndExtract(
+                url = MODEL_URL,
+                zipFile = zip,
+                dest = dest,
+                onProgress = onProgress,
+                sha256 = MODEL_SHA256,
+            )
+            if (!isModelReady(dest)) throw IllegalStateException("El modelo no se descargó correctamente")
+            onProgress(100)
+        } finally {
+            zip.delete()
         }
-        connection.disconnect()
-
-        extractZip(zip.inputStream().buffered(), dest, onProgress)
-        zip.delete()
-        if (!isModelReady(dest)) throw IllegalStateException("El modelo no se descargó correctamente")
-        onProgress(100)
-    }
-
-    private fun extractZip(input: InputStream, dest: File, onProgress: (Int) -> Unit) {
-        dest.mkdirs()
-        ZipInputStream(input).use { zis ->
-            var entry = zis.nextEntry
-            while (entry != null) {
-                if (!entry.isDirectory) {
-                    val parts = entry.name.split('/')
-                    if (parts.size > 1) {
-                        val outFile = File(dest, parts.drop(1).joinToString("/"))
-                        outFile.parentFile?.mkdirs()
-                        FileOutputStream(outFile).use { out -> zis.copyTo(out, 16 * 1024) }
-                    }
-                }
-                zis.closeEntry()
-                entry = zis.nextEntry
-            }
-        }
-        if (!isModelReady(dest)) throw IllegalStateException("El modelo no se descargó correctamente")
-        onProgress(100)
     }
 
     fun start(

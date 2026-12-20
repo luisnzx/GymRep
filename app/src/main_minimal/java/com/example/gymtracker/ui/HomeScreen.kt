@@ -2588,7 +2588,7 @@ private fun ProfileTab(
                         val consentText = if (consentAt > 0) SimpleDateFormat("d MMMM yyyy", Locale("es", "ES")).format(Date(consentAt)) else "—"
                         Text(localized("Consentimiento activo desde %s.", consentText), style = MaterialTheme.typography.bodySmall)
                     } else {
-                        Text(localized("Sin consentimiento de datos de salud. No se guardan ni se sincronizan peso, altura o edad."), style = MaterialTheme.typography.bodySmall)
+                        Text(localized("Sin consentimiento de datos de salud. No se guardan ni se sincronizan peso, altura, edad, sexo ni actividad."), style = MaterialTheme.typography.bodySmall)
                     }
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.Center) {
                         TextButton(onClick = { showRevokeDialog = true }, enabled = consentActive) { Text(localized("Retirar consentimiento")) }
@@ -2871,7 +2871,7 @@ private fun ProfileTab(
             onDismissRequest = { showConsentDialog = false },
             title = { Text(localized("Consentimiento para datos de salud")) },
             text = {
-                Text(localized("Peso, altura y edad son información relacionada con tu salud. Los usamos para configurar tu plan, registrar y analizar tus entrenamientos y, si lo autorizas, sincronizarlos. Base legal: tu consentimiento explícito (art. 9.2.a RGPD). No se usan para publicidad. Puedes retirar el consentimiento cuando quieras en Perfil → Privacidad y consentimiento; si lo retiras, borramos estos datos de este teléfono y de Firebase."))
+                Text(localized("Peso, altura, edad, sexo y nivel de actividad son información relacionada con tu salud. Si autorizas Health Connect, también leemos tus pasos en el teléfono para el resumen de actividad; no se guardan ni se sincronizan. Los usamos para configurar tu plan, registrar y analizar tus entrenamientos y, si lo autorizas, sincronizarlos. Base legal: tu consentimiento explícito (art. 9.2.a RGPD). No se usan para publicidad. Puedes retirar el consentimiento cuando quieras en Perfil → Privacidad y consentimiento; si lo retiras, borramos estos datos de este teléfono y reintentamos borrarlos de Firebase."))
             },
             confirmButton = {
                 TextButton(onClick = {
@@ -2893,7 +2893,7 @@ private fun ProfileTab(
             onDismissRequest = { showRevokeDialog = false },
             title = { Text(localized("Retirar consentimiento")) },
             text = {
-                Text(localized("Se borrarán peso, altura y edad de este teléfono y de Firebase. La sincronización de datos de salud dejará de enviarlos. Esta acción no se puede deshacer; podrás volver a consentir más adelante."))
+                Text(localized("Se borrarán peso, altura, edad, sexo y nivel de actividad de este teléfono y se reintentará borrarlos de Firebase en el siguiente guardado o sincronización. La sincronización de datos de salud dejará de enviarlos. Esta acción no se puede deshacer; podrás volver a consentir más adelante."))
             },
             confirmButton = {
                 TextButton(onClick = {

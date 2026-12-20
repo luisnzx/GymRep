@@ -22,3 +22,5 @@ google-services.json
 /apk/GymTracker-3.0.0.apk
 /apk/GymTracker-3.1.0.apk
 /apk/GymTracker-3.1.0.aab
+
+/rules-tests/node_modules/

@@ -6,31 +6,47 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    function healthChanged(data) {
-      return request.method == 'update'
-        && (('heightCm' in data && (!('heightCm' in resource.data) || resource.data.heightCm != data.heightCm))
-            || ('weightKg' in data && (!('weightKg' in resource.data) || resource.data.weightKg != data.weightKg))
-            || ('age' in data && (!('age' in resource.data) || resource.data.age != data.age)));
+    // Health-related profile fields. They are special-category data: they may
+    // only be present in a document together with a non-zero consent timestamp.
+    function hasHealth(data) {
+      return ('heightCm' in data) || ('weightKg' in data) || ('age' in data)
+        || ('sex' in data) || ('activityLevel' in data);
     }
 
     function validConsent(data) {
-      let hasHealth = ('heightCm' in data) || ('weightKg' in data) || ('age' in data);
       let consentOk = !('healthConsentAt' in data)
         || (data.healthConsentAt is int && data.healthConsentAt >= 0);
-      return !hasHealth
+      return !hasHealth(data)
         || (consentOk && data.healthConsentAt is int && data.healthConsentAt > 0);
+    }
+
+    // Type/range checks for the health fields other than age (age is gated by
+    // validAgeCreate/validAgeUpdate so the under-16 rule stays explicit).
+    // weightKg is written by the client as a Double and read back as a Double,
+    // so both Firestore number types are accepted.
+    function validHealth(data) {
+      return (!('heightCm' in data) || (data.heightCm is int && data.heightCm >= 100 && data.heightCm <= 250))
+        && (!('weightKg' in data)
+            || ((data.weightKg is int || data.weightKg is double)
+                && data.weightKg >= 20 && data.weightKg <= 500))
+        && (!('sex' in data) || (data.sex is string && data.sex.size() <= 20
+            && (data.sex == '' || data.sex in ['male', 'female', 'other'])))
+        && (!('activityLevel' in data) || (data.activityLevel is string
+            && data.activityLevel.size() <= 20
+            && (data.activityLevel == '' || data.activityLevel in ['sedentary', 'light', 'moderate', 'active'])));
     }
 
     function validBase(data) {
       return data.keys().hasOnly([
-        'name', 'email', 'provider', 'phone', 'heightCm', 'weightKg', 'age',
-        'healthConsentAt',
+        'name', 'email', 'provider', 'phone', 'heightCm', 'weightKg', 'age', 'sex',
+        'activityLevel', 'healthConsentAt',
         'fitnessGoal', 'experienceLevel', 'daysPerWeek', 'sessionMinutes',
-        'avatarUrl', 'useRoundsSystem', 'updatedAt'
+        'avatarUrl', 'useRoundsSystem', 'onboardingCompleted', 'updatedAt'
       ])
       && data.keys().hasAll([
         'name', 'email', 'provider', 'phone', 'fitnessGoal', 'experienceLevel',
-        'daysPerWeek', 'sessionMinutes', 'avatarUrl', 'useRoundsSystem', 'updatedAt'
+        'daysPerWeek', 'sessionMinutes', 'avatarUrl', 'useRoundsSystem',
+        'onboardingCompleted', 'updatedAt'
       ])
       && data.name is string && data.name.size() > 0 && data.name.size() <= 100
       && data.email is string && data.email.size() > 0 && data.email.size() <= 254
@@ -42,9 +58,9 @@ service cloud.firestore {
       && data.sessionMinutes is int && data.sessionMinutes >= 0 && data.sessionMinutes <= 600
       && data.avatarUrl is string && data.avatarUrl.size() <= 500
       && data.useRoundsSystem is bool
+      && data.onboardingCompleted is bool
       && data.updatedAt is int && data.updatedAt > 0
-      && (!('heightCm' in data) || (data.heightCm is int && data.heightCm >= 100 && data.heightCm <= 250))
-      && (!('weightKg' in data) || (data.weightKg is int && data.weightKg >= 20 && data.weightKg <= 500))
+      && validHealth(data)
       && validConsent(data);
     }
 
@@ -54,23 +70,28 @@ service cloud.firestore {
     }
 
     function validAgeUpdate(data) {
+      // 16+ only. A legacy document under 16 can only be aged up with consent
+      // or purged (see validUnderAgeUpdate); it cannot keep an age < 16.
       return !('age' in data)
-        || ((data.age is int) && data.age >= 13 && data.age <= 120 && (
-          data.age >= 16
-          || ('age' in resource.data && resource.data.age == data.age && !healthChanged(data))
-        ));
+        || ((data.age is int) && data.age >= 16 && data.age <= 120);
+    }
+
+    // Legacy under-16 documents: only two shapes are allowed, an age-up to 16+
+    // with active consent, or a full purge that removes every health field and
+    // resets consent to 0. Name/other edits on a still-under-16 document are
+    // denied so the account cannot stay under-age with stale health data.
+    function validUnderAgeUpdate(data) {
+      let oldUnderAge = 'age' in resource.data && resource.data.age < 16;
+      let agedUp = data.age is int && data.age >= 16
+        && data.healthConsentAt is int && data.healthConsentAt > 0;
+      let purged = !('age' in data) && !('heightCm' in data) && !('weightKg' in data)
+        && !('sex' in data) && !('activityLevel' in data)
+        && data.healthConsentAt == 0;
+      return !oldUnderAge || agedUp || purged;
     }
 
     function validProfileCreate() {
       return validBase(request.resource.data) && validAgeCreate(request.resource.data);
-    }
-
-    function validUnderAgeUpdate(data) {
-      let oldUnderAge = 'age' in resource.data && resource.data.age < 16;
-      return !oldUnderAge
-        || ((data.age is int && data.age >= 16 && data.healthConsentAt is int && data.healthConsentAt > 0))
-        || (!('heightCm' in data) && !('weightKg' in data) && !('age' in data)
-            && (!('healthConsentAt' in data) || data.healthConsentAt == 0));
     }
 
     function validProfileUpdate() {

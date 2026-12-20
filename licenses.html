@@ -25,10 +25,10 @@
 <body>
 <main>
   <h1>Licencias y atribuciones — GymTracker</h1>
-  <p class="meta">Última actualización: 18 de diciembre de 2026 · Versión 1.0</p>
+  <p class="meta">Última actualización: 20 de diciembre de 2026 · Versión 1.1 (app 3.10.0)</p>
 
   <div class="card">
-    <p>GymTracker es una app independiente; no está afiliada a Google, Firebase ni a ningún gimnasio. Esta página recoge las atribuciones de los contenidos y componentes de terceros incluidos en la app.</p>
+    <p>GymTracker es una app independiente; no está afiliada a Google, Firebase ni a ningún gimnasio. Esta página recoge las atribuciones de los contenidos y componentes de terceros incluidos en la app. Es un resumen: los textos completos de cada licencia y los archivos NOTICE deben empaquetarse en el APK (por ejemplo, <code>META-INF/LICENSE</code> y <code>META-INF/NOTICE</code>) y esa copia embaldonada es la que cuenta para el cumplimiento.</p>
   </div>
 
   <h2>1. Vídeos y animaciones de ejercicio</h2>
@@ -44,20 +44,22 @@
   <h2>2. Imágenes de ejercicio</h2>
   <ul>
     <li><strong>Contenido:</strong> fotografías de ejercicios de Pexels.</li>
-        <li><strong>Licencias:</strong> Pexels License, que permite uso libre, modificación y distribución, incluida la comercial, sin atribución obligatoria. Las atribuciones y las fotos concretas están en <a href="https://github.com/luisnzx/GymTracker/blob/main/IMAGE_ATTRIBUTIONS.md">IMAGE_ATTRIBUTIONS.md</a>.</li>
-        <li><strong>Modificaciones:</strong> las imágenes se han redimensionado y centrado en un cuadrado de 900 × 900 px con una banda blanca de 30 px, y se les ha aplicado un ajuste suave de brillo, contraste y saturación. Esta es una modificación indicada.</li>
-        <li><strong>Enlaces:</strong> <a href="https://www.pexels.com/">pexels.com</a> · <a href="https://www.pexels.com/license/">Pexels License</a></li>
-      </ul>
-      <p>La lista detallada por imagen (foto, descripción y enlace de origen) está en <a href="IMAGE_ATTRIBUTIONS.md">IMAGE_ATTRIBUTIONS.md</a> del repositorio. Cada uno de los 63 ejercicios tiene una foto propia; no dos entradas comparten imagen.</p>
+    <li><strong>Licencias:</strong> Pexels License, que permite uso libre, modificación y distribución, incluida la comercial, sin atribución obligatoria. Las atribuciones y las fotos concretas están en <a href="https://github.com/luisnzx/GymTracker/blob/main/IMAGE_ATTRIBUTIONS.md">IMAGE_ATTRIBUTIONS.md</a>.</li>
+    <li><strong>Modificaciones:</strong> las imágenes se han redimensionado y centrado en un cuadrado de 900 × 900 px con una banda blanca de 30 px, y se les ha aplicado un ajuste suave de brillo, contraste y saturación. Esta es una modificación indicada.</li>
+    <li><strong>Enlaces:</strong> <a href="https://www.pexels.com/">pexels.com</a> · <a href="https://www.pexels.com/license/">Pexels License</a></li>
+  </ul>
+  <p>La lista detallada por imagen (foto, descripción y enlace de origen) está en <a href="IMAGE_ATTRIBUTIONS.md">IMAGE_ATTRIBUTIONS.md</a> del repositorio. Cada uno de los 63 ejercicios tiene una foto propia; no dos entradas comparten imagen.</p>
 
   <h2>3. Software de terceros</h2>
   <p>La app utiliza bibliotecas de código abierto y plataformas de terceros. Estas se usan bajo sus propias licencias; a título resumido:</p>
   <ul>
+    <li><strong>Vosk (vosk-android)</strong> — reconocimiento de voz en el dispositivo. Licencia <strong>Apache License 2.0</strong>. Texto completo y NOTICE de la biblioteca deben incluirse en el APK.</li>
+    <li><strong>JNA (Java Native Access)</strong> — acceso a librerías nativas. Licencia <strong>LGPL-2.1-or-later / Apache-2.0</strong> (según la distribución utilizada); incluya el texto de la licencia aplicable y NOTICE, y respete los requisitos de la LGPL (libertad de reemplazar la librería nativa / enlazado dinámico según lo que indique la versión usada).</li>
     <li>Android y AndroidX, Room, Firebase (Authentication/Firestore), Kotlin, kotlinx.coroutines y Coil (cuando se usa): licencias Apache 2.0 o BSD, según la biblioteca.</li>
     <li>Los servicios de Google (Firebase Authentication y Firestore) se rigen por sus términos de servicio y políticas de privacidad.</li>
     <li>Los créditos completos de cada biblioteca están en sus archivos de licencia y en los repositorios de origen.</li>
   </ul>
-  <p>Esta app no redistribuye el código de terceros más allá de lo permitido por sus licencias.</p>
+  <p>Esta app no redistribuye el código de terceros más allá de lo permitido por sus licencias. Antes de publicar una versión, verifica que el APK contenga los textos completos y NOTICE de las bibliotecas redistribuidas (Vosk, JNA y las demás) y añádelos si faltan; esta página no sustituye esos archivos.</p>
 
   <h2>4. Contenido propio</h2>
   <p>El diseño, la lógica y los textos originales de GymTracker son propiedad del desarrollador de la app, salvo los contenidos de terceros citados arriba. Los vídeos e imágenes de ejercicio no son propios del desarrollador y se incluyen bajo las licencias indicadas.</p>

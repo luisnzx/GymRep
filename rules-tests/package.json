@@ -1,0 +1,13 @@
+{
+  "name": "gymtracker-firestore-rules-tests",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Firestore emulator rules tests for GymTracker (design/3.10). Run with the Firestore emulator on 127.0.0.1:8080.",
+  "scripts": {
+    "test": "node rules.test.js"
+  },
+  "dependencies": {
+    "@firebase/rules-unit-testing": "^5.0.2",
+    "firebase": "^12.0.0"
+  }
+}

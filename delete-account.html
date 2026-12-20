@@ -29,11 +29,11 @@
 <body>
 <main>
   <h1>Eliminar cuenta y datos — GymTracker</h1>
-  <p class="meta">GymTracker · desarrollador individual · 18 de diciembre de 2026</p>
+  <p class="meta">GymTracker 3.10.0 · desarrollador individual · 20 de diciembre de 2026</p>
 
   <div class="card danger">
     <p><strong>Esta página es la solicitud oficial de baja desde la web.</strong> Funciona sin tener la app instalada. No necesitas contraseña. No usamos cookies ni analítica en esta página.</p>
-    <p>Para empezar, pulsa el botón y abre una solicitud en GitHub. El desarrollador revisará la solicitud y eliminará la cuenta, el perfil, los entrenamientos y los datos de salud asociados dentro de un plazo no superior a 30 días.</p>
+    <p>Para empezar, pulsa el botón y abre una solicitud en GitHub. El desarrollador revisará la solicitud y eliminará la cuenta, el perfil, los entrenamientos y los datos de salud asociados. La baja se intenta completar en un plazo no superior a 30 días desde la revisión de la solicitud; si algo la impide, se explicará en el issue y se mantendrá solo el mínimo necesario hasta resolverlo, con reintentos.</p>
     <p><button id="openRequest">Abrir solicitud de eliminación en GitHub</button></p>
     <p class="small">Si el botón no funciona, abre manualmente <a href="https://github.com/luisnzx/GymTracker/issues/new">un issue nuevo</a> en el repositorio y usa el título y el texto que aparecen abajo.</p>
   </div>
@@ -47,13 +47,13 @@
   </ul>
 
   <h2>Retirar solo el consentimiento de datos de salud</h2>
-  <p>Si no quieres eliminar la cuenta pero sí retirar el consentimiento de datos de salud, usa la app: Perfil → Privacidad y consentimiento → Retirar consentimiento. La app borra peso, altura y edad del teléfono y de Firebase y deja de sincronizarlos, sin borrar la cuenta ni las series de entrenamiento. Si no tienes la app, abre un issue indicando tu ID de cuenta (Google) o el correo asociado y pide la retirada del consentimiento; no incluyas los valores de peso, altura o edad en el issue.</p>
+  <p>Si no quieres eliminar la cuenta pero sí retirar el consentimiento de datos de salud, usa la app: Perfil → Privacidad y consentimiento → Retirar consentimiento. La app borra peso, altura, edad, sexo y nivel de actividad del teléfono de inmediato y reintenta borrarlos de Firebase en el siguiente guardado o sincronización; si esa sincronización falla, el mensaje lo indica y los datos del servidor se borran al reintentar, sin borrar la cuenta ni las series de entrenamiento. Si no tienes la app, abre un issue indicando tu ID de cuenta (Google) o el correo asociado y pide la retirada del consentimiento; no incluyas los valores de peso, altura, edad, sexo ni actividad en el issue.</p>
 
   <h2>Qué debes indicar</h2>
   <ul>
     <li>Si usas Google: el <strong>ID de cuenta</strong> que aparece en la app en Perfil → Cuenta (etiquetado como “ID de cuenta (Google)”). Ese ID permite localizar la cuenta sin publicar tu correo.</li>
     <li>Si no puedes abrir la app: el correo electrónico o el nombre de la cuenta de Google que usaste. Ten en cuenta que los issues de GitHub son públicos: no incluyas contraseñas, datos de salud, pagos ni información sensible.</li>
-    <li>La versión de la app si la sabes (3.2.0 o la que tengas instalada) y una frase de confirmación: “Solicito la eliminación de mi cuenta y de todos mis datos de GymTracker”.</li>
+    <li>La versión de la app si la sabes (3.10.0 o la que tengas instalada) y una frase de confirmación: “Solicito la eliminación de mi cuenta y de todos mis datos de GymTracker”.</li>
   </ul>
 
   <h2>Qué puede conservarse</h2>
@@ -68,7 +68,7 @@
     <li>Pulsa “Abrir solicitud de eliminación en GitHub”.</li>
     <li>Revisa el título y el texto precargado; añade el ID de cuenta o el correo si procede.</li>
     <li>Envía el issue. Guarda el enlace o el número del issue como acuse.</li>
-    <li>El desarrollador responderá en el mismo issue. La baja se completa cuando se confirma la eliminación; si hay un problema, se explica y se mantiene solo lo mínimo.</li>
+    <li>El desarrollador responderá en el mismo issue. La baja se completa cuando se confirma la eliminación; si hay un problema, se explica y se mantiene solo lo mínimo, con reintentos.</li>
   </ol>
 
   <h2>Privacidad y contacto</h2>

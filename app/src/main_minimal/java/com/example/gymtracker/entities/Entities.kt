@@ -36,6 +36,7 @@ data class UserEntity(
     val passwordHash: String = "",
     val provider: String = "email", // email or google
     val googleId: String? = null,
+    val firebaseUid: String? = null,
     val createdAt: Long = 0L,
 
     // User settings

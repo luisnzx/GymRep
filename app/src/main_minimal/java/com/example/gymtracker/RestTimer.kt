@@ -5,9 +5,12 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
+import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
@@ -74,7 +77,15 @@ class RestTimerService : Service() {
         endAt = System.currentTimeMillis() + seconds * 1000L
         running = true
         _remaining.value = seconds
-        startForeground(NOTIF_ID, buildNotification(seconds), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            startForeground(
+                NOTIF_ID,
+                buildNotification(seconds),
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+            )
+        } else {
+            startForeground(NOTIF_ID, buildNotification(seconds))
+        }
         handler.removeCallbacksAndMessages(null)
         handler.post(ticker)
     }
@@ -88,7 +99,11 @@ class RestTimerService : Service() {
                 stopTimer()
                 return
             }
-            getSystemService(NotificationManager::class.java).notify(NOTIF_ID, buildNotification(left))
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+                checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+            ) {
+                getSystemService(NotificationManager::class.java).notify(NOTIF_ID, buildNotification(left))
+            }
             handler.postDelayed(this, 1000L)
         }
     }

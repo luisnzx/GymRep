@@ -5,7 +5,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -96,9 +98,10 @@ data class UserPlan(
 fun suggestedSplit(days: Int): String = when (days) {
     2 -> "Full body · 2 días"
     3 -> "Torso / Pierna / Full body"
-    4 -> "Push / Pull / Legs / Full body"
-    5 -> "Push / Pull / Legs / Push / Pull"
-    else -> "Push / Pull / Legs / Push / Pull / Legs"
+    4 -> "Empujar / Tirar / Piernas / Full body"
+    5 -> "Empujar / Tirar / Piernas / Empujar / Tirar"
+    6 -> "Empujar / Tirar / Piernas / Empujar / Tirar / Piernas"
+    else -> "Empujar / Tirar / Piernas / Empujar / Tirar / Piernas / Empujar / Tirar"
 }
 
 fun planFocus(plan: UserPlan): String = when (plan.goal) {
@@ -124,60 +127,59 @@ fun PlanOverviewCard(
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow
     ) {
-        Column(Modifier.padding(20.dp)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                                    text = localized("TU PLAN"),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                                Spacer(Modifier.weight(1f))
-                                if (onEdit != null) {
-                                    TextButton(onClick = onEdit) { Text(localized("Editar")) }
-                                }
-                            }
-                            Spacer(Modifier.height(10.dp))
-                            Text(
-                                text = localized("%s días · %s min", plan.daysPerWeek, plan.sessionMinutes),
-                                style = TextStyle(
-                                    fontFamily = PlanDisplayFont,
-                                    fontSize = 30.sp,
-                                    fontWeight = FontWeight.Black,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                            )
-                            Spacer(Modifier.height(2.dp))
-                            Text(
-                                text = buildString {
-                                    append(localized(plan.goal.label))
-                                    plan.experience?.let { append(" · "); append(localized(it.label)) }
-                                },
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Spacer(Modifier.height(12.dp))
-                            Text(
-                                text = localized(suggestedSplit(plan.daysPerWeek)),
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                text = localized(planFocus(plan)),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Spacer(Modifier.height(8.dp))
-                            Text(
-                                text = localized(planExperienceNote(plan.experience)),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.primary
-                            )
+                    text = localized("TU PLAN"),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Spacer(Modifier.weight(1f))
+                if (onEdit != null) {
+                    TextButton(
+                        onClick = onEdit,
+                        modifier = Modifier.heightIn(min = 48.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                    ) {
+                        Text(
+                            text = localized("Editar"),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+            }
+            Text(
+                text = localized("%s días · %s min", plan.daysPerWeek, plan.sessionMinutes),
+                style = TextStyle(
+                    fontFamily = PlanDisplayFont,
+                    fontSize = 26.sp,
+                    fontWeight = FontWeight.Black,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            )
+            Text(
+                text = buildString {
+                    append(localized(plan.goal.label))
+                    plan.experience?.let { append(" · "); append(localized(it.label)) }
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                text = localized(suggestedSplit(plan.daysPerWeek)),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = localized(planFocus(plan)),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }

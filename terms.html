@@ -25,21 +25,21 @@
 <body>
 <main>
   <h1>Términos de servicio de GymTracker</h1>
-  <p class="meta">Última actualización: 18 de diciembre de 2026 · Versión 1.0</p>
+  <p class="meta">Última actualización: 20 de diciembre de 2026 · Versión 1.1 (app 3.10.0)</p>
 
   <div class="card">
     <p>Al descargar, instalar o usar GymTracker aceptas estos términos. Si no estás de acuerdo, no uses la app. Los términos se rigen por la legislación española y, para consumidores, por las normas mandatorias de su país de residencia.</p>
   </div>
 
   <h2>1. La app</h2>
-  <p>GymTracker es una aplicación de registro y seguimiento de entrenamientos, con planificación, progreso y modo de voz opcional. Es una app independiente; no está afiliada a Google, Firebase ni a ningún gimnasio.</p>
+  <p>GymTracker es una aplicación de registro y seguimiento de entrenamientos, con planificación, progreso, modo de voz opcional y lectura opcional de pasos de Health Connect. Es una app independiente; no está afiliada a Google, Firebase ni a ningún gimnasio.</p>
 
   <h2>2. Cuentas y acceso</h2>
-  <p>La app está dirigida a personas de 16 años o más. No se recogen deliberadamente datos de salud de menores de 16 años: la app bloquea el guardado de edad, peso o altura si se indica una edad inferior a 16, el backend rechaza las escrituras de perfil con edad menor de 16 y la app purga esos datos de salud si una cuenta menor aparece con ellos.</p>
+  <p>La app está dirigida a personas de 16 años o más. No se recogen deliberadamente datos de salud de menores de 16 años: la app no guarda edad, peso ni altura si se indica una edad inferior a 16, el backend rechaza las escrituras de perfil con edad menor de 16 y la app intenta purgar esos datos de salud de una cuenta menor que aparezca con ellos (reintentando en cada sincronización).</p>
   <ul>
-    <li>Puedes crear una cuenta con correo y contraseña (locales en el dispositivo) o iniciar sesión con Google. La sincronización opcional con Firebase/Firestore requiere una cuenta de Google y conexión a internet.</li>
+    <li>Puedes crear una cuenta con correo y contraseña (locales en el dispositivo) o iniciar sesión con Google. La sincronización opcional con Firebase/Firestore requiere una cuenta de Google existente y conexión a internet; no se crean cuentas nuevas en el servidor por el acto de iniciar sesión.</li>
     <li>Debes proporcionar información verdadera y mantener tus credenciales privadas. Eres responsable de la actividad que ocurra bajo tu cuenta.</li>
-    <li>Puedes cerrar sesión y eliminar tu cuenta desde Perfil → Eliminar cuenta, o solicitar la baja desde la web. Al eliminar la cuenta, tus datos se borran conforme a la política de privacidad, salvo lo que la ley exija conservar.</li>
+    <li>Puedes cerrar sesión y eliminar tu cuenta desde Perfil → Eliminar cuenta, o solicitar la baja desde la web. Al eliminar la cuenta, la app intenta borrar los datos conforme a la política de privacidad; si un paso falla, se informa y se reintenta, y solo se conserva el mínimo necesario hasta resolverlo.</li>
     <li>No puedes vender, compartir ni ceder el acceso a la app ni a tus datos, salvo autorización escrita.</li>
   </ul>
 
@@ -53,16 +53,16 @@
 
   <h2>4. Salud y seguridad</h2>
   <div class="card">
-    <p>La app no es un dispositivo médico ni sustituye el consejo de un profesional sanitario. La información de peso, altura, objetivo y series es para tu registro y análisis. Consulta a un profesional antes de cambiar tu entrenamiento si tienes lesiones, patologías o dudas. Detén la actividad si aparecen dolor, mareo u síntomas inapropiados.</p>
+    <p>La app no es un dispositivo médico ni sustituye el consejo de un profesional sanitario. La información de peso, altura, edad, sexo, actividad y series es para tu registro y análisis. Consulta a un profesional antes de cambiar tu entrenamiento si tienes lesiones, patologías o dudas. Detén la actividad si aparecen dolor, mareo u síntomas inapropiados. Los pasos de Health Connect se leen en el dispositivo para mostrar actividad y no se usan para diagnóstico.</p>
   </div>
 
   <h2>5. Datos, privacidad y consentimiento</h2>
   <p>El tratamiento de tus datos se describe en la <a href="privacy.html">política de privacidad</a>. Al usar la app aceptas ese tratamiento conforme a lo allí descrito. Puedes ejercer tus derechos desde la app o desde la página de eliminación/solicitud.</p>
-  <p>El peso, la altura y la edad son datos de salud. La app los guarda o sincroniza solo con tu consentimiento explícito (art. 9.2.a RGPD), que muestra antes de guardarlos y registra con fecha. Puedes retirar ese consentimiento en Perfil → Privacidad y consentimiento → Retirar consentimiento; la app borra esos datos del teléfono y de Firebase y deja de sincronizarlos, sin eliminar tu cuenta ni tus entrenamientos. La sincronización opcional y el modo de voz también requieren acción afirmativa.</p>
-  <p>Atribuciones y licencias de vídeos, imágenes y componentes de terceros: consulta <a href="licenses.html">Licencias</a>.</p>
+  <p>El peso, la altura, la edad, el sexo y el nivel de actividad diaria son datos de salud. La app los guarda o sincroniza solo con tu consentimiento explícito (art. 9.2.a RGPD), que muestra antes de guardarlos y registra con fecha. Puedes retirar ese consentimiento en Perfil → Privacidad y consentimiento → Retirar consentimiento; la app borra esos datos del teléfono de inmediato y reintenta borrarlos de Firebase en el siguiente guardado o sincronización, sin eliminar tu cuenta ni tus entrenamientos. La sincronización opcional y el modo de voz también requieren acción afirmativa. La copia de seguridad de Android está desactivada (<code>allowBackup=false</code>); la sincronización con Firebase es un mecanismo separado y opcional.</p>
+  <p>Atribuciones y licencias de vídeos, imágenes y componentes de terceros (incluidos Vosk y JNA): consulta <a href="licenses.html">Licencias</a>.</p>
 
   <h2>6. Disponibilidad y ausencia de garantías</h2>
-  <p>La app se proporciona "tal cual" y "según disponibilidad". No garantizamos que sea libre de interrupciones, errores o que todo el contenido sea exacto. Puedes dejar de usarla en cualquier momento. La sincronización opcional depende de Google/Firebase y de la conexión.</p>
+  <p>La app se proporciona “tal cual” y “según disponibilidad”. No garantizamos que sea libre de interrupciones, errores o que todo el contenido sea exacto. Puedes dejar de usarla en cualquier momento. La sincronización opcional depende de Google/Firebase y de la conexión; una sincronización fallida no borra por sí sola datos del servidor y se reintenta.</p>
 
   <h2>7. Limite de responsabilidad</h2>
   <p>Hasta el máximo permitido por la ley, el desarrollador no será responsable de daños indirectos, lucro cesante, pérdida de datos o daños consecuentes derivados del uso de la app. Esta limitación no excluye derechos que no puedan excluirse por ley, incluidos los derechos de consumidor y la responsabilidad por daño intencionado o negligencia grave.</p>

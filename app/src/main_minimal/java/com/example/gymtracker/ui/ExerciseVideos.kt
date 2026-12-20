@@ -51,7 +51,7 @@ val exerciseVideos: Map<String, ExerciseVideo> = mapOf(
     "Encogimientos" to ExerciseVideo("barbell-shrug", "Sube los hombros hacia las orejas, mantén y baja despacio; no gires."),
     "Press de hombros" to ExerciseVideo("dumbbell-seated-shoulder-press", "Core firme, empuja la barra por encima de la cabeza; no arquees la lumbar."),
     "Elevaciones laterales" to ExerciseVideo("dumbbell-lateral-raise", "Codos ligeramente doblados, sube hasta la altura de los hombros, no más."),
-    "Elevaciones frontales" to ExerciseVideo("dumbbell-front-raise", "Brazos extendidos, sube la barra a la altura de los ojos, sin balancear."),
+    "Elevaciones frontales" to ExerciseVideo("dumbbell-front-raise", "Brazos extendidos, sube las mancuernas a la altura de los ojos, sin balancear."),
     "Pájaros" to ExerciseVideo("dumbbell-reverse-fly", "Codos doblados, abre los brazos por detrás sin arquear la lumbar."),
     "Face pull" to ExerciseVideo("cable-face-pull", "Tira de la cuerda a la frente con rotación externa y codos altos."),
     "Curl de bíceps" to ExerciseVideo("barbell-curl", "Codos pegados al tronco, sube la barra sin balancear y baja controlado."),

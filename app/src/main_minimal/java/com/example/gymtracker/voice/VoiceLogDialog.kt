@@ -105,6 +105,7 @@ fun VoiceLogDialog(
                 listening = true
                 status = "Habla ahora…"
                 VoiceStt.start(
+                    context = context,
                     onPartial = { text ->
                         scope.launch {
                             if (text.isNotBlank()) {

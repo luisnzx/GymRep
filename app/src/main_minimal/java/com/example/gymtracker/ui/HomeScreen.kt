@@ -102,6 +102,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -274,9 +275,9 @@ fun HomeScreen(
                 }) { padding ->
                     Box(Modifier.fillMaxSize().padding(padding)) {
                         when (tab) {
-                            0 -> HomeTab(database, userId, userName, currentUser, syncManager, onEditPlan = { showPlanEditor = true })
-                            1 -> ExercisesTab(database, userId, userName, syncManager)
-                            2 -> RoutinesTab(database, userId, userName, syncManager)
+                            0 -> HomeTab(database, userId, userName, currentUser, syncManager, onEditPlan = { showPlanEditor = true }, onOpenProgress = { tab = 3 })
+                                                        1 -> ExercisesTab(database, userId, userName, syncManager, onOpenProgress = { tab = 3 })
+                                                        2 -> RoutinesTab(database, userId, userName, syncManager, onOpenProgress = { tab = 3 })
                             3 -> ProgressTab(database, prefs, userId, userName, onStartWorkout = { tab = 0 })
                             4 -> ProfileTab(database, darkTheme, prefs, userId, userName, onLogout, syncManager, onEditPlan = { showPlanEditor = true }, onDeleteAccount = onDeleteAccount, onLanguageChange = { appLanguage = it; prefs.edit().putString("app_language", it.code).apply() }, designTheme = designTheme, onThemeChange = { enabled -> darkTheme = enabled }, onDesignChange = { d -> designTheme = d; prefs.edit().putString("design_theme", d.pref).apply() })
                         }
@@ -325,7 +326,8 @@ private fun HomeTab(
     userName: String,
     user: UserEntity?,
     syncManager: SyncManager,
-    onEditPlan: () -> Unit
+    onEditPlan: () -> Unit,
+    onOpenProgress: () -> Unit
 ) {
     val plan = UserPlan.from(user)
     val machines by database.machineDao().getAllMachines().observeAsState(emptyList())
@@ -530,17 +532,24 @@ private fun HomeTab(
 
     quickRoutine?.let { routine ->
         RoutineSessionDialog(
-            database = database,
-            routine = routine,
-            machines = machines,
-            userId = userId,
-            userName = userName,
-            syncManager = syncManager,
-            onPlayVideo = onPlayVideo
-        ) { quickRoutine = null }
+                    database = database,
+                    routine = routine,
+                    machines = machines,
+                    userId = userId,
+                    userName = userName,
+                    syncManager = syncManager,
+                    onPlayVideo = onPlayVideo,
+                    onClose = { quickRoutine = null },
+                    onOpenProgress = onOpenProgress
+                )
     }
     selectedMachine?.let { machine ->
-        WorkoutDialog(database, machine, machines, userId, userName, syncManager, onPlayVideo = onPlayVideo) { selectedMachine = null }
+        WorkoutDialog(
+            database, machine, machines, userId, userName, syncManager,
+            onPlayVideo = onPlayVideo,
+            onClose = { selectedMachine = null },
+            onOpenProgress = onOpenProgress
+        )
     }
         videoExercise?.let { name ->
             ExerciseVideoOverlay(name) { videoExercise = null }
@@ -552,7 +561,8 @@ private fun ExercisesTab(
     database: GymTrackerDatabase,
     userId: Long,
     userName: String,
-    syncManager: SyncManager
+    syncManager: SyncManager,
+    onOpenProgress: () -> Unit
 ) {
     LaunchedEffect(Unit) {
         val current = database.machineDao().getAllMachines().value.orEmpty()
@@ -625,7 +635,12 @@ private fun ExercisesTab(
         }
     selected?.let { exercise ->
         val machine = machines.firstOrNull { it.name == exercise.name }
-        if (machine != null) WorkoutDialog(database, machine, machines, userId, userName, syncManager, onPlayVideo = onPlayVideo) { selected = null }
+        if (machine != null) WorkoutDialog(
+            database, machine, machines, userId, userName, syncManager,
+            onPlayVideo = onPlayVideo,
+            onClose = { selected = null },
+            onOpenProgress = onOpenProgress
+        )
             }
             videoExercise?.let { name ->
                 ExerciseVideoOverlay(name) { videoExercise = null }
@@ -637,7 +652,8 @@ private fun RoutinesTab(
     database: GymTrackerDatabase,
     userId: Long,
     userName: String,
-    syncManager: SyncManager
+    syncManager: SyncManager,
+    onOpenProgress: () -> Unit
 ) {
     LaunchedEffect(Unit) {
         val current = database.machineDao().getAllMachines().value.orEmpty()
@@ -856,7 +872,12 @@ private fun RoutinesTab(
     }
 
     sessionRoutine?.let { routine ->
-            RoutineSessionDialog(database, routine, machines, userId, userName, syncManager, onPlayVideo = onPlayVideo) { sessionRoutine = null }
+            RoutineSessionDialog(
+            database, routine, machines, userId, userName, syncManager,
+            onPlayVideo = onPlayVideo,
+            onClose = { sessionRoutine = null },
+            onOpenProgress = onOpenProgress
+        )
         }
         videoExercise?.let { name ->
             ExerciseVideoOverlay(name) { videoExercise = null }
@@ -2579,7 +2600,8 @@ private fun RoutineSessionDialog(
     userName: String,
     syncManager: SyncManager,
         onPlayVideo: (String) -> Unit,
-        onClose: () -> Unit
+        onClose: () -> Unit,
+        onOpenProgress: () -> Unit
     ) {
         val context = LocalContext.current
         val prefs = remember { context.getSharedPreferences("gym_tracker", Context.MODE_PRIVATE) }
@@ -2882,7 +2904,20 @@ private fun RoutineSessionDialog(
                         }
                     }
 
-                    if (group != null) {
+                    if (group == null) {
+                        TextButton(
+                            onClick = onOpenProgress,
+                            contentPadding = PaddingValues(0.dp)
+                        ) {
+                            Text(
+                                localized("Sin grupo: crea una escuadra en Ranked para comparar."),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.primary,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    } else {
                         Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
                             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                 Text(localized("TU POSICIÓN EN ESTA MÁQUINA"),
@@ -3080,7 +3115,8 @@ private fun WorkoutDialog(
     userName: String,
     syncManager: SyncManager,
         onPlayVideo: (String) -> Unit,
-        onClose: () -> Unit
+        onClose: () -> Unit,
+        onOpenProgress: () -> Unit
     ) {
         val context = LocalContext.current
         val prefs = remember { context.getSharedPreferences("gym_tracker", Context.MODE_PRIVATE) }
@@ -3268,29 +3304,42 @@ if (savedEntry != null) {
                         )
                     }
                 }
-                Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
-                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text(localized("TU POSICIÓN EN ESTA MÁQUINA"),
-                            style = androidx.compose.material3.MaterialTheme.typography.labelSmall,
-                            color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                if (group == null) {
+                    TextButton(
+                        onClick = onOpenProgress,
+                        contentPadding = PaddingValues(0.dp)
+                    ) {
                         Text(
-                            comparisonText,
-                            style = androidx.compose.material3.MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = positionColor
+                            localized("Sin grupo: crea una escuadra en Ranked para comparar."),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
                         )
-                        Text(
-                            "${position.score} RP · mejor ${position.bestWeight} kg",
-                            style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
-                            color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        if (group != null) {
-                            Text(
-                                "Grupo: ${group.name}",
+                    }
+                } else {
+                    Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
+                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(localized("TU POSICIÓN EN ESTA MÁQUINA"),
                                 style = androidx.compose.material3.MaterialTheme.typography.labelSmall,
                                 color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
                             )
+                            Text(
+                                comparisonText,
+                                style = androidx.compose.material3.MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = positionColor
+                            )
+                            Text(
+                                "${position.score} RP · mejor ${position.bestWeight} kg",
+                                style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                                color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                                            "Grupo: ${group.name}",
+                                                            style = androidx.compose.material3.MaterialTheme.typography.labelSmall,
+                                                            color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
+                                                        )
                         }
                     }
                 }

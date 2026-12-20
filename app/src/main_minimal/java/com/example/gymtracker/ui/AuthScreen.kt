@@ -129,7 +129,7 @@ fun AuthScreen(
                     firebaseUser.displayName,
                     firebaseUser.uid
                 )
-                                onAuthenticated(user)
+                onAuthenticated(user)
             } catch (e: GetCredentialException) {
                 error = e.message ?: "No se pudo iniciar sesión con Google."
             } catch (e: AuthException) {

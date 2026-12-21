@@ -1,19 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- allowBackup="false" in the manifest makes this file inert, but the rules are
+     explicit so a future allowBackup="true" cannot leak caches, reports or
+     WebView data. Only the user's workout/profile data is included. -->
 <data-extraction-rules>
     <cloud-backup>
-        <include domain="database" path="."/>
-        <include domain="sharedpref" path="."/>
-        <include domain="file" path="."/>
-        <include domain="root" path="."/>
         <exclude domain="root" path="cache"/>
         <exclude domain="root" path="code_cache"/>
+        <exclude domain="root" path="app_webview"/>
+        <exclude domain="file" path="reports"/>
+        <exclude domain="file" path="tmp"/>
     </cloud-backup>
     <device-transfer>
-        <include domain="database" path="."/>
-        <include domain="sharedpref" path="."/>
-        <include domain="file" path="."/>
-        <include domain="root" path="."/>
         <exclude domain="root" path="cache"/>
         <exclude domain="root" path="code_cache"/>
+        <exclude domain="root" path="app_webview"/>
+        <exclude domain="file" path="reports"/>
+        <exclude domain="file" path="tmp"/>
     </device-transfer>
 </data-extraction-rules>

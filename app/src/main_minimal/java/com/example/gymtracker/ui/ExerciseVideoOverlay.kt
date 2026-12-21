@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.webkit.WebView
+import android.webkit.WebSettings
 import android.webkit.WebViewClient
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -175,15 +176,28 @@ private fun ExerciseVideoPlayer(url: String) {
 </html>
 """.trimIndent()
     DisposableEffect(url) {
-        webView.settings.javaScriptEnabled = false
-        webView.settings.mediaPlaybackRequiresUserGesture = false
-        webView.webViewClient = WebViewClient()
-        webView.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null)
-        onDispose {
-            runCatching { webView.stopLoading() }
-            webView.destroy()
+            val settings = webView.settings
+            settings.javaScriptEnabled = false
+            settings.allowFileAccess = false
+            settings.allowContentAccess = false
+            settings.allowFileAccessFromFileURLs = false
+            settings.allowUniversalAccessFromFileURLs = false
+            settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+            settings.mediaPlaybackRequiresUserGesture = false
+            webView.webViewClient = WebViewClient()
+
+            // Only https GIFs are loaded; http or untrusted schemes are dropped
+            // instead of being fetched.
+            val safeUrl = url.trim()
+            if (safeUrl.startsWith("https://")) {
+                webView.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null)
+            }
+
+            onDispose {
+                runCatching { webView.stopLoading() }
+                webView.destroy()
+            }
         }
-    }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         AndroidView(

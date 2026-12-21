@@ -10,6 +10,7 @@ import android.graphics.Typeface
 import android.net.Uri
 import android.os.Environment
 import androidx.core.content.FileProvider
+import com.example.gymtracker.data.ReportCleanup
 import java.io.File
 import java.io.FileOutputStream
 import java.text.SimpleDateFormat
@@ -197,7 +198,10 @@ object ReportRenderer {
 
     fun share(context: Context, bitmap: Bitmap, title: String, text: String) {
         val dir = File(context.cacheDir, "reports").apply { mkdirs() }
-        val file = File(dir, "${System.currentTimeMillis()}-report.png")
+                // Remove reports left by older sessions only; the URI granted to the
+                // sharing app stays valid for the file being shared right now.
+                ReportCleanup.pruneStaleReports(dir)
+                val file = File(dir, "${System.currentTimeMillis()}-report.png")
         FileOutputStream(file).use { out -> bitmap.compress(Bitmap.CompressFormat.PNG, 100, out) }
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
         val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {

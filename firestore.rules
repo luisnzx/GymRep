@@ -2,8 +2,70 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
+
+    // ===============================================================
+    // Assumed data model (must match SyncManager.kt exactly)
+    // ===============================================================
+    // users/{uid}
+    //   name string 1..100, email string 1..254 (== auth token email),
+    //   provider 'email'|'google' (== sign-in provider), phone string <=32,
+    //   fitnessGoal string <=100, experienceLevel string <=50,
+    //   daysPerWeek int 0..7, sessionMinutes int 0..600,
+    //   avatarUrl string <=500, useRoundsSystem bool,
+    //   onboardingCompleted bool, updatedAt int epoch millis (0..2100)
+    //   optional health: heightCm int 100..250, weightKg number 20..500,
+    //   age int 16..120, sex 'male'|'female'|'other'|'',
+    //   activityLevel enum|'', healthConsentAt int > 0 when any health field exists
+    // users/{uid}/sets/{setId}
+    //   syncId string == setId, machineName/machineCategory/machineIcon strings,
+    //   weightKg int 0..1000, reps int 0..1000 optional, setsCompleted int 1..100,
+    //   repsPerSetCsv string <=1000, date int epoch millis > 0,
+    //   roundNumber int 0..1000, isPersonalRecord bool, updatedAt int epoch millis
+    // users/{uid}/routines/{routineId}
+    //   name string 1..120, exercises list of strings (1..100, each 1..120),
+    //   updatedAt int epoch millis
+    // ===============================================================
+
     function signedIn() {
       return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    // Identity comes only from the verified auth token. The app has no
+    // anonymous sign-in, so a missing email claim is rejected rather than
+    // treated as "any email".
+    function tokenEmail() {
+      return request.auth.token.email is string;
+    }
+
+    function signInProvider() {
+      let provider = request.auth.token.firebase.sign_in_provider;
+      return provider is string ? provider : '';
+    }
+
+    // The app stores 'email' for email/password (Firebase reports 'password')
+    // and 'google' for Google sign-in.
+    function providerMatches(provider) {
+      return (provider == 'google' && signInProvider() == 'google')
+        || (provider == 'email' && signInProvider() in ['password', 'email']);
+    }
+
+    function identityBound(data) {
+      return data.email is string
+        && tokenEmail()
+        && data.email == request.auth.token.email
+        && data.provider is string
+        && providerMatches(data.provider);
+    }
+
+    // updatedAt is a client Long epoch-millis (Firestore int), not a
+    // Timestamp, and writes can be queued offline for a long time, so recency
+    // is deliberately NOT enforced. Only a sanity upper bound (year 2100).
+    function updatedAtSane(data) {
+      return data.updatedAt is int && data.updatedAt > 0 && data.updatedAt <= 4102444800000;
     }
 
     // Health-related profile fields. They are special-category data: they may
@@ -20,10 +82,8 @@ service cloud.firestore {
         || (consentOk && data.healthConsentAt is int && data.healthConsentAt > 0);
     }
 
-    // Type/range checks for the health fields other than age (age is gated by
-    // validAgeCreate/validAgeUpdate so the under-16 rule stays explicit).
-    // weightKg is written by the client as a Double (a Firestore float), so it
-    // is validated as `number`, which covers both int and float values.
+    // weightKg is written by the client as a Double (Firestore float), so it
+    // is validated as `number`, which covers int and float values.
     function validHealth(data) {
       return (!('heightCm' in data) || (data.heightCm is int && data.heightCm >= 100 && data.heightCm <= 250))
         && (!('weightKg' in data)
@@ -49,7 +109,7 @@ service cloud.firestore {
       ])
       && data.name is string && data.name.size() > 0 && data.name.size() <= 100
       && data.email is string && data.email.size() > 0 && data.email.size() <= 254
-      && data.provider in ['email', 'google']
+      && data.provider is string && data.provider.size() <= 20
       && data.phone is string && data.phone.size() <= 32
       && data.fitnessGoal is string && data.fitnessGoal.size() <= 100
       && data.experienceLevel is string && data.experienceLevel.size() <= 50
@@ -58,7 +118,8 @@ service cloud.firestore {
       && data.avatarUrl is string && data.avatarUrl.size() <= 500
       && data.useRoundsSystem is bool
       && data.onboardingCompleted is bool
-      && data.updatedAt is int && data.updatedAt > 0
+      && identityBound(data)
+      && updatedAtSane(data)
       && validHealth(data)
       && validConsent(data);
     }
@@ -75,10 +136,7 @@ service cloud.firestore {
         || ((data.age is int) && data.age >= 16 && data.age <= 120);
     }
 
-    // Legacy under-16 documents: only two shapes are allowed, an age-up to 16+
-    // with active consent, or a full purge that removes every health field and
-    // resets consent to 0. Name/other edits on a still-under-16 document are
-    // denied so the account cannot stay under-age with stale health data.
+    // Legacy under-16 documents: only an age-up with consent or a full purge.
     function validUnderAgeUpdate(data) {
       let oldUnderAge = 'age' in resource.data && resource.data.age < 16;
       let agedUp = data.age is int && data.age >= 16
@@ -123,17 +181,40 @@ service cloud.firestore {
       && data.date is int && data.date > 0
       && data.roundNumber is int && data.roundNumber >= 0 && data.roundNumber <= 1000
       && data.isPersonalRecord is bool
-      && data.updatedAt is int && data.updatedAt > 0;
+      && updatedAtSane(data);
+    }
+
+    // Custom routines. Only name/exercises/updatedAt; the same validator runs
+    // on create and update, and ownership comes from the path (there is no
+    // owner field to spoof).
+    function validRoutine(data) {
+      return data.keys().hasOnly(['name', 'exercises', 'updatedAt'])
+        && data.keys().hasAll(['name', 'exercises', 'updatedAt'])
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 120
+        && data.exercises is list
+        && data.exercises.size() > 0 && data.exercises.size() <= 100
+        && data.exercises.all(exercise,
+            exercise is string && exercise.size() > 0 && exercise.size() <= 120)
+        && updatedAtSane(data);
     }
 
     match /users/{uid} {
-      allow read, delete: if signedIn() && request.auth.uid == uid;
-      allow create: if signedIn() && request.auth.uid == uid && validProfileCreate();
-      allow update: if signedIn() && request.auth.uid == uid && validProfileUpdate();
+      allow read, delete: if isOwner(uid);
+      allow create: if isOwner(uid) && validProfileCreate();
+      allow update: if isOwner(uid) && validProfileUpdate();
 
       match /sets/{setId} {
-        allow read, delete: if signedIn() && request.auth.uid == uid;
-        allow create, update: if signedIn() && request.auth.uid == uid && validSet(setId);
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid) && validSet(setId);
+      }
+
+      match /routines/{routineId} {
+        allow read, delete: if isOwner(uid);
+        allow create: if isOwner(uid) && validRoutine(request.resource.data);
+        // Update re-runs the validator and cannot add/remove/rename fields.
+        allow update: if isOwner(uid)
+          && validRoutine(request.resource.data)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'exercises', 'updatedAt']);
       }
     }
   }

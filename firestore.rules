@@ -8,7 +8,8 @@ service cloud.firestore {
     // ===============================================================
     // users/{uid}
     //   name string 1..100, email string 1..254 (== auth token email),
-    //   provider 'email'|'google' (== sign-in provider), phone string <=32,
+    //   provider 'email'|'google' (== sign-in provider; the token value for
+    //   Google is 'google.com', for email/password it is 'password'), phone string <=32,
     //   fitnessGoal string <=100, experienceLevel string <=50,
     //   daysPerWeek int 0..7, sessionMinutes int 0..600,
     //   avatarUrl string <=500, useRoundsSystem bool,
@@ -47,9 +48,9 @@ service cloud.firestore {
     }
 
     // The app stores 'email' for email/password (Firebase reports 'password')
-    // and 'google' for Google sign-in.
+    // and 'google' for Google sign-in, while the token claim is 'google.com'.
     function providerMatches(provider) {
-      return (provider == 'google' && signInProvider() == 'google')
+      return (provider == 'google' && signInProvider() == 'google.com')
         || (provider == 'email' && signInProvider() in ['password', 'email']);
     }
 

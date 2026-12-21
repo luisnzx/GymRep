@@ -28,6 +28,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.vector.PathNode
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.input.pointer.pointerInput
@@ -281,27 +282,33 @@ fun MuscleBodyCard(
             if (size.width <= 0f || size.height <= 0f) return@Canvas
             val active = selected
 
-            drawPath(bodyRegions.silhouette, Color(0xFF171915))
+            val canvasTransform = artTransform(size.width, size.height)
+            withTransform({
+                scale(canvasTransform.scale, canvasTransform.scale)
+                translate(canvasTransform.left, canvasTransform.top)
+            }) {
+                drawPath(bodyRegions.silhouette, Color(0xFF171915))
 
-            bodyRegions.muscles.forEach { (muscle, art) ->
-                val volume = snapshot.muscles[muscle]?.volumeKg ?: 0L
-                val color = when (heatLevel(volume, max)) {
-                    0 -> HeatTone.Untrained
-                    1 -> HeatTone.Low
-                    2 -> HeatTone.Medium
-                    3 -> HeatTone.High
-                    else -> HeatTone.Peak
+                bodyRegions.muscles.forEach { (muscle, art) ->
+                    val volume = snapshot.muscles[muscle]?.volumeKg ?: 0L
+                    val color = when (heatLevel(volume, max)) {
+                        0 -> HeatTone.Untrained
+                        1 -> HeatTone.Low
+                        2 -> HeatTone.Medium
+                        3 -> HeatTone.High
+                        else -> HeatTone.Peak
+                    }
+                    drawPath(art.path, color)
+                    drawPath(art.path, Color(0xFF0B0C09), style = Stroke(width = 1f))
                 }
-                drawPath(art.path, color)
-                drawPath(art.path, Color(0xFF0B0C09), style = Stroke(width = 1f))
-            }
 
-            drawPath(bodyRegions.silhouette, Color(0xFF3A3D35), style = Stroke(width = 1.2f))
+                drawPath(bodyRegions.silhouette, Color(0xFF3A3D35), style = Stroke(width = 1.2f))
 
-            active?.let { muscle ->
-                bodyRegions.muscles[muscle]?.let { art ->
-                    drawPath(art.path, Color.White.copy(alpha = 0.10f), style = Stroke(width = 10f))
-                    drawPath(art.path, Color.White, style = Stroke(width = 2.5f))
+                active?.let { muscle ->
+                    bodyRegions.muscles[muscle]?.let { art ->
+                        drawPath(art.path, Color.White.copy(alpha = 0.10f), style = Stroke(width = 10f))
+                        drawPath(art.path, Color.White, style = Stroke(width = 2.5f))
+                    }
                 }
             }
         }

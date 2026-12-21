@@ -24,3 +24,10 @@ google-services.json
 /apk/GymTracker-3.1.0.aab
 
 /rules-tests/node_modules/
+/build-out/
+/dist/
+/imgwork/
+/diff.txt
+/third_party/render/node_modules/
+/third_party/open-muscle-map/.git/
+/third_party/open-muscle-map/tools/__pycache__/

@@ -73,3 +73,42 @@ the same mild contrast/saturation adjustment, so every card has identical framin
 | `kettlebell_swing.jpg` | [13106615](https://www.pexels.com/photo/13106615/) | Kettlebell swing | https://images.pexels.com/photos/13106615/pexels-photo-13106615.jpeg | description: bearded man swinging kettlebell in gym |
 
 License details: [Pexels License](https://www.pexels.com/license/).
+
+## Muscle map artwork
+
+`app/src/main_minimal/java/com/example/gymtracker/ui/MuscleMapArt.kt` contains
+vector path data derived from the Open Muscle Map project.
+
+- Source: https://github.com/PerspicaciousGuy/Open-Muscle-Map
+- Author: PerspicaciousGuy
+- Copyright (c) 2026 PerspicaciousGuy
+- License: MIT
+
+The upstream repository is distributed under the MIT License. The full notice:
+
+```text
+MIT License
+
+Copyright (c) 2026 PerspicaciousGuy
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+The path data was generated from the upstream SVG muscle panels; the upstream
+code and SVGs remain the responsibility of their copyright holder.

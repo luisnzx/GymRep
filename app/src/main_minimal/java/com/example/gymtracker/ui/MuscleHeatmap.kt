@@ -3,193 +3,194 @@ package com.example.gymtracker.ui
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.PathNode
+import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.example.gymtracker.entities.MachineEntity
 import com.example.gymtracker.entities.WorkoutSetEntity
+import com.example.gymtracker.entities.volumeKg
 import kotlin.math.min
 
 /**
  * Discrete ramp for the heatmap. These five tones are a data legend, not a
- * screen palette: untrained is neutral, then cool, lime, amber and red.
+ * screen palette: untrained is neutral, then blue, green, amber and red.
  */
 internal object HeatTone {
     val Untrained = Color(0xFF2B2E25)
-    val Low = Color(0xFF3E5C6B)
-    val Medium = Color(0xFF6F8F2E)
-    val High = Color(0xFFB9862B)
+    val Low = Color(0xFF2F6FB5)
+    val Medium = Color(0xFF4C9A5A)
+    val High = Color(0xFFC08A2E)
     val Peak = Color(0xFFB8462F)
 }
 
-internal fun heatLevel(volumeKg: Long, maxVolume: Long): Int = when {
-    volumeKg <= 0L -> 0
-    maxVolume <= 0L -> 0
-    volumeKg * 4 >= maxVolume -> 4
-    volumeKg * 2 >= maxVolume -> 3
-    volumeKg * 3 >= maxVolume -> 2
-    else -> 1
+internal fun heatLevel(volumeKg: Long, maxVolume: Long): Int {
+    if (volumeKg <= 0L || maxVolume <= 0L) return 0
+    val ratio = volumeKg.toDouble() / maxVolume.toDouble()
+    return when {
+        ratio >= 0.80 -> 4
+        ratio >= 0.60 -> 3
+        ratio >= 0.40 -> 2
+        else -> 1
+    }
 }
 
-private class Shape(
+private data class MuscleArt(
     val path: Path,
-    val minX: Float,
-    val minY: Float,
-    val maxX: Float,
-    val maxY: Float
+    val polygon: List<Offset>
+)
+
+private data class MuscleRegions(
+    val silhouette: Path,
+    val silhouettePolygon: List<Offset>,
+    val muscles: Map<Muscle, MuscleArt>
+)
+
+private data class ArtTransform(
+    val scale: Float,
+    val left: Float,
+    val top: Float
 ) {
-    val bounds: Rect get() = Rect(minX, minY, maxX, maxY)
+    fun toArt(x: Float, y: Float): Offset = Offset((x - left) / scale, (y - top) / scale)
 }
 
-private class Transform(val scale: Float, val left: Float, val top: Float)
-
+private const val ART_WIDTH = 100f
+private const val ART_HEIGHT = 178f
+private const val ART_PADDING = 8f
 private const val MIN_SCALE = 0.01f
 private const val MAX_SCALE = 100f
 
-private fun transformFor(width: Float, height: Float): Transform {
+private fun artTransform(width: Float, height: Float): ArtTransform {
     val w = if (width.isFinite() && width > 0f) width else 1f
     val h = if (height.isFinite() && height > 0f) height else 1f
-    val pad = 12f
-    val raw = min((w - pad * 2f) / 100f, (h - pad * 2f) / 150f)
+    val raw = min((w - ART_PADDING * 2f) / ART_WIDTH, (h - ART_PADDING * 2f) / ART_HEIGHT)
     val scale = if (raw.isFinite()) raw.coerceIn(MIN_SCALE, MAX_SCALE) else MIN_SCALE
-    return Transform(scale, (w - 100f * scale) / 2f, (h - 150f * scale) / 2f)
+    return ArtTransform(scale, (w - ART_WIDTH * scale) / 2f, (h - ART_HEIGHT * scale) / 2f)
+}
+
+private fun parsePath(pathData: String): Path =
+    PathParser().parsePathString(pathData).toPath(Path())
+
+/**
+ * Flatten the path into a polyline so hit-testing does not depend on a
+ * Path.contains overload that is not present in the Compose version this app
+ * compiles against. Cubic segments get 16 samples.
+ */
+private fun pathToPolygon(pathData: String): List<Offset> {
+    val nodes = PathParser().parsePathString(pathData).toNodes()
+    val points = ArrayList<Offset>(512)
+    var current = Offset.Zero
+
+    for (node in nodes) {
+        when (node) {
+            is PathNode.MoveTo -> {
+                current = Offset(node.x, node.y)
+                points.add(current)
+            }
+            is PathNode.LineTo -> {
+                current = Offset(node.x, node.y)
+                points.add(current)
+            }
+            is PathNode.CurveTo -> {
+                val p0 = current
+                val c1 = Offset(node.x1, node.y1)
+                val c2 = Offset(node.x2, node.y2)
+                val p3 = Offset(node.x3, node.y3)
+                for (i in 1..16) {
+                    val t = i / 16f
+                    val u = 1f - t
+                    current = Offset(
+                        u * u * u * p0.x + 3f * u * u * t * c1.x +
+                            3f * u * t * t * c2.x + t * t * t * p3.x,
+                        u * u * u * p0.y + 3f * u * u * t * c1.y +
+                            3f * u * t * t * c2.y + t * t * t * p3.y
+                    )
+                    points.add(current)
+                }
+            }
+            is PathNode.Close -> Unit
+            else -> Unit
+        }
+    }
+    return points
+}
+
+private fun pathContains(polygon: List<Offset>, point: Offset): Boolean {
+    var inside = false
+    var previous = polygon.lastIndex
+    for (i in polygon.indices) {
+        val p = polygon[i]
+        val q = polygon[previous]
+        if ((p.y > point.y) != (q.y > point.y)) {
+            val crossX = (q.x - p.x) * (point.y - p.y) / (q.y - p.y) + p.x
+            if (point.x < crossX) inside = !inside
+        }
+        previous = i
+    }
+    return inside
+}
+
+private fun parseRegions(art: MuscleMapArt.ViewArt): MuscleRegions {
+    val muscles = LinkedHashMap<Muscle, MuscleArt>()
+    for ((key, pathData) in art.muscles) {
+        val muscle = runCatching { Muscle.valueOf(key) }.getOrNull() ?: continue
+        val path = parsePath(pathData)
+        muscles[muscle] = MuscleArt(path, pathToPolygon(pathData))
+    }
+    val silhouette = parsePath(art.silhouette)
+    return MuscleRegions(silhouette, pathToPolygon(art.silhouette), muscles)
+}
+
+@Composable
+private fun rememberMuscleRegions(sex: String, back: Boolean): MuscleRegions? {
+    val art = muscleMapArt(sex, back) ?: return null
+    return remember(sex, back) { parseRegions(art) }
 }
 
 /**
- * Body map in normalized coordinates (100 x 150) plus the pixel path used for
- * drawing. Coordinates are deliberately blocky: the map stays crisp at any size
- * and hit-testing stays cheap, unlike a raster or 3D model. Only muscles visible
- * in the chosen view are present.
+ * Hit-test the real muscle paths. The tap is converted from canvas pixels to
+ * the normalized 100 x 178 artwork space, then Path.contains is used so concave
+ * shapes and gaps between muscles cannot select the wrong group.
  */
-private fun bodyRegions(sex: String, back: Boolean, t: Transform): Map<Muscle, Shape> {
-    fun x(v: Float): Float = t.left + v * t.scale
-    fun y(v: Float): Float = t.top + v * t.scale
-    fun emptyShape(): Shape = Shape(Path(), 0f, 0f, 0f, 0f)
-    fun rect(x0: Float, y0: Float, w: Float, h: Float): Shape {
-        if (!listOf(x0, y0, w, h).all { it.isFinite() } || w <= 0f || h <= 0f) return emptyShape()
-        val path = Path().apply { addRect(Rect(x(x0), y(y0), x(x0 + w), y(y0 + h))) }
-        return Shape(path, x0, y0, x0 + w, y0 + h)
-    }
-    fun poly(vararg points: Float): Shape {
-        if (points.size < 4 || points.size % 2 != 0) return emptyShape()
-        if (points.any { !it.isFinite() }) return emptyShape()
-        val path = Path().apply {
-            for (i in points.indices step 2) {
-                val px = x(points[i])
-                val py = y(points[i + 1])
-                if (i == 0) moveTo(px, py) else lineTo(px, py)
-            }
-            close()
-        }
-        val xs = points.filterIndexed { index, _ -> index % 2 == 0 }
-        val ys = points.filterIndexed { index, _ -> index % 2 == 1 }
-        return Shape(
-            path,
-            xs.minOrNull() ?: 0f,
-            ys.minOrNull() ?: 0f,
-            xs.maxOrNull() ?: 0f,
-            ys.maxOrNull() ?: 0f
-        )
-    }
-    fun circle(cx: Float, cy: Float, r: Float): Shape {
-        if (!listOf(cx, cy, r).all { it.isFinite() } || r <= 0f) return emptyShape()
-        val path = Path().apply { addOval(Rect(x(cx - r), y(cy - r), x(cx + r), y(cy + r))) }
-        return Shape(path, cx - r, cy - r, cx + r, cy + r)
-    }
-    fun block(vararg shapes: Shape): Shape {
-        if (shapes.isEmpty()) return emptyShape()
-        val valid = shapes.filter { it.bounds.width > 0f || it.bounds.height > 0f }
-        if (valid.isEmpty()) return emptyShape()
-        return Shape(
-            Path().apply { valid.forEach { addPath(it.path) } },
-            valid.minOf { it.minX }, valid.minOf { it.minY },
-            valid.maxOf { it.maxX }, valid.maxOf { it.maxY }
-        )
-    }
-
-    val male = sex != "female"
-    val shoulder = if (male) 21f else 27f
-    val shoulderR = if (male) 9f else 7.5f
-    val hipLeft = if (male) 33f else 31f
-    val hipRight = if (male) 67f else 69f
-    val regions = linkedMapOf<Muscle, Shape>()
-
-    regions[Muscle.TRAP] = poly(24f, 24f, 76f, 24f, 82f, 33f, 18f, 33f)
-    regions[Muscle.DELFRONT] = if (back) block(circle(shoulder, 34f, shoulderR), circle(100f - shoulder, 34f, shoulderR))
-    else block(circle(shoulder + 1f, 34f, shoulderR - 1f), circle(100f - shoulder - 1f, 34f, shoulderR - 1f))
-    regions[Muscle.DELLAT] = block(rect(12f, 40f, 18f, 20f), rect(70f, 40f, 18f, 20f))
-    regions[Muscle.CHEST] = if (back) Shape(Path(), 0f, 0f, 0f, 0f) else poly(34f, 30f, 66f, 30f, 70f, 50f, 30f, 50f)
-    regions[Muscle.OBLIQUES] = block(rect(30f, 48f, 14f, 24f), rect(56f, 48f, 14f, 24f))
-    regions[Muscle.ABS] = if (back) Shape(Path(), 0f, 0f, 0f, 0f) else rect(38f, 50f, 24f, 24f)
-    regions[Muscle.LOWER_BACK] = if (back) rect(38f, 70f, 24f, 22f) else Shape(Path(), 0f, 0f, 0f, 0f)
-    regions[Muscle.LAT] = if (back) block(rect(34f, 40f, 12f, 26f), rect(54f, 40f, 12f, 26f))
-    else Shape(Path(), 0f, 0f, 0f, 0f)
-    regions[Muscle.GLUTES] = if (back) rect(hipLeft, 86f, hipRight - hipLeft, 26f) else Shape(Path(), 0f, 0f, 0f, 0f)
-    regions[Muscle.HAM] = if (back) block(
-        rect(hipLeft + 2f, 108f, 12f, 30f),
-        rect(86f - (hipLeft + 14f), 108f, 12f, 30f)
-    ) else Shape(Path(), 0f, 0f, 0f, 0f)
-    regions[Muscle.QUAD] = if (back) Shape(Path(), 0f, 0f, 0f, 0f) else block(
-        rect(hipLeft + 1f, 100f, 14f, 28f),
-        rect(85f - (hipLeft + 15f), 100f, 14f, 28f)
-    )
-    regions[Muscle.ADDUCTORS] = if (back) Shape(Path(), 0f, 0f, 0f, 0f) else rect(46f, 102f, 8f, 26f)
-    regions[Muscle.ABDUCTORS] = if (back) Shape(Path(), 0f, 0f, 0f, 0f)
-    else block(rect(24f, 86f, 14f, 18f), rect(62f, 86f, 14f, 18f))
-    regions[Muscle.CALVES] = block(
-        rect(hipLeft + 4f, 128f, 12f, 18f),
-        rect(84f - (hipLeft + 16f), 128f, 12f, 18f)
-    )
-    regions[Muscle.BICEPS] = if (back) Shape(Path(), 0f, 0f, 0f, 0f) else block(rect(25f, 58f, 13f, 22f), rect(62f, 58f, 13f, 22f))
-    regions[Muscle.TRICEPS] = if (back) block(rect(25f, 58f, 13f, 22f), rect(62f, 58f, 13f, 22f))
-    else Shape(Path(), 0f, 0f, 0f, 0f)
-    regions[Muscle.FOREARM] = block(rect(24f, 80f, 13f, 20f), rect(63f, 80f, 13f, 20f))
-
-    return regions
-}
-
-internal fun muscleAt(sex: String, back: Boolean, offset: Offset, width: Float, height: Float): Muscle? {
-    if (!width.isFinite() || !height.isFinite() || width <= 0f || height <= 0f) return null
-    if (!offset.x.isFinite() || !offset.y.isFinite()) return null
-    val t = transformFor(width, height)
-    if (t.scale <= 0f || !t.scale.isFinite()) return null
-    val regions = bodyRegions(sex, back, t)
-    val nx = (offset.x - t.left) / t.scale
-    val ny = (offset.y - t.top) / t.scale
-    if (!nx.isFinite() || !ny.isFinite()) return null
-    return regions.entries.firstOrNull { it.value.bounds.contains(Offset(nx, ny)) && it.value.bounds.width > 0f }?.key
+internal fun muscleAt(
+    sex: String,
+    back: Boolean,
+    offset: Offset,
+    width: Float,
+    height: Float
+): Muscle? {
+    val art = muscleMapArt(sex, back) ?: return null
+    val regions = parseRegions(art)
+    val transform = artTransform(width, height)
+    val point = transform.toArt(offset.x, offset.y)
+    return regions.muscles.entries.firstOrNull { pathContains(it.value.polygon, point) }?.key
 }
 
 /**
@@ -208,12 +209,11 @@ fun MuscleBodyCard(
     windowDays: Int,
     onWindowChange: (Int) -> Unit
 ) {
-    var tapped by remember(selected) { mutableStateOf<Muscle?>(null) }
-    val active = tapped ?: selected
-    val dark = isSystemInDarkTheme()
+    val regions = rememberMuscleRegions(sex, back)
+    val currentOnSelect by rememberUpdatedState(onSelect)
     val max = snapshot.maxVolume.coerceAtLeast(1L)
 
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 localized("Mapa muscular"),
@@ -228,53 +228,30 @@ fun MuscleBodyCard(
             )
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("male" to "Hombre", "female" to "Mujer").forEach { (option, label) ->
-                val isSelected = sex == option
-                Button(
-                    onClick = { onSexChange(option) },
-                    shape = RoundedCornerShape(50),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-                        contentColor = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                ) {
-                    Text(localized(label), style = MaterialTheme.typography.labelLarge,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp))
-                }
-            }
-            Spacer(Modifier.weight(1f))
-            listOf(false to "Frente", true to "Espalda").forEach { (isBack, label) ->
-                val isSelected = back == isBack
-                Button(
-                    onClick = { onBackChange(isBack) },
-                    shape = RoundedCornerShape(50),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-                        contentColor = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                ) {
-                    Text(localized(label), style = MaterialTheme.typography.labelLarge,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp))
-                }
-            }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            SexFilter(sex, onSexChange, Modifier.weight(1f))
+            ViewFilter(back, onBackChange, Modifier.weight(1f))
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(7 to "7 días", 30 to "30 días").forEach { (days, label) ->
-                val isSelected = windowDays == days
-                Button(
-                    onClick = { onWindowChange(days) },
-                    shape = RoundedCornerShape(50),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-                        contentColor = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                ) {
-                    Text(localized(label), style = MaterialTheme.typography.labelLarge,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp))
-                }
-            }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            FilterChip(
+                selected = windowDays == 7,
+                onClick = { onWindowChange(7) },
+                label = { Text(localized("7 días"), style = MaterialTheme.typography.labelSmall) },
+                modifier = Modifier.weight(1f)
+            )
+            FilterChip(
+                selected = windowDays == 30,
+                onClick = { onWindowChange(30) },
+                label = { Text(localized("30 días"), style = MaterialTheme.typography.labelSmall) },
+                modifier = Modifier.weight(1f)
+            )
         }
 
         Canvas(
@@ -282,13 +259,14 @@ fun MuscleBodyCard(
                 .fillMaxWidth()
                 .height(330.dp)
                 .clip(RoundedCornerShape(20.dp))
-                .background(if (dark) Color(0xFF14160F) else Color(0xFFFBF8F1))
-                .pointerInput(sex, back) {
+                .background(Color.Black)
+                .pointerInput(sex, back, regions) {
                     detectTapGestures { offset ->
-                        val hit = muscleAt(sex, back, offset, size.width.toFloat(), size.height.toFloat())
-                            ?: return@detectTapGestures
-                        tapped = hit
-                        onSelect(hit)
+                        val bodyRegions = regions ?: return@detectTapGestures
+                        val transform = artTransform(size.width.toFloat(), size.height.toFloat())
+                        val point = transform.toArt(offset.x, offset.y)
+                        val hit = bodyRegions.muscles.entries.firstOrNull { pathContains(it.value.polygon, point) }?.key
+                        if (hit != null) currentOnSelect(hit)
                     }
                 }
                 .semantics {
@@ -299,38 +277,33 @@ fun MuscleBodyCard(
                     )
                 }
         ) {
+            val bodyRegions = regions ?: return@Canvas
             if (size.width <= 0f || size.height <= 0f) return@Canvas
-            val t = transformFor(size.width.toFloat(), size.height.toFloat())
-            val regions = bodyRegions(sex, back, t)
+            val active = selected
 
-            val silhouette = Path().apply {
-                addOval(Rect(t.left + 44f * t.scale, t.top + 6f * t.scale, t.left + 56f * t.scale, t.top + 26f * t.scale))
-                addPath(rectPath(28f, 24f, 44f, 50f, t))
-                addPath(rectPath(16f, 30f, 16f, 70f, t))
-                addPath(rectPath(68f, 30f, 16f, 70f, t))
-                addPath(rectPath(26f, 74f, 48f, 30f, t))
-                addPath(rectPath(28f, 100f, 16f, 42f, t))
-                addPath(rectPath(56f, 100f, 16f, 42f, t))
-            }
+            drawPath(bodyRegions.silhouette, Color(0xFF171915))
 
-            drawPath(silhouette, if (dark) Color(0xFF23261E) else Color(0xFFE7E3D8))
-
-            regions.forEach { (muscle, shape) ->
+            bodyRegions.muscles.forEach { (muscle, art) ->
                 val volume = snapshot.muscles[muscle]?.volumeKg ?: 0L
                 val color = when (heatLevel(volume, max)) {
-                    0 -> if (dark) Color(0xFF2B2E25) else Color(0xFFDCD8CA)
+                    0 -> HeatTone.Untrained
                     1 -> HeatTone.Low
                     2 -> HeatTone.Medium
                     3 -> HeatTone.High
                     else -> HeatTone.Peak
                 }
-                drawPath(shape.path, color)
-                if (active == muscle) {
-                    drawPath(shape.path, Color.White, style = Stroke(width = 2f))
-                }
+                drawPath(art.path, color)
+                drawPath(art.path, Color(0xFF0B0C09), style = Stroke(width = 1f))
             }
 
-            drawPath(silhouette, if (dark) Color(0xFF8E9184) else Color(0xFF8A8577), style = Stroke(width = 1.5f))
+            drawPath(bodyRegions.silhouette, Color(0xFF3A3D35), style = Stroke(width = 1.2f))
+
+            active?.let { muscle ->
+                bodyRegions.muscles[muscle]?.let { art ->
+                    drawPath(art.path, Color.White.copy(alpha = 0.10f), style = Stroke(width = 10f))
+                    drawPath(art.path, Color.White, style = Stroke(width = 2.5f))
+                }
+            }
         }
 
         Text(
@@ -339,7 +312,7 @@ fun MuscleBodyCard(
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
-        active?.let { muscle ->
+        selected?.let { muscle ->
             val data = snapshot.muscles[muscle]
             if (data != null) {
                 val days = data.daysSinceLast
@@ -372,7 +345,7 @@ fun MuscleBodyCard(
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     Box(
                         Modifier.size(10.dp).clip(CircleShape).background(
-                            if (level == 0) (if (dark) Color(0xFF2B2E25) else Color(0xFFDCD8CA))
+                            if (level == 0) HeatTone.Untrained
                             else when (level) { 1 -> HeatTone.Low; 2 -> HeatTone.Medium; 3 -> HeatTone.High; else -> HeatTone.Peak }
                         )
                     )
@@ -390,8 +363,44 @@ fun MuscleBodyCard(
     }
 }
 
-private fun rectPath(x0: Float, y0: Float, w: Float, h: Float, t: Transform): Path = Path().apply {
-    addRect(Rect(t.left + x0 * t.scale, t.top + y0 * t.scale, t.left + (x0 + w) * t.scale, t.top + (y0 + h) * t.scale))
+@Composable
+private fun SexFilter(
+    selected: String,
+    onSelect: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(modifier = modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        listOf("male" to "Hombre", "female" to "Mujer").forEach { (value, label) ->
+            FilterChip(
+                selected = selected == value,
+                onClick = { onSelect(value) },
+                label = { Text(label, style = MaterialTheme.typography.labelSmall) },
+                modifier = Modifier.weight(1f)
+            )
+        }
+    }
+}
+
+@Composable
+private fun ViewFilter(
+    selected: Boolean,
+    onSelect: (Boolean) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(modifier = modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        FilterChip(
+            selected = !selected,
+            onClick = { onSelect(false) },
+            label = { Text(localized("Frente"), style = MaterialTheme.typography.labelSmall) },
+            modifier = Modifier.weight(1f)
+        )
+        FilterChip(
+            selected = selected,
+            onClick = { onSelect(true) },
+            label = { Text(localized("Espalda"), style = MaterialTheme.typography.labelSmall) },
+            modifier = Modifier.weight(1f)
+        )
+    }
 }
 
 /** Text fallback: every trained group with its volume, usable by TalkBack and scanning. */

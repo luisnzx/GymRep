@@ -52,6 +52,15 @@ internal object HeatTone {
     val Peak = Color(0xFFB8462F)
 }
 
+enum class MuscleMapMode { VOLUME, RECOVERY }
+
+private fun recoveryColor(status: RecoveryStatus?): Color = when (status) {
+    RecoveryStatus.RECOVERED -> HeatTone.Medium
+    RecoveryStatus.RECOVERING -> HeatTone.High
+    RecoveryStatus.FATIGUED -> HeatTone.Peak
+    null, RecoveryStatus.NO_RECORD -> HeatTone.Untrained
+}
+
 internal fun heatLevel(volumeKg: Long, maxVolume: Long): Int {
     if (volumeKg <= 0L || maxVolume <= 0L) return 0
     val ratio = volumeKg.toDouble() / maxVolume.toDouble()
@@ -98,6 +107,9 @@ private fun artTransform(width: Float, height: Float): ArtTransform {
 
 private fun parsePath(pathData: String): Path =
     PathParser().parsePathString(pathData).toPath(Path())
+
+/** Exposed for the share-card renderer, which needs the same path data as the map. */
+internal fun parseArtPath(pathData: String): Path = parsePath(pathData)
 
 /**
  * Flatten the path into a polyline so hit-testing does not depend on a
@@ -210,7 +222,11 @@ fun MuscleBodyCard(
     windowDays: Int,
     onWindowChange: (Int) -> Unit,
     showSexPrompt: Boolean = false,
-    onSelectSex: ((String) -> Unit)? = null
+    onSelectSex: ((String) -> Unit)? = null,
+    mode: MuscleMapMode = MuscleMapMode.VOLUME,
+    onModeChange: (MuscleMapMode) -> Unit = {},
+    recovery: Map<Muscle, MuscleRecovery> = emptyMap(),
+    period: PeriodComparison? = null
 ) {
     val regions = rememberMuscleRegions(sex, back)
     val currentOnSelect by rememberUpdatedState(onSelect)
@@ -228,6 +244,31 @@ fun MuscleBodyCard(
                 localized("%s días · volumen %s", snapshot.windowDays.toString(), formatKg(snapshot.totalVolumeKg)),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        period?.let {
+            Text(
+                localized("Comparación: %s", formatVolumeDelta(it)),
+                style = MaterialTheme.typography.bodySmall,
+                color = if (it.deltaKg >= 0L) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+            )
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            FilterChip(
+                selected = mode == MuscleMapMode.VOLUME,
+                onClick = { onModeChange(MuscleMapMode.VOLUME) },
+                label = { Text(localized("Volumen"), style = MaterialTheme.typography.labelSmall) },
+                modifier = Modifier.weight(1f)
+            )
+            FilterChip(
+                selected = mode == MuscleMapMode.RECOVERY,
+                onClick = { onModeChange(MuscleMapMode.RECOVERY) },
+                label = { Text(localized("Recuperación"), style = MaterialTheme.typography.labelSmall) },
+                modifier = Modifier.weight(1f)
             )
         }
 
@@ -321,13 +362,18 @@ fun MuscleBodyCard(
                 drawPath(bodyRegions.silhouette, Color(0xFF171915))
 
                 bodyRegions.muscles.forEach { (muscle, art) ->
-                    val volume = snapshot.muscles[muscle]?.volumeKg ?: 0L
-                    val color = when (heatLevel(volume, max)) {
-                        0 -> HeatTone.Untrained
-                        1 -> HeatTone.Low
-                        2 -> HeatTone.Medium
-                        3 -> HeatTone.High
-                        else -> HeatTone.Peak
+                    val recoveryEntry = recovery[muscle]
+                    val color = if (mode == MuscleMapMode.RECOVERY) {
+                        recoveryColor(recoveryEntry?.status)
+                    } else {
+                        val volume = snapshot.muscles[muscle]?.volumeKg ?: 0L
+                        when (heatLevel(volume, max)) {
+                            0 -> HeatTone.Untrained
+                            1 -> HeatTone.Low
+                            2 -> HeatTone.Medium
+                            3 -> HeatTone.High
+                            else -> HeatTone.Peak
+                        }
                     }
                     drawPath(art.path, color)
                     drawPath(art.path, Color(0xFF0B0C09), style = Stroke(width = 1f))
@@ -346,15 +392,19 @@ fun MuscleBodyCard(
         }
 
         Text(
-            localized("Toca un músculo del mapa para ver series, volumen y último registro. El color va de sin datos (neutro) a muy entrenado (rojo)."),
+            if (mode == MuscleMapMode.RECOVERY)
+                localized("Modo recuperación: verde = listo, ámbar = en recuperación, rojo = fatigado/reciente, gris = sin registro.")
+            else
+                localized("Toca un músculo del mapa para ver series, volumen y último registro. El color va de sin datos (neutro) a muy entrenado (rojo)."),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
         selected?.let { muscle ->
             val data = snapshot.muscles[muscle]
+            val recoveryData = recovery[muscle]
+            val days = data?.daysSinceLast
             if (data != null) {
-                val days = data.daysSinceLast
                 Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceVariant, tonalElevation = 0.dp) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text(localized(muscle.es), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
@@ -374,6 +424,19 @@ fun MuscleBodyCard(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                        recoveryData?.let { entry ->
+                            Text(
+                                localized("%s · %s", hoursSinceText(entry.hoursSince), recoveryLabel(entry.status)),
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = when (entry.status) {
+                                    RecoveryStatus.RECOVERED -> MaterialTheme.colorScheme.primary
+                                    RecoveryStatus.RECOVERING -> MaterialTheme.colorScheme.secondary
+                                    RecoveryStatus.FATIGUED -> MaterialTheme.colorScheme.error
+                                    RecoveryStatus.NO_RECORD -> MaterialTheme.colorScheme.onSurfaceVariant
+                                }
+                            )
+                        }
                     }
                 }
             }

@@ -648,7 +648,7 @@ fun HomeScreen(
                             0 -> HomeTab(database, userId, userName, currentUser, syncManager, onEditPlan = { showPlanEditor = true }, onOpenProgress = { tab = 3 })
                                                         1 -> ExercisesTab(database, userId, userName, syncManager, onOpenProgress = { tab = 3 })
                                                         2 -> RoutinesTab(database, userId, userName, syncManager, onOpenProgress = { tab = 3 })
-                            3 -> ProgressTab(database, prefs, userId, userName, onStartWorkout = { tab = 0 }, onOpenProfile = { tab = 4 })
+                            3 -> ProgressTab(database, prefs, userId, userName, onStartWorkout = { tab = 0 }, onOpenProfile = { tab = 4 }, syncManager = syncManager)
                             4 -> ProfileTab(database, darkTheme, prefs, userId, userName, onLogout, syncManager, onEditPlan = { showPlanEditor = true }, onDeleteAccount = onDeleteAccount, onLanguageChange = { appLanguage = it; prefs.edit().putString("app_language", it.code).apply() }, designTheme = designTheme, onThemeChange = { enabled -> darkTheme = enabled }, onDesignChange = { d -> designTheme = d; prefs.edit().putString("design_theme", d.pref).apply() })
                         }
                     }
@@ -1001,14 +1001,15 @@ private fun RoutinesTab(
             prefs.edit().putStringSet("custom_routines", routines.map { (name, exercises) -> name + "\n" + exercises.joinToString("|") }.toSet()).apply()
         }
 
-    val presetRoutines = listOf(
-        "Torso completo" to listOf("Press de banca", "Jalón al pecho", "Press de hombros"),
-        "Piernas y glúteos" to listOf("Sentadilla con barra", "Prensa de piernas", "Hip thrust"),
-        "Espalda y brazos" to listOf("Peso muerto", "Jalón al pecho", "Curl de bíceps"),
-        "Empuje: pecho, hombros y tríceps" to listOf("Press de banca inclinado", "Elevaciones laterales", "Press francés"),
-        "Jalar: espalda y bíceps" to listOf("Dominadas", "Remo sentado", "Curl con barra"),
-        "Piernas completo" to listOf("Sentadilla búlgara", "Peso muerto rumano", "Elevación de gemelos")
-    )
+    var hiddenBuiltInRoutines by remember {
+        mutableStateOf(prefs.getStringSet("hidden_builtin_routines", emptySet()) ?: emptySet())
+    }
+    fun saveHiddenBuiltInRoutines(ids: Set<String>) {
+        hiddenBuiltInRoutines = ids
+        prefs.edit().putStringSet("hidden_builtin_routines", ids).apply()
+    }
+    val presetRoutines = RoutineCatalog.visible(hiddenBuiltInRoutines)
+        .map { it.name to it.exercises }
     var customRoutines by remember { mutableStateOf(loadCustomRoutines()) }
     fun persistRoutines(updated: List<Pair<String, List<String>>>) {
         customRoutines = updated
@@ -1026,6 +1027,12 @@ private fun RoutinesTab(
         }
     }
     var showCreate by remember { mutableStateOf(false) }
+    var showBuiltIns by remember { mutableStateOf(false) }
+    var pendingDeleteBuiltIn by remember { mutableStateOf<BuiltInRoutine?>(null) }
+    fun hideBuiltIn(routine: BuiltInRoutine) {
+        saveHiddenBuiltInRoutines(RoutineCatalog.hide(hiddenBuiltInRoutines, routine))
+        pendingDeleteBuiltIn = null
+    }
     var nameInput by remember { mutableStateOf("") }
     var exerciseSearch by remember { mutableStateOf("") }
     var exerciseCategory by remember { mutableStateOf("Todas") }
@@ -1056,14 +1063,51 @@ private fun RoutinesTab(
                             Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                         }
         }
-        item { Text(localized("Rutinas predeterminadas"), style = androidx.compose.material3.MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) }
-        items(presetRoutines) { routine ->
-            RoutineCard(
-                routine = routine,
-                onView = { activeRoutine = routine },
-                onStart = { sessionRoutine = routine }
-            )
+        item {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(localized("Rutinas de la app"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            localized("%s rutinas predeterminadas", presetRoutines.size.toString()),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceVariant) {
+                        Text(
+                            presetRoutines.size.toString(),
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    TextButton(onClick = { showBuiltIns = !showBuiltIns }) {
+                        Text(if (showBuiltIns) localized("Ocultar") else localized("Mostrar"))
+                    }
+                }
+                if (hiddenBuiltInRoutines.isNotEmpty()) {
+                    TextButton(onClick = { saveHiddenBuiltInRoutines(RoutineCatalog.restoreAll()) }) {
+                        Text(localized("Restaurar rutinas de la app"))
+                    }
+                }
+                if (showBuiltIns) {
+                    presetRoutines.forEach { routine ->
+                        val builtIn = RoutineCatalog.presets.firstOrNull { it.name == routine.first }
+                        RoutineCard(
+                            routine = routine,
+                            onView = { activeRoutine = routine },
+                            onStart = { sessionRoutine = routine },
+                            onDelete = builtIn?.let { { pendingDeleteBuiltIn = it } }
+                        )
+                    }
+                }
+            }
         }
+
         if (customRoutines.isNotEmpty()) {
             item { Text(localized("Tus rutinas"), style = androidx.compose.material3.MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) }
             items(customRoutines) { routine ->
@@ -1078,6 +1122,20 @@ private fun RoutinesTab(
                 )
             }
         }
+    }
+
+    pendingDeleteBuiltIn?.let { routine ->
+        AlertDialog(
+            onDismissRequest = { pendingDeleteBuiltIn = null },
+            title = { Text(localized("Eliminar rutina de la app")) },
+            text = { Text(localized("¿Quieres eliminar \"%s\"? No volverá hasta que la restaures.".format(routine.name))) },
+            confirmButton = {
+                TextButton(onClick = { hideBuiltIn(routine) }) { Text(localized("Eliminar")) }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDeleteBuiltIn = null }) { Text(localized("Cancelar")) }
+            }
+        )
     }
 
     if (showCreate) {
@@ -1961,7 +2019,8 @@ private fun ProgressTab(
     userId: Long,
     userName: String,
     onStartWorkout: () -> Unit,
-    onOpenProfile: () -> Unit
+    onOpenProfile: () -> Unit,
+    syncManager: SyncManager
 ) {
     var showRanked by remember { mutableStateOf(false) }
     val machines by database.machineDao().getAllMachines().observeAsState(emptyList())
@@ -2008,17 +2067,44 @@ private fun ProgressTab(
         }
         val machinesById = remember(machines) { machines.associate { it.id to it } }
         val heat = remember(allSets, machinesById, bodyWindow) {
-            runCatching { muscleSnapshot(allSets, machinesById, bodyWindow) }
-                .getOrElse {
-                    HeatSnapshot(
-                        windowDays = bodyWindow,
-                        muscles = emptyMap(),
-                        totalVolumeKg = 0L,
-                        totalSets = 0,
-                        lastDate = null
-                    )
+                    runCatching { muscleSnapshot(allSets, machinesById, bodyWindow) }
+                        .getOrElse {
+                            HeatSnapshot(
+                                windowDays = bodyWindow,
+                                muscles = emptyMap(),
+                                totalVolumeKg = 0L,
+                                totalSets = 0,
+                                lastDate = null
+                            )
+                        }
                 }
-        }
+                val now = System.currentTimeMillis()
+                val previousSets = remember(allSets, bodyWindow, now) {
+                    allSets.filter { it.date < now - bodyWindow * 86_400_000L }
+                }
+                val previousHeat = remember(previousSets, machinesById, bodyWindow, now) {
+                    runCatching { muscleSnapshot(previousSets, machinesById, bodyWindow, now) }
+                        .getOrElse {
+                            HeatSnapshot(
+                                windowDays = bodyWindow,
+                                muscles = emptyMap(),
+                                totalVolumeKg = 0L,
+                                totalSets = 0,
+                                lastDate = null
+                            )
+                        }
+                }
+                val period = remember(heat, previousHeat) { comparePeriod(heat, previousHeat) }
+                val recovery = remember(allSets, machinesById, now) {
+                    recoverySnapshot(allSets, machinesById, now)
+                }
+                var mapMode by remember { mutableStateOf(MuscleMapMode.VOLUME) }
+                var detailMachineId by remember { mutableStateOf<Long?>(null) }
+                var logMachine by remember { mutableStateOf<MachineEntity?>(null) }
+                var showReport by remember { mutableStateOf(false) }
+                var reportSessionSets by remember { mutableStateOf<List<WorkoutSetEntity>>(emptyList()) }
+                var reportTitle by remember { mutableStateOf("Resumen semanal") }
+                var reportWeekStart by remember { mutableStateOf(getWeekStartMillis()) }
         val goal = remember(user?.fitnessGoal) { goalKey(user?.fitnessGoal) }
         val recs = remember(heat, goal) {
             runCatching { recommendations(heat, goal) }.getOrElse { emptyList() }
@@ -2071,8 +2157,12 @@ private fun ProgressTab(
                             selected = selectedMuscle,
                                                 onSelect = { selectedMuscle = it },
                                                 windowDays = bodyWindow,
-                                                onWindowChange = { bodyWindow = it }
-                                            )
+                                                                                                onWindowChange = { bodyWindow = it },
+                                                                                                mode = mapMode,
+                                                                                                onModeChange = { mapMode = it },
+                                                                                                recovery = recovery,
+                                                                                                period = period
+                                                                                            )
                         MuscleListFallback(heat)
                         Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
                             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -2203,7 +2293,7 @@ private fun ProgressTab(
                             PillChip(
                                 label = localized(machineNames[id] ?: localized("Ejercicio")),
                                 selected = id == selectedId,
-                                onClick = { selectedId = id }
+                                onClick = { selectedId = id; detailMachineId = id }
                             )
                         }
                     }
@@ -2267,19 +2357,68 @@ private fun ProgressTab(
                 )
             }
         }
-        }
-    }
-
-    if (showRanked) {
-        ModalBottomSheet(onDismissRequest = { showRanked = false }) {
-            RankedTab(database, prefs, userId, userName)
-        }
     }
 }
+
+    detailMachineId?.let { id ->
+                val exerciseSets = remember(id, allSets) { allSets.filter { it.machineId == id } }
+                val exerciseName = localized(machineNames[id] ?: localized("Ejercicio"))
+                val detail = remember(id, exerciseSets) { exerciseDetail(exerciseSets, id, exerciseName) }
+                ExerciseDetailSheet(
+                    detail = detail,
+                    sets = exerciseSets,
+                    onClose = { detailMachineId = null },
+                    onLog = {
+                        detailMachineId = null
+                        logMachine = machines.firstOrNull { it.id == id }
+                    },
+                    onShare = {
+                        reportSessionSets = exerciseSets
+                        reportTitle = exerciseName
+                        reportWeekStart = getWeekStartMillis()
+                        showReport = true
+                    }
+                )
+            }
+
+            logMachine?.let { machine ->
+                WorkoutDialog(
+                    database = database,
+                    machine = machine,
+                    machines = machines,
+                    userId = userId,
+                    userName = userName,
+                    syncManager = syncManager,
+                    onPlayVideo = {},
+                    onClose = { logMachine = null },
+                    onOpenProgress = {}
+                )
+            }
+
+            if (showReport) {
+                ReportShareDialog(
+                    visible = true,
+                    onDismiss = { showReport = false },
+                    sessionSets = reportSessionSets,
+                    allSets = allSets,
+                    machineNames = machineNames,
+                    title = reportTitle,
+                    weekStart = reportWeekStart,
+                    onResult = {}
+                )
+            }
+
+            if (showRanked) {
+                ModalBottomSheet(onDismissRequest = { showRanked = false }) {
+                    RankedTab(database, prefs, userId, userName)
+                }
+            }
+        }
 
 @Composable
 @OptIn(ExperimentalLayoutApi::class)
 private fun ProfileTab(
+
     database: GymTrackerDatabase,
     darkTheme: Boolean,
     prefs: android.content.SharedPreferences,
@@ -3633,34 +3772,49 @@ private fun RoutineSessionDialog(
         val restRemaining by produceState<Int?>(null) { RestTimerService.remaining.collect { value = it } }
 
         fun applyVoiceEntries(result: List<ParsedSet>) {
-            scope.launch {
-                val entities = result.mapNotNull { entry ->
-                    val target = machines.firstOrNull { it.name == entry.exercise } ?: return@mapNotNull null
-                    WorkoutSetEntity(
-                        userId = userId,
-                        machineId = target.id,
-                        weightKg = entry.weightKg,
-                        reps = entry.repsPerSet.firstOrNull() ?: 0,
-                        setsCompleted = entry.sets,
-                        repsPerSetCsv = entry.repsPerSet.joinToString(","),
-                        date = System.currentTimeMillis()
-                    )
+                scope.launch {
+                    val usable = result.filter { entry ->
+                        entry.repsPerSet.isNotEmpty() && entry.repsPerSet.all { reps -> reps > 0 }
+                    }
+                    val entities = usable.mapNotNull { entry ->
+                        val target = machines.firstOrNull { it.name == entry.exercise } ?: return@mapNotNull null
+                        WorkoutSetEntity(
+                            userId = userId,
+                            machineId = target.id,
+                            weightKg = entry.weightKg,
+                            reps = entry.repsPerSet.firstOrNull() ?: 0,
+                            setsCompleted = entry.sets,
+                            repsPerSetCsv = entry.repsPerSet.joinToString(","),
+                            date = System.currentTimeMillis()
+                        )
+                    }
+                    if (entities.isEmpty()) {
+                        voiceStatus = localized("No encontré series válidas. Repite el ejercicio, peso y reps.")
+                        return@launch
+                    }
+                    val ids = entities.map { database.workoutSetDao().insertWorkoutSet(it) }
+                    sessionSets = sessionSets + entities
+                    baseSets = database.workoutSetDao().getAllWorkoutSetsForUser(userId).filter { it.date >= weekStart }
+                    syncManager.pushPendingSets(userId)
+                    if (entities.size == 1 && entities[0].machineId == machine?.id) {
+                        val entry = usable.first()
+                        weight = entry.weightKg.toString()
+                        seriesCount = entry.sets
+                        repsPerSet = entry.repsPerSet.map { it.toString() }
+                        savedEntry = entities[0].copy(id = ids[0])
+                        saved = true
+                        voiceStatus = localized("Aplicado: %s · %s kg × %s", entry.exercise, entry.weightKg, entry.repsPerSet.joinToString(" / "))
+                    } else {
+                        voiceSaved = entities
+                        showVoiceResult = true
+                        voiceStatus = localized("Guardados %s ejercicios por voz.", entities.size)
+                    }
+                    val routineNames = routine.second
+                    val lastPos = usable.mapNotNull { entry -> routineNames.indexOf(entry.exercise).takeIf { it >= exerciseIndex } }.maxOrNull()
+                    val next = (lastPos?.plus(1) ?: exerciseIndex)
+                    exerciseIndex = if (next < routine.second.size) next else routine.second.lastIndex
                 }
-                if (entities.isEmpty()) {
-                    voiceStatus = localized("No encontré esos ejercicios en el catálogo.")
-                    return@launch
-                }
-                entities.forEach { database.workoutSetDao().insertWorkoutSet(it) }
-                sessionSets = sessionSets + entities
-                baseSets = database.workoutSetDao().getAllWorkoutSetsForUser(userId).filter { it.date >= weekStart }
-                syncManager.pushPendingSets(userId)
-                val routineNames = routine.second
-                val lastPos = result.mapNotNull { entry -> routineNames.indexOf(entry.exercise).takeIf { it >= exerciseIndex } }.maxOrNull()
-                val next = (lastPos?.plus(1) ?: exerciseIndex)
-                voiceStatus = localized("Guardados %s ejercicios por voz.", entities.size)
-                exerciseIndex = if (next < routine.second.size) next else routine.second.lastIndex
             }
-        }
 
     LaunchedEffect(machine?.id, exerciseIndex, weekStart) {
         previousWeight = -1
@@ -4150,7 +4304,10 @@ private fun WorkoutDialog(
 
             fun applyVoiceEntries(result: List<ParsedSet>) {
                 scope.launch {
-                    val entities = result.mapNotNull { entry ->
+                    val usable = result.filter { entry ->
+                        entry.repsPerSet.isNotEmpty() && entry.repsPerSet.all { reps -> reps > 0 }
+                    }
+                    val entities = usable.mapNotNull { entry ->
                         val target = machines.firstOrNull { it.name == entry.exercise } ?: return@mapNotNull null
                         WorkoutSetEntity(
                             userId = userId,
@@ -4163,19 +4320,19 @@ private fun WorkoutDialog(
                         )
                     }
                     if (entities.isEmpty()) {
-                        voiceStatus = localized("No encontré esos ejercicios en el catálogo.")
+                        voiceStatus = localized("No encontré series válidas. Repite el ejercicio, peso y reps.")
                         return@launch
                     }
                     val ids = entities.map { database.workoutSetDao().insertWorkoutSet(it) }
                     baseSets = database.workoutSetDao().getAllWorkoutSetsForUser(userId).filter { it.date >= weekStart }
                     syncManager.pushPendingSets(userId)
-                    if (entities.size == 1 && entities[0].machineId == machine.id) {
-                        val entry = result[0]
+                    if (entities.size == 1 && entities[0].machineId == machine?.id) {
+                        val entry = usable.first()
                         weight = entry.weightKg.toString()
                         seriesCount = entry.sets
                         repsPerSet = entry.repsPerSet.map { it.toString() }
                         savedEntry = entities[0].copy(id = ids[0])
-                        voiceStatus = localized("Guardado por voz: %s kg, %s series.", entry.weightKg, entry.sets)
+                        voiceStatus = localized("Aplicado: %s · %s kg × %s", entry.exercise, entry.weightKg, entry.repsPerSet.joinToString(" / "))
                     } else {
                         voiceSaved = entities
                         showVoiceResult = true

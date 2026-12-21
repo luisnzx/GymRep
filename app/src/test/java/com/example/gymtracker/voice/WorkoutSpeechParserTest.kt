@@ -123,4 +123,40 @@ class WorkoutSpeechParserTest {
         assertTrue(r.complete)
         assertEntry(r.entries.first(), "Sentadilla con barra", 80, listOf(10, 10, 10))
     }
+
+    @Test
+    fun `spoken tens with y and hundred`() {
+        val r = parse("press de banca setenta y cinco kilos ocho repeticiones tres series")
+        assertTrue(r.complete)
+        assertEntry(r.entries.first(), "Press de banca", 75, listOf(8, 8, 8))
+
+        val cien = parse("press de banca cien kilos cinco repeticiones tres series")
+        assertTrue(cien.complete)
+        assertEntry(cien.entries.first(), "Press de banca", 100, listOf(5, 5, 5))
+    }
+
+    @Test
+    fun `por and x separators`() {
+        val por = parse("press de banca 80 por 8 3 series")
+        assertTrue(por.complete)
+        assertEntry(por.entries.first(), "Press de banca", 80, listOf(8, 8, 8))
+
+        val x = parse("press de banca 60 x 12 3 series")
+        assertTrue(x.complete)
+        assertEntry(x.entries.first(), "Press de banca", 60, listOf(12, 12, 12))
+    }
+
+    @Test
+    fun `bare exercise and two numbers use three sets`() {
+        val r = parse("press banca 60 12")
+        assertTrue(r.complete)
+        assertEntry(r.entries.first(), "Press de banca", 60, listOf(12, 12, 12))
+    }
+
+    @Test
+    fun `partial entries keep valid reps but are not reported complete`() {
+        val r = parse("press de banca 80 kilos")
+        assertFalse(r.complete)
+        assertTrue(r.entries.isEmpty() || r.entries.first().repsPerSet.isEmpty())
+    }
 }

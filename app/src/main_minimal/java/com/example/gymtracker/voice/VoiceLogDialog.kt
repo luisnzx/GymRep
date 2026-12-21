@@ -81,11 +81,20 @@ fun VoiceLogDialog(
         return if (parsed.complete) parsed.entries else emptyList()
     }
 
+    fun applyParsed(parsed: VoiceParseResult, source: String) {
+        val usable = parsed.entries.filter { it.repsPerSet.isNotEmpty() }
+        entries = usable
+        status = when {
+            source.isBlank() -> ""
+            parsed.complete -> "Listo. Revisa lo que entendí."
+            usable.isNotEmpty() -> "Parcial: ${parsed.message}"
+            else -> parsed.message
+        }
+    }
+
     fun acceptTranscript(text: String) {
         transcript = text
-        val parsed = WorkoutSpeechParser.parse(text, machines, routines, currentExercise)
-        entries = if (parsed.complete) parsed.entries else emptyList()
-        status = if (parsed.complete) "Listo. Revisa lo que entendí." else parsed.message
+        applyParsed(WorkoutSpeechParser.parse(text, machines, routines, currentExercise), text)
     }
 
     fun startListening() {
@@ -251,8 +260,7 @@ fun VoiceLogDialog(
                         onValueChange = { newValue ->
                             transcript = newValue
                             val parsed = WorkoutSpeechParser.parse(newValue, machines, routines, currentExercise)
-                            entries = if (parsed.complete) parsed.entries else emptyList()
-                            status = if (newValue.isBlank()) "" else if (parsed.complete) translate("Listo. Revisa lo que entendí.", english) else ""
+                            applyParsed(parsed, newValue)
                         },
                         label = { Text(localized("Lo que dijiste")) },
                         placeholder = { Text(localized("Ej. press de banca 80 kilos 10 repeticiones 3 series")) },

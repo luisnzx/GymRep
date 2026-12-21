@@ -109,6 +109,20 @@ object WorkoutSpeechParser {
         val numbers = extractNumbers(tokens)
         if (numbers.isEmpty()) return ParsedSet(exercise, 0, emptyList())
 
+        val separator = tokens.indexOfFirst { it == "por" || it == "x" }
+        if (separator >= 0) {
+            val before = numbers.filter { it.end <= separator }
+            val after = numbers.filter { it.start > separator }
+            if (before.isNotEmpty() && after.isNotEmpty()) {
+                val weight = before.last().value
+                val reps = after.first().value
+                val sets = (numbers.indexOfFirst { it.end < tokens.size && tokens[it.end] in setUnits }
+                    .takeIf { it >= 0 }
+                    ?.let { numbers[it].value } ?: 3).coerceIn(1, 20)
+                return ParsedSet(exercise, weight, List(sets) { reps })
+            }
+        }
+
         val weightIndex = numbers.indexOfFirst { it.end < tokens.size && tokens[it.end] in weightUnits }
         val repsIndex = numbers.indexOfFirst { it.end < tokens.size && tokens[it.end] in repUnits }
         val setsIndex = numbers.indexOfFirst { it.end < tokens.size && tokens[it.end] in setUnits }

@@ -42,7 +42,7 @@ class MainActivity : ComponentActivity() {
         val prefs = getSharedPreferences("gym_tracker", MODE_PRIVATE)
         setContent {
             val designTheme = DesignTheme.fromPref(prefs.getString("design_theme", null))
-            var darkTheme by remember { mutableStateOf(prefs.getBoolean("dark_theme", designTheme != DesignTheme.NEUTRAL)) }
+            var darkTheme by remember { mutableStateOf(prefs.getBoolean("dark_theme", true)) }
             var currentUserId by remember {
                 mutableStateOf<Long?>(prefs.getLong("current_user_id", -1L).takeIf { it > 0 })
             }

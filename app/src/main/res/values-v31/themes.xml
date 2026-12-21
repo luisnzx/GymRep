@@ -1,0 +1,8 @@
+<resources>
+    <style name="Theme.GymTracker" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowSplashScreenBackground">#000000</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/obsidian_angel</item>
+        <item name="android:windowSplashScreenAnimationDuration">700</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">#000000</item>
+    </style>
+</resources>

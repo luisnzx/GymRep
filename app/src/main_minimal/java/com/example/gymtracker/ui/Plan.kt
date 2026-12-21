@@ -34,9 +34,10 @@ import com.example.gymtracker.entities.UserEntity
 
 enum class FitnessGoal(val key: String, val label: String, val hint: String, val icon: ImageVector) {
     MUSCLE("muscle", "Ganar músculo", "Fuerza y tamaño", Icons.Filled.FitnessCenter),
-    FAT_LOSS("fat_loss", "Perder grasa", "Quemar y definir", Icons.Filled.LocalFireDepartment),
+    FAT_LOSS("weight_loss", "Perder peso", "Quemar y definir", Icons.Filled.LocalFireDepartment),
     MAINTAIN("maintain", "Mantener", "Consistencia", Icons.Filled.Balance),
-    ENDURANCE("endurance", "Resistencia", "Cardio y fuerza", Icons.Filled.DirectionsRun);
+    ENDURANCE("endurance", "Resistencia", "Cardio y fuerza", Icons.Filled.DirectionsRun),
+    STRENGTH("strength", "Fuerza", "Fuerza pura", Icons.Filled.FitnessCenter);
 
     companion object {
         private val aliases = mapOf(
@@ -46,11 +47,16 @@ enum class FitnessGoal(val key: String, val label: String, val hint: String, val
             "hipertrofia" to MUSCLE,
             "lose fat" to FAT_LOSS,
             "perder grasa" to FAT_LOSS,
+            "weight_loss" to FAT_LOSS,
+            "perder peso" to FAT_LOSS,
+            "lose weight" to FAT_LOSS,
             "cut" to FAT_LOSS,
             "maintain" to MAINTAIN,
             "mantener" to MAINTAIN,
             "endurance" to ENDURANCE,
-            "resistencia" to ENDURANCE
+            "resistencia" to ENDURANCE,
+            "strength" to STRENGTH,
+            "fuerza" to STRENGTH
         )
 
         fun from(value: String?): FitnessGoal {
@@ -109,6 +115,7 @@ fun planFocus(plan: UserPlan): String = when (plan.goal) {
     FitnessGoal.FAT_LOSS -> "La fuerza mantiene músculo; el déficit y el cardio hacen el resto."
     FitnessGoal.MAINTAIN -> "Mantén loads y constancia; revisa el plan cada 6-8 semanas."
     FitnessGoal.ENDURANCE -> "Más repeticiones y descansos cortos; añade cardio fuera de pesas."
+    FitnessGoal.STRENGTH -> "Prioriza cargas progresivas y descanso adecuado entre series."
 }
 
 fun planExperienceNote(experience: ExperienceLevel?): String = when (experience) {

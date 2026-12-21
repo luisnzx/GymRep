@@ -11,7 +11,7 @@ data class ExerciseVideo(val slug: String, val tip: String) {
 
 val exerciseVideos: Map<String, ExerciseVideo> = mapOf(
     "Sentadilla con barra" to ExerciseVideo("barbell-back-squat", "Pies a la anchura de los hombros, pecho arriba, baja hasta las rodillas y sube empujando el suelo."),
-    "Sentadilla búlgara" to ExerciseVideo("barbell-bulgarian-split-squat", "Pie de atrás en un banco, baja controlado con el peso en la pierna de delante y la rodilla hacia dentro."),
+    "Sentadilla búlgara" to ExerciseVideo("dumbbell-bulgarian-split-squat", "Pie de atrás en un banco, baja controlado con el peso en la pierna de delante y la rodilla hacia dentro."),
     "Zancadas" to ExerciseVideo("dumbbell-forward-lunge", "Paso adelante, baja hasta que la rodilla de delante quede cerca del suelo sin inclinar la cadera."),
     "Prensa de piernas" to ExerciseVideo("leg-press", "Empuja el pie contra la plataforma sin bloquear las rodillas; controla la bajada."),
     "Hack squat en máquina" to ExerciseVideo("smith-machine-hack-squat", "Espalda contra el respaldo, baja controlado y sube empujando con todo el pie."),

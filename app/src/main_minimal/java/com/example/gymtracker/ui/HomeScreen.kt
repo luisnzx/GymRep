@@ -43,6 +43,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.CalendarMonth
@@ -1722,10 +1723,21 @@ private fun ProgressTab(
         var selectedMuscle by remember { mutableStateOf<Muscle?>(null) }
         val machinesById = remember(machines) { machines.associate { it.id to it } }
         val heat = remember(allSets, machinesById, bodyWindow) {
-            muscleSnapshot(allSets, machinesById, bodyWindow)
+            runCatching { muscleSnapshot(allSets, machinesById, bodyWindow) }
+                .getOrElse {
+                    HeatSnapshot(
+                        windowDays = bodyWindow,
+                        muscles = emptyMap(),
+                        totalVolumeKg = 0L,
+                        totalSets = 0,
+                        lastDate = null
+                    )
+                }
         }
         val goal = remember(user?.fitnessGoal) { goalKey(user?.fitnessGoal) }
-        val recs = remember(heat, goal) { recommendations(heat, goal) }
+        val recs = remember(heat, goal) {
+            runCatching { recommendations(heat, goal) }.getOrElse { emptyList() }
+        }
 
     val selectedSets = remember(allSets, selectedId) {
         if (selectedId < 0) emptyList() else allSets.filter { it.machineId == selectedId }
@@ -2000,7 +2012,7 @@ private fun ProfileTab(
     var age by remember(user) { mutableStateOf(user?.age?.toString() ?: "") }
     var sex by remember(user) { mutableStateOf(user?.sex ?: "") }
     var activity by remember(user) { mutableStateOf(user?.activityLevel ?: "") }
-    var goal by remember(user) { mutableStateOf(user?.fitnessGoal ?: "Aumentar fuerza") }
+    var goal by remember(user) { mutableStateOf(FitnessGoal.from(user?.fitnessGoal)?.key ?: "muscle") }
     var saving by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
     var syncing by remember { mutableStateOf(false) }
@@ -2295,7 +2307,7 @@ private fun ProfileTab(
                     age = newAge,
                     sex = newSex,
                     activityLevel = newActivity,
-                    fitnessGoal = goal.ifBlank { "Aumentar fuerza" },
+                    fitnessGoal = goal.ifBlank { "muscle" },
                     healthConsentAt = if (includeHealth && !allHealthCleared) System.currentTimeMillis() else 0L
                 )
                 database.userDao().updateUser(updated)
@@ -2549,11 +2561,44 @@ private fun ProfileTab(
                         PillChip(label = localized("Activa"), selected = activity == "active", onClick = { activity = "active"; dirty = true })
                     }
                     Spacer(Modifier.height(8.dp))
-                    TonalInput(
-                        value = goal,
-                        onValueChange = { goal = it; dirty = true },
-                        label = localized("Objetivo")
+                    Text(
+                        text = localized("Objetivo"),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.fillMaxWidth()
                     )
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        PillChip(
+                            label = localized("Ganar músculo"),
+                            selected = goal == "muscle",
+                            onClick = { goal = "muscle"; dirty = true }
+                        )
+                        PillChip(
+                            label = localized("Perder peso"),
+                            selected = goal == "weight_loss",
+                            onClick = { goal = "weight_loss"; dirty = true }
+                        )
+                        PillChip(
+                            label = localized("Mantener"),
+                            selected = goal == "maintain",
+                            onClick = { goal = "maintain"; dirty = true }
+                        )
+                        PillChip(
+                            label = localized("Fuerza"),
+                            selected = goal == "strength",
+                            onClick = { goal = "strength"; dirty = true }
+                        )
+                        PillChip(
+                            label = localized("Resistencia"),
+                            selected = goal == "endurance",
+                            onClick = { goal = "endurance"; dirty = true }
+                        )
+                    }
                     Spacer(Modifier.height(8.dp))
                     Button(
                         onClick = { requestSave() },
@@ -2623,7 +2668,7 @@ private fun ProfileTab(
                                                         healthState is HealthState.NoPermission -> {
                                                             Text(localized("Todavía no has permitido leer tus pasos."), style = MaterialTheme.typography.bodySmall)
                                                             Button(onClick = { healthPermissionLauncher.launch(setOf(HealthConnectManager.stepsPermission)) }) {
-                                                                Text(localized("Permitir leer pasos"))
+                                                                Text(localized("Conectar Health Connect"))
                                                             }
                                                         }
                                                         healthState is HealthState.Error -> {
@@ -2644,6 +2689,14 @@ private fun ProfileTab(
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
+                                if (weekSteps == 0L) {
+                                    Button(
+                                        onClick = { healthPermissionLauncher.launch(setOf(HealthConnectManager.stepsPermission)) },
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text(localized("Conectar Health Connect"))
+                                    }
+                                }
                             }
                             else -> Text(healthMessage.ifBlank { localized("No se pudo leer Health Connect.") }, style = MaterialTheme.typography.bodySmall)
                         }
@@ -3168,7 +3221,7 @@ private fun SeriesSlot(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(bottom = 4.dp)
+                        .padding(start = 12.dp, top = 0.dp, end = 12.dp, bottom = 4.dp)
                         .onFocusChanged { focus -> focused = focus.isFocused }
                 )
         if (weightKg > 0) {
@@ -3272,7 +3325,7 @@ private fun RoutineSessionDialog(
                 .getAllWorkoutSetsForUser(userId)
                 .filter { it.date >= weekStart }
             previousBestByMachine = baseSets.groupBy { it.machineId }
-                .mapValues { (_, sets) -> sets.maxOf { it.weightKg } }
+                .mapValues { (_, sets) -> sets.maxOfOrNull { it.weightKg } ?: 0 }
             val previousSet = database.workoutSetDao().getWorkoutSetsForMachine(userId, machine.id).firstOrNull()
             previousWeight = previousSet?.weightKg ?: 0
             weight = previousSet?.weightKg?.toString() ?: "60"

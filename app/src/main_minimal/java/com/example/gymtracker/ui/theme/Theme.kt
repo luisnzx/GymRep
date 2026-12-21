@@ -45,7 +45,7 @@ internal val RepTypography = Typography(
 @Composable
 fun GymAppTheme(
     darkTheme: Boolean,
-    design: DesignTheme = DesignTheme.NEUTRAL,
+    design: DesignTheme = DesignTheme.OBSIDIANA,
     content: @Composable () -> Unit
 ) {
     val light: androidx.compose.material3.ColorScheme
@@ -324,71 +324,78 @@ fun GymAppTheme(
             )
         }
 
-        DesignTheme.NEUTRAL -> {
-            light = androidx.compose.material3.lightColorScheme(
-                primary = Color(0xFF0B0C09),
-                onPrimary = Color(0xFFD4FF3A),
-                primaryContainer = Color(0xFFD4FF3A),
-                onPrimaryContainer = Color(0xFF0B0C09),
-                secondary = Color(0xFFD6492B),
-                onSecondary = Color.White,
-                secondaryContainer = Color(0xFFFBE0D5),
-                onSecondaryContainer = Color(0xFF3E1107),
-                tertiary = Color(0xFF2F6B4F),
-                onTertiary = Color.White,
-                tertiaryContainer = Color(0xFFCDEBD8),
-                onTertiaryContainer = Color(0xFF103722),
-                background = Color(0xFFF4F4F1),
-                onBackground = Color(0xFF14160F),
-                surface = Color(0xFFFAFAF8),
-                onSurface = Color(0xFF14160F),
-                surfaceVariant = Color(0xFFECEAE4),
-                onSurfaceVariant = Color(0xFF55594F),
-                surfaceContainerLow = Color(0xFFF0EFEA),
-                surfaceContainer = Color(0xFFE7E6E0),
-                surfaceContainerHigh = Color(0xFFDEDCD5),
-                outline = Color(0xFF8A8D84),
-                outlineVariant = Color(0xFFC9C8C0),
-                error = Color(0xFFB3261E),
-                onError = Color.White,
-                errorContainer = Color(0xFFFDDCDE),
-                onErrorContainer = Color(0xFF410E0B)
+        DesignTheme.OBSIDIANA -> {
+            val obsidianBlack = Color(0xFF000000)
+            val obsidianSurface = Color(0xFF0A0A0A)
+            val obsidianSurface2 = Color(0xFF121212)
+            val obsidianBorder = Color(0xFF202020)
+            val obsidianBone = Color(0xFFF2F2F2)
+            val obsidianText = Color(0xFFF5F5F5)
+            val obsidianMuted = Color(0xFF8E8E8E)
+            val obsidianCrimson = Color(0xFFD94A4A)
+            light = androidx.compose.material3.darkColorScheme(
+                primary = obsidianBone,
+                onPrimary = obsidianBlack,
+                primaryContainer = obsidianBorder,
+                onPrimaryContainer = obsidianBone,
+                secondary = obsidianMuted,
+                onSecondary = obsidianText,
+                secondaryContainer = obsidianSurface2,
+                onSecondaryContainer = obsidianText,
+                tertiary = obsidianMuted,
+                onTertiary = obsidianText,
+                tertiaryContainer = obsidianSurface2,
+                onTertiaryContainer = obsidianText,
+                background = obsidianBlack,
+                onBackground = obsidianText,
+                surface = obsidianSurface,
+                onSurface = obsidianText,
+                surfaceVariant = obsidianSurface2,
+                onSurfaceVariant = obsidianMuted,
+                surfaceContainerLow = obsidianSurface2,
+                surfaceContainer = obsidianSurface2,
+                surfaceContainerHigh = obsidianBorder,
+                outline = obsidianBorder,
+                outlineVariant = obsidianBorder,
+                error = obsidianCrimson,
+                onError = obsidianBlack,
+                errorContainer = Color(0xFF3A1A1A),
+                onErrorContainer = obsidianCrimson
             )
             dark = androidx.compose.material3.darkColorScheme(
-                primary = Color(0xFFD4FF3A),
-                onPrimary = Color(0xFF0D0D0F),
-                primaryContainer = Color(0xFF2B301C),
-                onPrimaryContainer = Color(0xFFE8FF7A),
-                secondary = Color(0xFFFF8A5C),
-                onSecondary = Color(0xFF3E1107),
-                secondaryContainer = Color(0xFF4A2418),
-                onSecondaryContainer = Color(0xFFFFDACD),
-                tertiary = Color(0xFFA9B8A2),
-                onTertiary = Color(0xFF10201A),
-                tertiaryContainer = Color(0xFF262C26),
-                onTertiaryContainer = Color(0xFFCDEBD8),
-                background = Color(0xFF0D0D0F),
-                onBackground = Color(0xFFE8EAE6),
-                surface = Color(0xFF161619),
-                onSurface = Color(0xFFE8EAE6),
-                surfaceVariant = Color(0xFF1F1F24),
-                onSurfaceVariant = Color(0xFFA6ABB2),
-                surfaceContainerLow = Color(0xFF1B1E22),
-                surfaceContainer = Color(0xFF1F1F24),
-                surfaceContainerHigh = Color(0xFF2A2F35),
-                outline = Color(0xFF3A3F46),
-                outlineVariant = Color(0xFF2E333A),
-                error = Color(0xFFFFB4AB),
-                onError = Color(0xFF690101),
-                errorContainer = Color(0xFF93000A),
-                onErrorContainer = Color(0xFFFFDAD6)
+                primary = obsidianBone,
+                onPrimary = obsidianBlack,
+                primaryContainer = obsidianBorder,
+                onPrimaryContainer = obsidianBone,
+                secondary = obsidianMuted,
+                onSecondary = obsidianText,
+                secondaryContainer = obsidianSurface2,
+                onSecondaryContainer = obsidianText,
+                tertiary = obsidianMuted,
+                onTertiary = obsidianText,
+                tertiaryContainer = obsidianSurface2,
+                onTertiaryContainer = obsidianText,
+                background = obsidianBlack,
+                onBackground = obsidianText,
+                surface = obsidianSurface,
+                onSurface = obsidianText,
+                surfaceVariant = obsidianSurface2,
+                onSurfaceVariant = obsidianMuted,
+                surfaceContainerLow = obsidianSurface2,
+                surfaceContainer = obsidianSurface2,
+                surfaceContainerHigh = obsidianBorder,
+                outline = obsidianBorder,
+                outlineVariant = obsidianBorder,
+                error = obsidianCrimson,
+                onError = obsidianBlack,
+                errorContainer = Color(0xFF3A1A1A),
+                onErrorContainer = obsidianCrimson
             )
             typography = RepTypography
             shapes = androidx.compose.material3.Shapes(
                 small = androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
-                medium = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
-                large = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
-                extraLarge = androidx.compose.foundation.shape.RoundedCornerShape(28.dp)
+                medium = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
+                large = androidx.compose.foundation.shape.RoundedCornerShape(20.dp)
             )
         }
     }

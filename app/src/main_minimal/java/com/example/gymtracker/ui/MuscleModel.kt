@@ -128,7 +128,8 @@ fun muscleSnapshot(
     windowDays: Int,
     now: Long = System.currentTimeMillis()
 ): HeatSnapshot {
-    val since = now - windowDays * DAY_MS
+    val safeWindow = if (windowDays > 0) windowDays else 1
+    val since = now - safeWindow * DAY_MS
     val acc = HashMap<Muscle, Acc>()
     sets.forEach { set ->
         if (set.date < since) return@forEach
@@ -148,7 +149,7 @@ fun muscleSnapshot(
         MuscleVolume(muscle, current?.volumeKg ?: 0L, current?.sets ?: 0, current?.lastDate)
     }
     return HeatSnapshot(
-        windowDays = windowDays,
+        windowDays = safeWindow,
         muscles = muscles,
         totalVolumeKg = muscles.values.sumOf { it.volumeKg },
         totalSets = muscles.values.sumOf { it.sets },

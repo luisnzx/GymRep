@@ -331,6 +331,8 @@ internal val EnglishStrings: Map<String, String> = mapOf(
   "%s días · %s min" to "%s days · %s min",
   "Ganar músculo" to "Build muscle",
   "Perder grasa" to "Lose fat",
+  "Perder peso" to "Lose weight",
+  "Fuerza" to "Strength",
   "Mantener" to "Maintain",
   "Resistencia" to "Endurance",
   "Principiante" to "Beginner",
@@ -610,5 +612,6 @@ internal val EnglishStrings: Map<String, String> = mapOf(
     "Health Connect es demasiado antigua en este teléfono para leer pasos. Actualízala y reintenta."
       to "Health Connect is too old on this phone to read steps. Update it and retry.",
     "Health Connect no es compatible con este teléfono." to "Health Connect is not supported on this phone.",
+    "Conectar Health Connect" to "Connect Health Connect",
     "Health Connect no está disponible; no se pueden leer pasos." to "Health Connect is unavailable; steps cannot be read."
   )

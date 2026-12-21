@@ -1,9 +1,12 @@
 package com.example.gymtracker.ui
 
+import androidx.compose.ui.geometry.Offset
 import com.example.gymtracker.entities.MachineEntity
 import com.example.gymtracker.entities.WorkoutSetEntity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -76,5 +79,37 @@ class MuscleModelTest {
         assertEquals(Muscle.CALVES, recs.first().muscle)
         assertTrue(recs.first().neglected)
         assertFalse(recs.any { it.muscle == Muscle.QUAD && it.neglected })
+    }
+
+    @Test
+    fun `empty logs produce a zeroed snapshot and safe recommendations`() {
+        val snapshot = muscleSnapshot(emptyList(), emptyMap(), 7)
+        assertEquals(0L, snapshot.totalVolumeKg)
+        assertEquals(0, snapshot.totalSets)
+        assertEquals(0L, snapshot.maxVolume)
+        assertEquals(0, snapshot.trainedCount)
+
+        val recs = recommendations(snapshot, GoalKey.GAIN)
+        assertEquals(3, recs.size)
+        assertTrue(recs.all { it.sets == 0 && !it.neglected })
+    }
+
+    @Test
+    fun `zero volume never divides by zero or produces negative levels`() {
+        val machines = mapOf(1L to machine(1L, "Prensa de piernas"))
+        val sets = listOf(set(1L, 0, 0, 1))
+        val snapshot = muscleSnapshot(sets, machines, 7)
+        assertEquals(0L, snapshot.maxVolume)
+        assertEquals(0L, snapshot.muscles.getValue(Muscle.QUAD).volumeKg)
+        assertNotNull(recommendations(snapshot, GoalKey.GAIN).firstOrNull())
+    }
+
+    @Test
+    fun `non-positive window is clamped instead of underflowing`() {
+        val machines = mapOf(1L to machine(1L, "Prensa de piernas"))
+        val sets = listOf(set(1L, 100, 10, 0))
+        val snapshot = muscleSnapshot(sets, machines, 0)
+        assertEquals(1, snapshot.windowDays)
+        assertTrue(snapshot.muscles.getValue(Muscle.QUAD).sets >= 1)
     }
 }

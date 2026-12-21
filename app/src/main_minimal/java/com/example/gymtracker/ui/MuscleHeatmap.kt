@@ -75,10 +75,16 @@ private class Shape(
 
 private class Transform(val scale: Float, val left: Float, val top: Float)
 
+private const val MIN_SCALE = 0.01f
+private const val MAX_SCALE = 100f
+
 private fun transformFor(width: Float, height: Float): Transform {
+    val w = if (width.isFinite() && width > 0f) width else 1f
+    val h = if (height.isFinite() && height > 0f) height else 1f
     val pad = 12f
-    val scale = min((width - pad * 2f) / 100f, (height - pad * 2f) / 150f)
-    return Transform(scale, (width - 100f * scale) / 2f, (height - 150f * scale) / 2f)
+    val raw = min((w - pad * 2f) / 100f, (h - pad * 2f) / 150f)
+    val scale = if (raw.isFinite()) raw.coerceIn(MIN_SCALE, MAX_SCALE) else MIN_SCALE
+    return Transform(scale, (w - 100f * scale) / 2f, (h - 150f * scale) / 2f)
 }
 
 /**
@@ -90,34 +96,48 @@ private fun transformFor(width: Float, height: Float): Transform {
 private fun bodyRegions(sex: String, back: Boolean, t: Transform): Map<Muscle, Shape> {
     fun x(v: Float): Float = t.left + v * t.scale
     fun y(v: Float): Float = t.top + v * t.scale
+    fun emptyShape(): Shape = Shape(Path(), 0f, 0f, 0f, 0f)
     fun rect(x0: Float, y0: Float, w: Float, h: Float): Shape {
+        if (!listOf(x0, y0, w, h).all { it.isFinite() } || w <= 0f || h <= 0f) return emptyShape()
         val path = Path().apply { addRect(Rect(x(x0), y(y0), x(x0 + w), y(y0 + h))) }
         return Shape(path, x0, y0, x0 + w, y0 + h)
     }
     fun poly(vararg points: Float): Shape {
+        if (points.size < 4 || points.size % 2 != 0) return emptyShape()
+        if (points.any { !it.isFinite() }) return emptyShape()
         val path = Path().apply {
-            points.forEachIndexed { index, value ->
-                if (index % 2 == 0) moveTo(x(value), y(points[index + 1])) else lineTo(x(value), y(points[index + 1]))
+            for (i in points.indices step 2) {
+                val px = x(points[i])
+                val py = y(points[i + 1])
+                if (i == 0) moveTo(px, py) else lineTo(px, py)
             }
             close()
         }
+        val xs = points.filterIndexed { index, _ -> index % 2 == 0 }
+        val ys = points.filterIndexed { index, _ -> index % 2 == 1 }
         return Shape(
             path,
-            points.filterIndexed { index, _ -> index % 2 == 0 }.minOrNull() ?: 0f,
-            points.filterIndexed { index, _ -> index % 2 == 1 }.minOrNull() ?: 0f,
-            points.filterIndexed { index, _ -> index % 2 == 0 }.maxOrNull() ?: 0f,
-            points.filterIndexed { index, _ -> index % 2 == 1 }.maxOrNull() ?: 0f
+            xs.minOrNull() ?: 0f,
+            ys.minOrNull() ?: 0f,
+            xs.maxOrNull() ?: 0f,
+            ys.maxOrNull() ?: 0f
         )
     }
     fun circle(cx: Float, cy: Float, r: Float): Shape {
+        if (!listOf(cx, cy, r).all { it.isFinite() } || r <= 0f) return emptyShape()
         val path = Path().apply { addOval(Rect(x(cx - r), y(cy - r), x(cx + r), y(cy + r))) }
         return Shape(path, cx - r, cy - r, cx + r, cy + r)
     }
-    fun block(vararg shapes: Shape): Shape = Shape(
-        Path().apply { shapes.forEach { addPath(it.path) } },
-        shapes.minOf { it.minX }, shapes.minOf { it.minY },
-        shapes.maxOf { it.maxX }, shapes.maxOf { it.maxY }
-    )
+    fun block(vararg shapes: Shape): Shape {
+        if (shapes.isEmpty()) return emptyShape()
+        val valid = shapes.filter { it.bounds.width > 0f || it.bounds.height > 0f }
+        if (valid.isEmpty()) return emptyShape()
+        return Shape(
+            Path().apply { valid.forEach { addPath(it.path) } },
+            valid.minOf { it.minX }, valid.minOf { it.minY },
+            valid.maxOf { it.maxX }, valid.maxOf { it.maxY }
+        )
+    }
 
     val male = sex != "female"
     val shoulder = if (male) 21f else 27f
@@ -160,11 +180,15 @@ private fun bodyRegions(sex: String, back: Boolean, t: Transform): Map<Muscle, S
     return regions
 }
 
-private fun muscleAt(sex: String, back: Boolean, offset: Offset, width: Float, height: Float): Muscle? {
+internal fun muscleAt(sex: String, back: Boolean, offset: Offset, width: Float, height: Float): Muscle? {
+    if (!width.isFinite() || !height.isFinite() || width <= 0f || height <= 0f) return null
+    if (!offset.x.isFinite() || !offset.y.isFinite()) return null
     val t = transformFor(width, height)
+    if (t.scale <= 0f || !t.scale.isFinite()) return null
     val regions = bodyRegions(sex, back, t)
     val nx = (offset.x - t.left) / t.scale
     val ny = (offset.y - t.top) / t.scale
+    if (!nx.isFinite() || !ny.isFinite()) return null
     return regions.entries.firstOrNull { it.value.bounds.contains(Offset(nx, ny)) && it.value.bounds.width > 0f }?.key
 }
 
@@ -275,11 +299,12 @@ fun MuscleBodyCard(
                     )
                 }
         ) {
+            if (size.width <= 0f || size.height <= 0f) return@Canvas
             val t = transformFor(size.width.toFloat(), size.height.toFloat())
             val regions = bodyRegions(sex, back, t)
 
             val silhouette = Path().apply {
-                addOval(Rect(44f, 6f, 56f, 26f))
+                addOval(Rect(t.left + 44f * t.scale, t.top + 6f * t.scale, t.left + 56f * t.scale, t.top + 26f * t.scale))
                 addPath(rectPath(28f, 24f, 44f, 50f, t))
                 addPath(rectPath(16f, 30f, 16f, 70f, t))
                 addPath(rectPath(68f, 30f, 16f, 70f, t))
@@ -287,6 +312,7 @@ fun MuscleBodyCard(
                 addPath(rectPath(28f, 100f, 16f, 42f, t))
                 addPath(rectPath(56f, 100f, 16f, 42f, t))
             }
+
             drawPath(silhouette, if (dark) Color(0xFF23261E) else Color(0xFFE7E3D8))
 
             regions.forEach { (muscle, shape) ->

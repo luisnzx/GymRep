@@ -79,7 +79,7 @@ fun exerciseProgress(sets: List<WorkoutSetEntity>): List<ProgressPoint> {
                 date = day * DAY_MS,
                 bestWeightKg = daySets.maxOfOrNull { it.weightKg } ?: 0,
                 volumeKg = daySets.sumOf { it.volumeKg() },
-                bestE1rmKg = daySets.maxOf { e1rmKg(it.weightKg, it.reps ?: 1) }
+                bestE1rmKg = daySets.maxOfOrNull { e1rmKg(it.weightKg, it.reps ?: 1) } ?: 0.0
             )
         }
         .sortedBy { it.date }

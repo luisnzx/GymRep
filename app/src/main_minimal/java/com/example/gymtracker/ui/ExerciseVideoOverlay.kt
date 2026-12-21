@@ -41,6 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.viewinterop.AndroidView
@@ -126,7 +127,7 @@ fun ExerciseVideoOverlay(exerciseName: String, onClose: () -> Unit) {
                                     )
                                     ExerciseVideoPlayer(url = video.url)
                                     Text(
-                                        text = localized("Animación: Open Exercises Dataset (CC BY 4.0). Se reproduce dentro de la app, sin audio."),
+                                        text = localized("Animación: Open Exercises Dataset (CC BY 4.0)"),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -143,19 +144,10 @@ fun ExerciseVideoOverlay(exerciseName: String, onClose: () -> Unit) {
                                     Spacer(Modifier.width(6.dp))
                                     Text(localized("Buscar en YouTube"))
                                 }
-
-                Text(
-                    text = localized("Animación: Open Exercises Dataset (CC BY 4.0)"),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                TextButton(onClick = { openUrl(context, "https://creativecommons.org/licenses/by/4.0/") }) {
-                    Text(localized("Licencia"))
+                            }
+                        }
+                    }
                 }
-            }
-        }
-    }
-}
 
 private fun openUrl(context: Context, url: String) {
     runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
@@ -164,12 +156,29 @@ private fun openUrl(context: Context, url: String) {
 @Composable
 private fun ExerciseVideoPlayer(url: String) {
     val context = LocalContext.current
+    val configuration = LocalConfiguration.current
+    val videoHeight = with(configuration) { (screenHeightDp * 0.30f).coerceAtLeast(200f).dp }
     val webView = remember { WebView(context) }
+    val html = """\
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<style>
+  html, body { margin:0; padding:0; width:100%; height:100%; display:flex; align-items:center; justify-content:center; background:#000000; overflow:hidden; }
+  img { max-width:100%; max-height:100%; width:auto; height:auto; object-fit:contain; display:block; margin:auto; }
+</style>
+</head>
+<body>
+<img src="$url" alt="animacion">
+</body>
+</html>
+""".trimIndent()
     DisposableEffect(url) {
         webView.settings.javaScriptEnabled = false
         webView.settings.mediaPlaybackRequiresUserGesture = false
         webView.webViewClient = WebViewClient()
-        webView.loadUrl(url)
+        webView.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null)
         onDispose {
             runCatching { webView.stopLoading() }
             webView.destroy()
@@ -181,7 +190,7 @@ private fun ExerciseVideoPlayer(url: String) {
             factory = { webView },
             modifier = Modifier
                 .fillMaxWidth()
-                .height(240.dp)
+                .height(videoHeight)
                 .clip(RoundedCornerShape(16.dp))
                 .background(MaterialTheme.colorScheme.surfaceVariant)
         )

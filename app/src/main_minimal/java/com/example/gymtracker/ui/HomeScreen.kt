@@ -9,6 +9,8 @@ import java.io.File
 
 import android.content.Intent
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.net.Uri
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -78,6 +80,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.core.content.ContextCompat
 import androidx.compose.material3.Typography
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material.icons.filled.Add
@@ -2184,6 +2187,48 @@ private fun ProfileTab(
         }
     }
 
+    fun useAppIconAvatar() {
+        val current = user ?: return
+        scope.launch {
+            saving = true
+            try {
+                val dir = File(context.filesDir, "avatars").apply { mkdirs() }
+                val file = File(dir, "avatar_appicon.webp")
+                val drawable = ContextCompat.getDrawable(context, R.drawable.obsidian_angel)
+                    ?: error("No se pudo leer el icono")
+                val avatarWidth = drawable.intrinsicWidth.takeIf { it > 0 } ?: 512
+                val avatarHeight = drawable.intrinsicHeight.takeIf { it > 0 } ?: 512
+                val bitmap = Bitmap.createBitmap(avatarWidth, avatarHeight, Bitmap.Config.ARGB_8888)
+                val canvas = Canvas(bitmap)
+                drawable.setBounds(0, 0, avatarWidth, avatarHeight)
+                drawable.draw(canvas)
+                val oldAvatar = current.avatarUrl
+                val out = file.outputStream()
+                try {
+                    if (!bitmap.compress(Bitmap.CompressFormat.WEBP, 90, out)) {
+                        error("No se pudo guardar el icono")
+                    }
+                } finally {
+                    out.close()
+                }
+                val updated = current.copy(avatarUrl = file.absolutePath)
+                database.userDao().updateUser(updated)
+                if (oldAvatar != null && oldAvatar != file.absolutePath &&
+                    !oldAvatar.startsWith("http://") && !oldAvatar.startsWith("https://")
+                ) {
+                    runCatching { File(oldAvatar).delete() }
+                }
+                user = updated
+                dirty = false
+                message = localized("Foto de perfil actualizada.")
+            } catch (e: Exception) {
+                message = "No se pudo usar el icono: ${e.message}"
+            } finally {
+                saving = false
+            }
+        }
+    }
+
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(BackupCsv.MIME)) { uri ->
         if (uri == null) {
             backupMessage = "Exportación cancelada."
@@ -2490,8 +2535,12 @@ private fun ProfileTab(
                             color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Text(user?.email ?: "", style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
-                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalArrangement = Arrangement.Center
+                        ) {
                             TextButton(onClick = { photoLauncher.launch(arrayOf("image/*")) }) { Text(localized("Editar foto")) }
+                            TextButton(onClick = { useAppIconAvatar() }) { Text(localized("Usar icono de la app")) }
                             if (avatarModel != null) {
                                 TextButton(onClick = { clearAvatar() }) { Text(localized("Quitar foto")) }
                             }

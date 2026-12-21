@@ -538,6 +538,7 @@ internal val EnglishStrings: Map<String, String> = mapOf(
   "%s · #%d de %d · mejor %s kg" to "%s · #%d of %d · best %s kg",
   "Grupo: %s" to "Group: %s",
   "Editar foto" to "Edit photo",
+  "Usar icono de la app" to "Use app icon",
   "Quitar foto" to "Remove photo",
   "Foto de perfil" to "Profile photo",
   "Foto de perfil actualizada." to "Profile photo updated.",

@@ -63,6 +63,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.FilledTonalButton
@@ -71,6 +72,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -140,6 +142,7 @@ import java.io.InputStream
 import java.io.OutputStream
 import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import java.text.SimpleDateFormat
 import java.text.NumberFormat
@@ -645,7 +648,7 @@ fun HomeScreen(
                             0 -> HomeTab(database, userId, userName, currentUser, syncManager, onEditPlan = { showPlanEditor = true }, onOpenProgress = { tab = 3 })
                                                         1 -> ExercisesTab(database, userId, userName, syncManager, onOpenProgress = { tab = 3 })
                                                         2 -> RoutinesTab(database, userId, userName, syncManager, onOpenProgress = { tab = 3 })
-                            3 -> ProgressTab(database, prefs, userId, userName, onStartWorkout = { tab = 0 })
+                            3 -> ProgressTab(database, prefs, userId, userName, onStartWorkout = { tab = 0 }, onOpenProfile = { tab = 4 })
                             4 -> ProfileTab(database, darkTheme, prefs, userId, userName, onLogout, syncManager, onEditPlan = { showPlanEditor = true }, onDeleteAccount = onDeleteAccount, onLanguageChange = { appLanguage = it; prefs.edit().putString("app_language", it.code).apply() }, designTheme = designTheme, onThemeChange = { enabled -> darkTheme = enabled }, onDesignChange = { d -> designTheme = d; prefs.edit().putString("design_theme", d.pref).apply() })
                         }
                     }
@@ -986,6 +989,8 @@ private fun RoutinesTab(
     }
     val context = LocalContext.current
         val prefs = remember { context.getSharedPreferences("gym_tracker", Context.MODE_PRIVATE) }
+        val scope = rememberCoroutineScope()
+        var routineSyncError by remember { mutableStateOf<String?>(null) }
         var videoExercise by remember { mutableStateOf<String?>(null) }
         val onPlayVideo = { name: String -> if (exerciseVideos.containsKey(name)) videoExercise = name }
         fun loadCustomRoutines(): List<Pair<String, List<String>>> = prefs.getStringSet("custom_routines", emptySet()).orEmpty().mapNotNull { encoded ->
@@ -993,8 +998,8 @@ private fun RoutinesTab(
         if (parts.size == 2) parts[0] to parts[1].split("|").filter { it.isNotBlank() } else null
     }.sortedBy { it.first }
     fun saveCustomRoutines(routines: List<Pair<String, List<String>>>) {
-        prefs.edit().putStringSet("custom_routines", routines.map { (name, exercises) -> name + "\n" + exercises.joinToString("|") }.toSet()).apply()
-    }
+            prefs.edit().putStringSet("custom_routines", routines.map { (name, exercises) -> name + "\n" + exercises.joinToString("|") }.toSet()).apply()
+        }
 
     val presetRoutines = listOf(
         "Torso completo" to listOf("Press de banca", "Jalón al pecho", "Press de hombros"),
@@ -1005,6 +1010,21 @@ private fun RoutinesTab(
         "Piernas completo" to listOf("Sentadilla búlgara", "Peso muerto rumano", "Elevación de gemelos")
     )
     var customRoutines by remember { mutableStateOf(loadCustomRoutines()) }
+    fun persistRoutines(updated: List<Pair<String, List<String>>>) {
+        customRoutines = updated
+        saveCustomRoutines(updated)
+        routineSyncError = null
+        if (syncManager.isAvailable()) {
+            scope.launch {
+                val result = withTimeoutOrNull(20_000L) { syncManager.syncRoutines(userId, updated) }
+                routineSyncError = when {
+                    result == null -> localized("La sincronización de rutinas tardó demasiado.")
+                    result.error != null -> result.error
+                    else -> null
+                }
+            }
+        }
+    }
     var showCreate by remember { mutableStateOf(false) }
     var nameInput by remember { mutableStateOf("") }
     var exerciseSearch by remember { mutableStateOf("") }
@@ -1026,12 +1046,15 @@ private fun RoutinesTab(
             Text(localized("Crea entrenamientos para tus días"), style = androidx.compose.material3.MaterialTheme.typography.bodyMedium, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(8.dp))
             Button(onClick = {
-                nameInput = ""
-                exerciseSearch = ""
-                exerciseCategory = "Todas"
-                selectedExerciseNames = emptyList()
-                showCreate = true
-            }, modifier = Modifier.fillMaxWidth()) { Text(localized("Crear rutina")) }
+                            nameInput = ""
+                            exerciseSearch = ""
+                            exerciseCategory = "Todas"
+                            selectedExerciseNames = emptyList()
+                            showCreate = true
+                        }, modifier = Modifier.fillMaxWidth()) { Text(localized("Crear rutina")) }
+                        routineSyncError?.let {
+                            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                        }
         }
         item { Text(localized("Rutinas predeterminadas"), style = androidx.compose.material3.MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) }
         items(presetRoutines) { routine ->
@@ -1050,8 +1073,7 @@ private fun RoutinesTab(
                     onStart = { sessionRoutine = routine },
                     onDelete = {
                         val updated = customRoutines.filterNot { it == routine }
-                        customRoutines = updated
-                        saveCustomRoutines(updated)
+                        persistRoutines(updated)
                     }
                 )
             }
@@ -1146,8 +1168,7 @@ private fun RoutinesTab(
                                 val exercises = selectedExerciseNames
                                 if (nameInput.trim().isNotEmpty() && exercises.isNotEmpty()) {
                                     val updated = customRoutines + (nameInput.trim() to exercises)
-                                    customRoutines = updated
-                                    saveCustomRoutines(updated)
+                                    persistRoutines(updated)
                                     showCreate = false
                                 }
                             },
@@ -1682,13 +1703,265 @@ private fun RankedTab(
 }
 
 @Composable
+private fun StepsCard(
+    user: UserEntity?,
+    onOpenProfile: () -> Unit
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var healthDays by remember { mutableStateOf<List<DaySteps>>(emptyList()) }
+    var healthState by remember { mutableStateOf<HealthState>(HealthState.Unavailable) }
+    var healthLoading by remember { mutableStateOf(false) }
+    var healthMessage by remember { mutableStateOf("") }
+    var healthAvailability by remember { mutableStateOf(HealthConnectManager.Availability.AVAILABLE) }
+    var stepGoal by remember { mutableIntStateOf(8_000) }
+    val consent = (user?.healthConsentAt ?: 0L) > 0L
+
+    fun refresh() {
+        scope.launch {
+            healthLoading = true
+            healthMessage = ""
+            try {
+                val client = HealthConnectManager.client(context)
+                if (client == null) {
+                    healthAvailability = HealthConnectManager.availability(context)
+                    healthState = HealthState.Unavailable
+                } else {
+                    healthAvailability = HealthConnectManager.Availability.AVAILABLE
+                    val granted = client.permissionController.getGrantedPermissions()
+                    if (HealthConnectManager.stepsPermission !in granted) {
+                        healthState = HealthState.NoPermission
+                    } else {
+                        healthDays = withTimeout(15_000L) { HealthConnectManager.recentDays(client, 7) }
+                        healthState = HealthState.Ready
+                    }
+                }
+            } catch (e: Exception) {
+                healthState = HealthState.Error(e.message ?: "No se pudo leer Health Connect")
+                healthMessage = e.message ?: ""
+            } finally {
+                healthLoading = false
+            }
+        }
+    }
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        PermissionController.createRequestPermissionResultContract()
+    ) { granted ->
+        if (HealthConnectManager.stepsPermission in granted) refresh()
+        else {
+            healthState = HealthState.NoPermission
+            healthMessage = localized("Sin permiso de lectura de pasos no se muestran datos.")
+        }
+    }
+
+    LaunchedEffect(user?.healthConsentAt, user?.weightKg) {
+        if (consent) refresh()
+        else {
+            healthState = HealthState.Unavailable
+            healthDays = emptyList()
+        }
+    }
+
+    val fmt = remember { NumberFormat.getIntegerInstance(Locale("es", "ES")) }
+    val today = healthDays.lastOrNull()
+    val weekSteps = healthDays.sumOf { it.steps }
+    val fraction = ((today?.steps ?: 0L).toDouble() / stepGoal).coerceIn(0.0, 1.0)
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF000000))
+    ) {
+        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = localized("Pasos de hoy"),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color(0xFFF2F2F2),
+                    modifier = Modifier.weight(1f)
+                )
+                TextButton(onClick = { refresh() }, enabled = !healthLoading) {
+                    Text(localized("Actualizar"), color = Color(0xFFF2F2F2))
+                }
+            }
+
+            if (!consent) {
+                Text(
+                    text = localized("Para leer tus pasos necesitas consentimiento de datos de salud y permiso de Health Connect."),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color(0xFFA6ABB2)
+                )
+                Button(onClick = onOpenProfile, modifier = Modifier.fillMaxWidth()) {
+                    Text(localized("Aceptar en Perfil"))
+                }
+            } else when {
+                healthLoading -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.5.dp, color = Color(0xFFD8FF3E))
+                    Text(localized("Leyendo pasos de Health Connect..."), style = MaterialTheme.typography.bodySmall, color = Color(0xFFF2F2F2))
+                }
+
+                healthState is HealthState.NoPermission -> {
+                    Text(localized("Todavía no has permitido leer tus pasos."), style = MaterialTheme.typography.bodySmall, color = Color(0xFFF2F2F2))
+                    Button(onClick = { permissionLauncher.launch(setOf(HealthConnectManager.stepsPermission)) }, modifier = Modifier.fillMaxWidth()) {
+                        Text(localized("Conectar Health Connect"))
+                    }
+                }
+
+                healthState is HealthState.Unavailable -> {
+                    Text(
+                        text = when (healthAvailability) {
+                            HealthConnectManager.Availability.NOT_INSTALLED -> localized("Health Connect no está instalado. Ábrela o actívala en los ajustes del sistema para leer pasos.")
+                            HealthConnectManager.Availability.TOO_OLD -> localized("Health Connect es demasiado antigua en este teléfono para leer pasos. Actualízala y reintenta.")
+                            HealthConnectManager.Availability.UNSUPPORTED -> localized("Health Connect no es compatible con este teléfono.")
+                            else -> localized("Health Connect no está disponible; no se pueden leer pasos.")
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color(0xFFF2F2F2)
+                    )
+                    TextButton(onClick = { refresh() }) { Text(localized("Reintentar")) }
+                }
+
+                healthState is HealthState.Error -> {
+                    Text((healthState as HealthState.Error).message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                    TextButton(onClick = { refresh() }) { Text(localized("Reintentar")) }
+                }
+
+                healthState is HealthState.Ready -> {
+                    val steps = today?.steps ?: 0L
+                    val distanceKm = steps * 0.75 / 1000.0
+                    val kcal = HealthConnectManager.walkingCalories(steps, user?.weightKg)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(
+                                text = "${fmt.format(steps)} pasos",
+                                style = MaterialTheme.typography.displaySmall,
+                                fontWeight = FontWeight.Black,
+                                color = Color(0xFFF2F2F2)
+                            )
+                            Text(
+                                text = localized("Meta: %s pasos", fmt.format(stepGoal)),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = Color(0xFFA6ABB2)
+                            )
+                            LinearProgressIndicator(
+                                progress = { fraction.toFloat() },
+                                modifier = Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(5.dp)),
+                                color = Color(0xFFD8FF3E),
+                                trackColor = Color(0xFF2A2D28)
+                            )
+                            Text(
+                                text = localized("%s de la meta · %s restantes", fmt.format(steps), fmt.format((stepGoal - steps).coerceAtLeast(0L))),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Color(0xFFA6ABB2)
+                            )
+                        }
+                        Spacer(Modifier.width(14.dp))
+                        Box(
+                            modifier = Modifier.size(92.dp).clip(CircleShape).background(Color(0xFF171915)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            CircularProgressIndicator(
+                                progress = { fraction.toFloat() },
+                                modifier = Modifier.size(74.dp),
+                                strokeWidth = 8.dp,
+                                color = Color(0xFFD8FF3E),
+                                trackColor = Color(0xFF2A2D28)
+                            )
+                            Text(
+                                text = "${(fraction * 100).toInt()}%",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFFF2F2F2)
+                            )
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        StepMetric("Distancia", String.format(Locale.US, "%.2f km", distanceKm), modifier = Modifier.weight(1f))
+                        StepMetric("kcal", fmt.format(kcal.toLong()), modifier = Modifier.weight(1f))
+                    }
+                    Text(localized("Últimos 7 días"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = Color(0xFFF2F2F2))
+                    StepsWeekChart(healthDays)
+                    if (weekSteps == 0L) {
+                        Text(localized("Aún no hay pasos registrados esta semana."), style = MaterialTheme.typography.bodySmall, color = Color(0xFFA6ABB2))
+                    }
+                    Text(
+                        text = localized("Los pasos y la caloria de caminata son estimaciones de Health Connect."),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color(0xFFA6ABB2)
+                    )
+                }
+
+                else -> Text(healthMessage.ifBlank { localized("No se pudo leer Health Connect.") }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+            }
+
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(localized("Meta diaria"), style = MaterialTheme.typography.labelLarge, color = Color(0xFFF2F2F2), modifier = Modifier.weight(1f))
+                listOf(6_000, 8_000, 10_000).forEach { goal ->
+                    PillChip(
+                        label = fmt.format(goal),
+                        selected = stepGoal == goal,
+                        onClick = { stepGoal = goal }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StepMetric(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(14.dp),
+        color = Color(0xFF171915)
+    ) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(label, style = MaterialTheme.typography.labelSmall, color = Color(0xFFA6ABB2))
+            Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = Color(0xFFF2F2F2))
+        }
+    }
+}
+
+@Composable
+private fun StepsWeekChart(days: List<DaySteps>) {
+    val max = maxOf(8_000L, days.maxOfOrNull { it.steps } ?: 0L)
+    val labels = listOf("L", "M", "X", "J", "V", "S", "D")
+    val fmt = remember { NumberFormat.getIntegerInstance(Locale("es", "ES")) }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        days.forEach { day ->
+            val isToday = day == days.lastOrNull()
+            val height = ((day.steps.toDouble() / max.toDouble()) * 64).dp.coerceAtLeast(4.dp)
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Box(Modifier.fillMaxWidth().height(64.dp), contentAlignment = Alignment.BottomCenter) {
+                    Box(
+                        Modifier.fillMaxWidth().height(height).background(
+                            if (isToday) Color(0xFFD8FF3E) else Color(0xFF3A3D35),
+                            RoundedCornerShape(3.dp)
+                        )
+                    )
+                }
+                Text(labels[(day.date.dayOfWeek.value - 1).coerceIn(0, 6)], style = MaterialTheme.typography.labelSmall, color = if (isToday) Color(0xFFF2F2F2) else Color(0xFFA6ABB2))
+                Text(fmt.format(day.steps), style = MaterialTheme.typography.labelSmall, color = Color(0xFFA6ABB2), maxLines = 1)
+            }
+        }
+    }
+}
+
+@Composable
 @OptIn(ExperimentalMaterial3Api::class)
 private fun ProgressTab(
     database: GymTrackerDatabase,
     prefs: android.content.SharedPreferences,
     userId: Long,
     userName: String,
-    onStartWorkout: () -> Unit
+    onStartWorkout: () -> Unit,
+    onOpenProfile: () -> Unit
 ) {
     var showRanked by remember { mutableStateOf(false) }
     val machines by database.machineDao().getAllMachines().observeAsState(emptyList())
@@ -1720,10 +1993,19 @@ private fun ProgressTab(
         val user by produceState<UserEntity?>(null, database, userId) {
             value = database.userDao().getUserById(userId)
         }
-        var bodySex by remember(user?.sex) { mutableStateOf(if (user?.sex == "female") "female" else "male") }
         var bodyBack by remember { mutableStateOf(false) }
         var bodyWindow by remember { mutableIntStateOf(7) }
         var selectedMuscle by remember { mutableStateOf<Muscle?>(null) }
+        val scope = rememberCoroutineScope()
+        val userSex = user?.sex?.takeIf { it == "male" || it == "female" || it == "other" }
+        var bodySex by remember(userSex) { mutableStateOf(userSex ?: "male") }
+        var showSexPrompt by remember(userSex) { mutableStateOf(userSex != "male" && userSex != "female") }
+        fun saveSex(sex: String) {
+            scope.launch {
+                val current = user ?: return@launch
+                database.userDao().updateUser(current.copy(sex = sex))
+            }
+        }
         val machinesById = remember(machines) { machines.associate { it.id to it } }
         val heat = remember(allSets, machinesById, bodyWindow) {
             runCatching { muscleSnapshot(allSets, machinesById, bodyWindow) }
@@ -1765,17 +2047,26 @@ private fun ProgressTab(
                     color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 TextButton(onClick = { showRanked = true }) {
-                    Text(localized("Posiciones"))
-                }
-            }
-        }
-        item {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        MuscleBodyCard(
-                            snapshot = heat,
-                            sex = bodySex,
-                            onSexChange = { bodySex = it },
-                            back = bodyBack,
+                                    Text(localized("Posiciones"))
+                                }
+                            }
+                        }
+                        item {
+                            StepsCard(user = user, onOpenProfile = onOpenProfile)
+                        }
+                        item {
+                                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                        MuscleBodyCard(
+                                            snapshot = heat,
+                                            sex = bodySex,
+                                            onSexChange = { new ->
+                                                bodySex = new
+                                                showSexPrompt = false
+                                                saveSex(new)
+                                            },
+                                            showSexPrompt = showSexPrompt,
+                                            onSelectSex = { saveSex(it) },
+                                            back = bodyBack,
                             onBackChange = { bodyBack = it },
                             selected = selectedMuscle,
                                                 onSelect = { selectedMuscle = it },
@@ -2019,9 +2310,10 @@ private fun ProfileTab(
     var saving by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
     var syncing by remember { mutableStateOf(false) }
-    var syncMessage by remember { mutableStateOf<String?>(null) }
-    var syncError by remember { mutableStateOf<String?>(null) }
-    var dirty by remember { mutableStateOf(false) }
+        var syncMessage by remember { mutableStateOf<String?>(null) }
+        var syncError by remember { mutableStateOf<String?>(null) }
+        var lastSync by remember { mutableStateOf(syncManager.lastSyncMillis()) }
+        var dirty by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     var backupMessage by remember { mutableStateOf("") }
@@ -2828,49 +3120,56 @@ private fun ProfileTab(
                     if (!consentActive && hasHealthData) {
                         Text(localized("Tienes datos de salud sin consentimiento: la sincronización no los publicará. Acepta el consentimiento para incluirlos."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
                     }
-                    val lastSync = syncManager.lastSyncMillis()
                     Text(
-                        if (lastSync > 0) localized("Última sincronización: %s", SimpleDateFormat("d MMM, HH:mm", Locale("es", "ES")).format(Date(lastSync)))
-                                                else localized("Aún no hay sincronizaciones."),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                                            if (lastSync > 0) localized("Última sincronización: %s", SimpleDateFormat("d MMM, HH:mm", Locale("es", "ES")).format(Date(lastSync)))
+                                                                    else localized("Aún no hay sincronizaciones."),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
                     Button(
-                        onClick = {
-                            scope.launch {
-                                if (!syncManager.isAvailable()) {
-                                    syncMessage = localized("La sincronización requiere una sesión de Firebase válida.")
-                                    return@launch
-                                }
-                                syncing = true
-                                syncMessage = null
-                                syncError = null
-                                val result = syncManager.syncAll(userId, includeProfile = true)
-                                syncing = false
-                                if (result.ok) {
-                                    syncMessage = "Sincronización completada (${result.pulledSets} series nuevas, ${result.pushedSets} enviadas)."
-                                    val fresh = database.userDao().getUserById(userId)
-                                    if (fresh != null) {
-                                        user = fresh
-                                        name = fresh.name
-                                        weight = fresh.weightKg?.toString() ?: ""
-                                        height = fresh.heightCm?.toString() ?: ""
-                                        age = fresh.age?.toString() ?: ""
-                                        sex = fresh.sex ?: ""
-                                        activity = fresh.activityLevel ?: ""
-                                        goal = fresh.fitnessGoal ?: goal
-                                        dirty = false
-                                    }
-                                } else {
-                                    syncError = result.error
-                                }
-                            }
-                        },
-                        enabled = !syncing && !dirty,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(if (syncing) localized("Sincronizando...") else localized("Sincronizar ahora"))
-                    }
+                                            onClick = {
+                                                scope.launch {
+                                                    if (!syncManager.isAvailable()) {
+                                                        syncMessage = localized("La sincronización requiere una sesión de Firebase válida.")
+                                                        return@launch
+                                                    }
+                                                    syncing = true
+                                                    syncMessage = null
+                                                    syncError = null
+                                                    try {
+                                                        val result = withTimeoutOrNull(45_000L) { syncManager.syncAll(userId, includeProfile = true) }
+                                                        if (result == null) {
+                                                            syncError = localized("La sincronización tardó demasiado. Revisa tu conexión e inténtalo de nuevo.")
+                                                        } else if (result.ok) {
+                                                            syncMessage = "Sincronización completada (${result.pulledSets} series nuevas, ${result.pushedSets} enviadas)."
+                                                            lastSync = syncManager.lastSyncMillis()
+                                                            val fresh = database.userDao().getUserById(userId)
+                                                            if (fresh != null) {
+                                                                user = fresh
+                                                                name = fresh.name
+                                                                weight = fresh.weightKg?.toString() ?: ""
+                                                                height = fresh.heightCm?.toString() ?: ""
+                                                                age = fresh.age?.toString() ?: ""
+                                                                sex = fresh.sex ?: ""
+                                                                activity = fresh.activityLevel ?: ""
+                                                                goal = fresh.fitnessGoal ?: goal
+                                                                dirty = false
+                                                            }
+                                                        } else {
+                                                            syncError = result.error
+                                                        }
+                                                    } catch (e: Exception) {
+                                                        syncError = e.message ?: localized("No se pudo sincronizar.")
+                                                    } finally {
+                                                        syncing = false
+                                                    }
+                                                }
+                                            },
+                                            enabled = !syncing && !dirty,
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            Text(if (syncing) localized("Sincronizando...") else localized("Sincronizar ahora"))
+                                        }
                     if (dirty) {
                         Text(localized("Guarda los cambios del perfil para poder sincronizar."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }

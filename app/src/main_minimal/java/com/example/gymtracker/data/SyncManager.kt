@@ -11,6 +11,8 @@ import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.SetOptions
 import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.withTimeout
 import java.util.UUID
 
 /**
@@ -44,8 +46,9 @@ class SyncManager(
         private const val KEY_PROFILE_AT = "sync_profile_at"
         private const val KEY_PROFILE_DIRTY = "sync_profile_dirty"
         private const val FULL_SYNC_MS = 30L * 24 * 60 * 60 * 1000
-        private const val OVERLAP_MS = 24L * 60 * 60 * 1000
-        private const val BATCH_SIZE = 400
+                private const val OVERLAP_MS = 24L * 60 * 60 * 1000
+                private const val BATCH_SIZE = 400
+                private const val OPERATION_TIMEOUT_MS = 20_000L
     }
 
     data class Result(
@@ -73,53 +76,98 @@ class SyncManager(
      * editing a profile locally can never be reverted by a stale pull.
      */
     suspend fun syncAll(userId: Long, includeProfile: Boolean): Result {
-        val uid = currentUid() ?: return Result(skipped = true)
-        return try {
-            val pulled = pullSets(uid, userId)
-            var profileUpdated = false
-            if (includeProfile) {
-                profileUpdated = pullProfile(uid, userId)
-                pushProfile(uid, userId)
-            }
-            val pushed = pushSets(uid, userId)
-            prefs.edit()
-                .putLong(KEY_LAST_OK, System.currentTimeMillis())
-                .remove(KEY_ERROR)
-                .apply()
-            Result(pulledSets = pulled, pushedSets = pushed, profileUpdated = profileUpdated)
-        } catch (e: Exception) {
-            val message = errorText(e)
-            prefs.edit().putString(KEY_ERROR, message).apply()
-            Result(error = message)
+    val uid = currentUid() ?: return Result(skipped = true)
+    return try {
+        val pulled = withTimeout(OPERATION_TIMEOUT_MS) { pullSets(uid, userId) }
+        var profileUpdated = false
+        if (includeProfile) {
+            profileUpdated = withTimeout(OPERATION_TIMEOUT_MS) { pullProfile(uid, userId) }
+            withTimeout(OPERATION_TIMEOUT_MS) { pushProfile(uid, userId) }
         }
+        val pushed = withTimeout(OPERATION_TIMEOUT_MS) { pushSets(uid, userId) }
+        prefs.edit()
+            .putLong(KEY_LAST_OK, System.currentTimeMillis())
+            .remove(KEY_ERROR)
+            .apply()
+        Result(pulledSets = pulled, pushedSets = pushed, profileUpdated = profileUpdated)
+    } catch (e: TimeoutCancellationException) {
+        val message = "La sincronización tardó demasiado. Revisa tu conexión e inténtalo de nuevo."
+        prefs.edit().putString(KEY_ERROR, message).apply()
+        Result(error = message)
+    } catch (e: Exception) {
+        val message = errorText(e)
+        prefs.edit().putString(KEY_ERROR, message).apply()
+        Result(error = message)
     }
+}
 
     /** Push only, used after logging a set so the rest of the UI stays instant. */
     suspend fun pushPendingSets(userId: Long): Result {
-        val uid = currentUid() ?: return Result(skipped = true)
-        return try {
-            val pushed = pushSets(uid, userId)
-            prefs.edit()
-                .putLong(KEY_LAST_OK, System.currentTimeMillis())
-                .remove(KEY_ERROR)
-                .apply()
-            Result(pushedSets = pushed)
-        } catch (e: Exception) {
-            val message = errorText(e)
-            prefs.edit().putString(KEY_ERROR, message).apply()
-            Result(error = message)
-        }
+    val uid = currentUid() ?: return Result(skipped = true)
+    return try {
+        val pushed = withTimeout(OPERATION_TIMEOUT_MS) { pushSets(uid, userId) }
+        prefs.edit()
+            .putLong(KEY_LAST_OK, System.currentTimeMillis())
+            .remove(KEY_ERROR)
+            .apply()
+        Result(pushedSets = pushed)
+    } catch (e: TimeoutCancellationException) {
+        val message = "La sincronización tardó demasiado. Revisa tu conexión e inténtalo de nuevo."
+        prefs.edit().putString(KEY_ERROR, message).apply()
+        Result(error = message)
+    } catch (e: Exception) {
+        val message = errorText(e)
+        prefs.edit().putString(KEY_ERROR, message).apply()
+        Result(error = message)
     }
+}
 
     suspend fun pushProfile(userId: Long): Result {
         val uid = currentUid() ?: return Result(skipped = true)
         return try {
-            pushProfile(uid, userId)
+            withTimeout(OPERATION_TIMEOUT_MS) { pushProfile(uid, userId) }
             prefs.edit()
                 .putLong(KEY_LAST_OK, System.currentTimeMillis())
                 .remove(KEY_ERROR)
                 .apply()
             Result()
+        } catch (e: TimeoutCancellationException) {
+            val message = "La sincronización tardó demasiado. Revisa tu conexión e inténtalo de nuevo."
+            prefs.edit().putString(KEY_ERROR, message).apply()
+            Result(error = message)
+        } catch (e: Exception) {
+            val message = errorText(e)
+            prefs.edit().putString(KEY_ERROR, message).apply()
+            Result(error = message)
+        }
+    }
+
+        /** Push custom routines so a new/edited routine reaches other devices. */
+    suspend fun syncRoutines(userId: Long, routines: List<Pair<String, List<String>>>): Result {
+        val uid = currentUid() ?: return Result(skipped = true)
+        return try {
+            if (routines.isNotEmpty()) {
+                val collection = db.collection("users").document(uid).collection("routines")
+                val batch = db.batch()
+                routines.forEach { (name, exercises) ->
+                    val id = UUID.nameUUIDFromBytes(name.toByteArray()).toString()
+                    val data = HashMap<String, Any>()
+                    data["name"] = name
+                    data["exercises"] = exercises
+                    data["updatedAt"] = System.currentTimeMillis()
+                    batch.set(collection.document(id), data)
+                }
+                withTimeout(OPERATION_TIMEOUT_MS) { batch.commit().await() }
+            }
+            prefs.edit()
+                .putLong(KEY_LAST_OK, System.currentTimeMillis())
+                .remove(KEY_ERROR)
+                .apply()
+            Result()
+        } catch (e: TimeoutCancellationException) {
+            val message = "La sincronización de rutinas tardó demasiado."
+            prefs.edit().putString(KEY_ERROR, message).apply()
+            Result(error = message)
         } catch (e: Exception) {
             val message = errorText(e)
             prefs.edit().putString(KEY_ERROR, message).apply()

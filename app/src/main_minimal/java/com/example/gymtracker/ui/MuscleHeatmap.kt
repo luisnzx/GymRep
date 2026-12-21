@@ -208,7 +208,9 @@ fun MuscleBodyCard(
     selected: Muscle?,
     onSelect: (Muscle) -> Unit,
     windowDays: Int,
-    onWindowChange: (Int) -> Unit
+    onWindowChange: (Int) -> Unit,
+    showSexPrompt: Boolean = false,
+    onSelectSex: ((String) -> Unit)? = null
 ) {
     val regions = rememberMuscleRegions(sex, back)
     val currentOnSelect by rememberUpdatedState(onSelect)
@@ -255,6 +257,35 @@ fun MuscleBodyCard(
             )
         }
 
+        if (showSexPrompt && sex !in setOf("male", "female")) {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                tonalElevation = 0.dp
+            ) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = localized("Selecciona tu sexo para ver tu mapa muscular"),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = localized("Tu mapa se adapta a tu cuerpo. Puedes cambiarlo después desde Perfil."),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    SexFilter(
+                        selected = sex,
+                        onSelect = { selected ->
+                            onSexChange(selected)
+                            onSelectSex?.invoke(selected)
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            }
+        } else {
         Canvas(
             modifier = Modifier
                 .fillMaxWidth()
@@ -311,6 +342,7 @@ fun MuscleBodyCard(
                     }
                 }
             }
+        }
         }
 
         Text(

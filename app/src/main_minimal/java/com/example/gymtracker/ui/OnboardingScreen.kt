@@ -28,6 +28,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material3.Button
@@ -40,6 +43,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -87,50 +91,98 @@ fun OnboardingScreen(
     val dao = remember(database) { database.userDao() }
 
     var step by remember { mutableIntStateOf(0) }
-    var goal by remember(initial, editing) {
-        mutableStateOf(if (editing) FitnessGoal.from(initial.fitnessGoal) else null)
-    }
-    var experience by remember(initial, editing) {
-        mutableStateOf(if (editing) ExperienceLevel.fromKey(initial.experienceLevel) else null)
-    }
-    var days by remember(initial) { mutableStateOf(initial.daysPerWeek.coerceIn(2, 6)) }
-    var minutes by remember(initial) { mutableStateOf(initial.sessionMinutes.coerceIn(20, 120)) }
-    var saving by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
+        var goal by remember(initial, editing) {
+            mutableStateOf(if (editing) FitnessGoal.from(initial.fitnessGoal) else null)
+        }
+        var experience by remember(initial, editing) {
+            mutableStateOf(if (editing) ExperienceLevel.fromKey(initial.experienceLevel) else null)
+        }
+        var days by remember(initial) { mutableStateOf(initial.daysPerWeek.coerceIn(2, 6)) }
+        var minutes by remember(initial) { mutableStateOf(initial.sessionMinutes.coerceIn(20, 120)) }
+        var sex by remember(initial, editing) {
+            mutableStateOf(if (editing) initial.sex ?: "" else "")
+        }
+        var weight by remember(initial, editing) {
+            mutableStateOf(if (editing) initial.weightKg?.toString().orEmpty() else "")
+        }
+        var height by remember(initial, editing) {
+            mutableStateOf(if (editing) initial.heightCm?.toString().orEmpty() else "")
+        }
+        var age by remember(initial, editing) {
+            mutableStateOf(if (editing) initial.age?.toString().orEmpty() else "")
+        }
+        var acceptHealth by remember(initial, editing) {
+            mutableStateOf(if (editing) (initial.healthConsentAt ?: 0L) > 0L else false)
+        }
+        var saving by remember { mutableStateOf(false) }
+        var error by remember { mutableStateOf<String?>(null) }
 
-    val canContinue = when (step) {
-        0 -> goal != null && !saving
-        1 -> experience != null && !saving
-        else -> goal != null && experience != null && !saving
-    }
+        val parsedWeight = weight.toDoubleOrNull()
+        val parsedHeight = height.toIntOrNull()
+        val parsedAge = age.toIntOrNull()
+        val bodyError = when {
+            sex.isNotBlank() && sex !in setOf("male", "female", "other") ->
+                localized("Selecciona un sexo válido.")
+            weight.isNotBlank() && (parsedWeight == null || parsedWeight < 30.0 || parsedWeight > 300.0) ->
+                localized("El peso debe estar entre 30 y 300 kg.")
+            height.isNotBlank() && (parsedHeight == null || parsedHeight < 120 || parsedHeight > 230) ->
+                localized("La altura debe estar entre 120 y 230 cm.")
+            age.isNotBlank() && (parsedAge == null || parsedAge < 16 || parsedAge > 120) ->
+                localized("La edad debe ser de 16 a 120 años.")
+            (sex.isNotBlank() || weight.isNotBlank() || height.isNotBlank() || age.isNotBlank()) && !acceptHealth ->
+                localized("Acepta el consentimiento para guardar tus datos de salud.")
+            else -> null
+        }
 
-    fun finish() {
-        val selectedGoal = goal ?: return
-        val selectedExperience = experience ?: return
-        saving = true
-        error = null
-        scope.launch {
-            val updated = initial.copy(
-                fitnessGoal = selectedGoal.key,
-                experienceLevel = selectedExperience.key,
-                daysPerWeek = days,
-                sessionMinutes = minutes,
-                onboardingCompleted = true
-            )
-            val saved = runCatching { dao.updateUser(updated) }.isSuccess
-            saving = false
-            if (saved) {
-                onComplete(updated)
-                if (syncManager != null) {
-                    scope.launch {
-                        runCatching { withTimeoutOrNull(15_000) { syncManager.pushProfile(updated.id) } }
+        val canContinue = when (step) {
+            0 -> goal != null && !saving
+            1 -> sex.isNotBlank() && bodyError == null && !saving
+            2 -> experience != null && !saving
+            else -> goal != null && experience != null && !saving
+        }
+
+        fun finish() {
+            val selectedGoal = goal ?: return
+            val selectedExperience = experience ?: return
+            saving = true
+            error = null
+            scope.launch {
+                try {
+                    val saveHealth = acceptHealth &&
+                        (sex.isNotBlank() || weight.isNotBlank() || height.isNotBlank() || age.isNotBlank())
+                    val updated = initial.copy(
+                        fitnessGoal = selectedGoal.key,
+                        experienceLevel = selectedExperience.key,
+                        daysPerWeek = days,
+                        sessionMinutes = minutes,
+                        sex = if (saveHealth) sex else null,
+                        weightKg = if (saveHealth) parsedWeight else null,
+                        heightCm = if (saveHealth) parsedHeight else null,
+                        age = if (saveHealth) parsedAge else null,
+                        healthConsentAt = if (saveHealth) System.currentTimeMillis() else 0L,
+                        onboardingCompleted = true
+                    )
+                    val saved = runCatching { dao.updateUser(updated) }.isSuccess
+                    if (saved) {
+                        onComplete(updated)
+                        if (syncManager != null) {
+                            scope.launch {
+                                val result = withTimeoutOrNull(20_000L) { syncManager.pushProfile(updated.id) }
+                                if (result?.error != null) {
+                                    error = "Guardado en este teléfono, pero no se pudo sincronizar: ${result.error}"
+                                }
+                            }
+                        }
+                    } else {
+                        error = localized("No se pudo guardar el plan. Inténtalo de nuevo.")
                     }
+                } catch (e: Exception) {
+                    error = "No se pudo guardar: ${e.message}"
+                } finally {
+                    saving = false
                 }
-            } else {
-                error = "No se pudo guardar el plan. Inténtalo de nuevo."
             }
         }
-    }
 
     GymAppTheme(darkTheme, designTheme) {
             Scaffold(
@@ -160,8 +212,8 @@ fun OnboardingScreen(
                     }
                     Button(
                         onClick = {
-                            if (step == 2) finish() else step += 1
-                        },
+                                                    if (step == 3) finish() else step += 1
+                                                },
                         enabled = canContinue,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -178,23 +230,23 @@ fun OnboardingScreen(
                         } else {
                             Text(
                                 text = when {
-                                    step == 2 && editing -> "Guardar cambios"
-                                    step == 2 -> "Empezar a entrenar"
-                                    else -> "Continuar"
-                                },
-                                fontSize = 16.sp
-                            )
-                        }
-                    }
-                    if (step == 2) {
-                        Text(
-                            text = "Puedes cambiar esto después desde Perfil.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.fillMaxWidth(),
-                            textAlign = TextAlign.Center
-                        )
-                    }
+                                                                    step == 3 && editing -> "Guardar cambios"
+                                                                    step == 3 -> "Empezar a entrenar"
+                                                                    else -> "Continuar"
+                                                                },
+                                                                fontSize = 16.sp
+                                                            )
+                                                        }
+                                                    }
+                                                    if (step == 3) {
+                                                        Text(
+                                                            text = "Puedes cambiar esto después desde Perfil.",
+                                                            style = MaterialTheme.typography.bodySmall,
+                                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                            modifier = Modifier.fillMaxWidth(),
+                                                            textAlign = TextAlign.Center
+                                                        )
+                                                    }
                 }
             }
         ) { innerPadding ->
@@ -214,23 +266,24 @@ fun OnboardingScreen(
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = "${step + 1} / 3",
+                        text = "${step + 1} / 4",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.primary
                     )
                     Spacer(Modifier.weight(1f))
                     Text(
                         text = when (step) {
-                            0 -> "Empieza por aquí"
-                            1 -> "Un poco más"
-                            else -> "Último paso"
-                        },
+                                                    0 -> "Empieza por aquí"
+                                                    1 -> "Un poco más"
+                                                    2 -> "Otro paso"
+                                                    else -> "Último paso"
+                                                },
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
                 LinearProgressIndicator(
-                    progress = { (step + 1) / 3f },
+                    progress = { (step + 1) / 4f },
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(4.dp)
@@ -254,10 +307,11 @@ fun OnboardingScreen(
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
                             text = when (step) {
-                                0 -> "¿Qué quieres lograr?"
-                                1 -> "¿Qué nivel tienes?"
-                                else -> "¿Cómo vas a entrenar?"
-                            },
+                                                            0 -> "¿Qué quieres lograr?"
+                                                            1 -> "¿Cuál es tu cuerpo?"
+                                                            2 -> "¿Qué nivel tienes?"
+                                                            else -> "¿Cómo vas a entrenar?"
+                                                        },
                             style = androidx.compose.ui.text.TextStyle(
                                 fontFamily = PlanDisplayFont,
                                 fontSize = 36.sp,
@@ -268,10 +322,11 @@ fun OnboardingScreen(
                         )
                         Text(
                             text = when (step) {
-                                0 -> "Elige un objetivo. Se usa para ideas y foco, no para fijar tus cargas."
-                                1 -> "Nos ayuda a no empujarte demasiado rápido al principio."
-                                else -> "Días y duración para sugerirte una estructura realista."
-                            },
+                                                            0 -> "Elige un objetivo. Se usa para ideas y foco, no para fijar tus cargas."
+                                                            1 -> "Añade sexo, peso, altura y edad para el estimador y el mapa muscular. Necesitas 16 años o más."
+                                                            2 -> "Nos ayuda a no empujarte demasiado rápido al principio."
+                                                            else -> "Días y duración para sugerirte una estructura realista."
+                                                        },
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -288,14 +343,27 @@ fun OnboardingScreen(
                 ) { target ->
                     when (target) {
                         0 -> GoalStep(
-                            selected = goal,
-                            onSelect = { goal = it }
-                        )
-                        1 -> ExperienceStep(
-                            selected = experience,
-                            onSelect = { experience = it }
-                        )
-                        else -> RhythmStep(
+                                                    selected = goal,
+                                                    onSelect = { goal = it }
+                                                )
+                                                1 -> BodyStep(
+                                                    sex = sex,
+                                                    onSexChange = { sex = it },
+                                                    weight = weight,
+                                                    onWeightChange = { weight = it },
+                                                    height = height,
+                                                    onHeightChange = { height = it },
+                                                    age = age,
+                                                    onAgeChange = { age = it },
+                                                    acceptHealth = acceptHealth,
+                                                    onAcceptHealthChange = { acceptHealth = it },
+                                                    error = bodyError
+                                                )
+                                                2 -> ExperienceStep(
+                                                    selected = experience,
+                                                    onSelect = { experience = it }
+                                                )
+                                                else -> RhythmStep(
                             days = days,
                             onDaysChange = { days = it },
                             minutes = minutes,
@@ -423,7 +491,7 @@ private fun ExperienceStep(
     onSelect: (ExperienceLevel) -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(localized("02 · EXPERIENCIA"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+        Text(localized("03 · EXPERIENCIA"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
         ExperienceLevel.entries.forEachIndexed { index, level ->
             val isSelected = level == selected
             val container by animateColorAsState(
@@ -469,6 +537,140 @@ private fun ExperienceStep(
 }
 
 @Composable
+private fun BodyStep(
+    sex: String,
+    onSexChange: (String) -> Unit,
+    weight: String,
+    onWeightChange: (String) -> Unit,
+    height: String,
+    onHeightChange: (String) -> Unit,
+    age: String,
+    onAgeChange: (String) -> Unit,
+    acceptHealth: Boolean,
+    onAcceptHealthChange: (Boolean) -> Unit,
+    error: String?
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+        Text(localized("02 · TU CUERPO"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+        Text(
+            text = localized("Añade sexo, peso, altura y edad para el estimador y el mapa muscular. Necesitas 16 años o más."),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+
+        Text(localized("Sexo"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("male" to "Hombre", "female" to "Mujer", "other" to "Otro").forEach { (value, label) ->
+                val selected = sex == value
+                val container = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant
+                val content = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(56.dp)
+                        .background(container, RoundedCornerShape(16.dp))
+                        .border(
+                            border = BorderStroke(1.dp, if (selected) Color.Transparent else MaterialTheme.colorScheme.outlineVariant),
+                            shape = RoundedCornerShape(16.dp)
+                        )
+                        .clip(RoundedCornerShape(16.dp))
+                        .clickable { onSexChange(value) },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = content)
+                }
+            }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(localized("Peso y altura"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                BodyField(
+                    value = weight,
+                    onValueChange = onWeightChange,
+                    label = localized("Peso (kg)"),
+                    modifier = Modifier.weight(1f),
+                    keyboardType = KeyboardType.Decimal
+                )
+                BodyField(
+                    value = height,
+                    onValueChange = onHeightChange,
+                    label = localized("Altura (cm)"),
+                    modifier = Modifier.weight(1f),
+                    keyboardType = KeyboardType.Number
+                )
+            }
+            BodyField(
+                value = age,
+                onValueChange = onAgeChange,
+                label = localized("Edad (años)"),
+                keyboardType = KeyboardType.Number
+            )
+        }
+
+        if (error != null) {
+            Text(error!!, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+        }
+
+        Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Box(
+                modifier = Modifier
+                    .size(24.dp)
+                    .clip(CircleShape)
+                    .border(
+                        width = 1.5.dp,
+                        color = if (acceptHealth) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                        shape = CircleShape
+                    )
+                    .background(if (acceptHealth) MaterialTheme.colorScheme.primary else Color.Transparent, CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                if (acceptHealth) {
+                    Text("✓", color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.Bold)
+                }
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(localized("Acepto el uso de mis datos de salud"), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+                Text(
+                    text = localized("Peso, altura, edad y sexo se usan para el estimador y el mapa muscular. Solo se sincronizan con tu consentimiento y puedes retirarlo en Perfil."),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Switch(checked = acceptHealth, onCheckedChange = onAcceptHealthChange)
+        }
+    }
+}
+
+@Composable
+private fun BodyField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String,
+    modifier: Modifier = Modifier,
+    keyboardType: KeyboardType = KeyboardType.Text
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        BasicTextField(
+            value = value,
+            onValueChange = onValueChange,
+            singleLine = true,
+            textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
+            keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+            modifier = Modifier.fillMaxWidth()
+        )
+    }
+}
+
+@Composable
 private fun RhythmStep(
     days: Int,
     onDaysChange: (Int) -> Unit,
@@ -477,7 +679,7 @@ private fun RhythmStep(
     plan: UserPlan
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
-        Text(localized("03 · RITMO"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+        Text(localized("04 · RITMO"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
 
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(localized("Días por semana"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)

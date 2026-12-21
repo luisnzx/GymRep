@@ -126,6 +126,9 @@ import com.example.gymtracker.data.HealthConnectManager
 import com.example.gymtracker.data.HealthState
 import com.example.gymtracker.data.HealthMath
 import com.example.gymtracker.data.DaySteps
+import com.example.gymtracker.data.StepsMath
+import com.example.gymtracker.data.SyncState
+import com.example.gymtracker.data.runSync
 import com.example.gymtracker.voice.ParsedSet
 import com.example.gymtracker.voice.VoiceLogDialog
 import com.example.gymtracker.database.GymTrackerDatabase
@@ -1822,9 +1825,10 @@ private fun StepsCard(
     }
 
     val fmt = remember { NumberFormat.getIntegerInstance(Locale("es", "ES")) }
+    val week = remember(healthDays, stepGoal) { StepsMath.summarizeWeek(healthDays, stepGoal.toLong()) }
     val today = healthDays.lastOrNull()
-    val weekSteps = healthDays.sumOf { it.steps }
-    val fraction = ((today?.steps ?: 0L).toDouble() / stepGoal).coerceIn(0.0, 1.0)
+    val weekSteps = week.weekTotal
+    val fraction = week.progress
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -1888,8 +1892,8 @@ private fun StepsCard(
 
                 healthState is HealthState.Ready -> {
                     val steps = today?.steps ?: 0L
-                    val distanceKm = steps * 0.75 / 1000.0
-                    val kcal = HealthConnectManager.walkingCalories(steps, user?.weightKg)
+                    val distanceKm = StepsMath.estimateDistanceKm(steps)
+                    val kcal = StepsMath.estimateCalories(steps, user?.weightKg)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(
@@ -2057,7 +2061,7 @@ private fun ProgressTab(
         var selectedMuscle by remember { mutableStateOf<Muscle?>(null) }
         val scope = rememberCoroutineScope()
         val userSex = user?.sex?.takeIf { it == "male" || it == "female" || it == "other" }
-        var bodySex by remember(userSex) { mutableStateOf(userSex ?: "male") }
+        var bodySex by remember(userSex) { mutableStateOf(userSex ?: "") }
         var showSexPrompt by remember(userSex) { mutableStateOf(userSex != "male" && userSex != "female") }
         fun saveSex(sex: String) {
             scope.launch {
@@ -2455,6 +2459,63 @@ private fun ProfileTab(
         var dirty by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+
+    fun isOnline(): Boolean {
+        val connectivity = context.getSystemService(android.content.Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager
+        val network = connectivity?.activeNetwork ?: return false
+        val capabilities = connectivity.getNetworkCapabilities(network) ?: return false
+        return capabilities.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)
+    }
+    fun doManualSync() {
+        scope.launch {
+            if (!syncManager.isAvailable()) {
+                syncMessage = localized("La sincronización requiere una sesión de Firebase válida.")
+                return@launch
+            }
+            if (!isOnline()) {
+                syncMessage = localized("Pendiente de red (guardado en local)")
+                return@launch
+            }
+            syncing = true
+            syncMessage = null
+            syncError = null
+            val state = SyncState()
+            val result = runSync(
+                state,
+                45_000L,
+                block = { syncManager.syncAll(userId, includeProfile = true) },
+                onTimeout = { localized("La sincronización tardó demasiado. Revisa tu conexión e inténtalo de nuevo.") },
+                onError = { e ->
+                    if (e is java.net.UnknownHostException || e is java.net.SocketTimeoutException) {
+                        localized("Pendiente de red (guardado en local)")
+                    } else {
+                        e.message ?: localized("No se pudo sincronizar.")
+                    }
+                }
+            )
+            syncing = false
+            if (result.ok && result.value != null) {
+                val synced = result.value
+                syncMessage = "Sincronización completada (${synced.pulledSets} series nuevas, ${synced.pushedSets} enviadas)."
+                lastSync = syncManager.lastSyncMillis()
+                val fresh = database.userDao().getUserById(userId)
+                if (fresh != null) {
+                    user = fresh
+                    name = fresh.name
+                    weight = fresh.weightKg?.toString() ?: ""
+                    height = fresh.heightCm?.toString() ?: ""
+                    age = fresh.age?.toString() ?: ""
+                    sex = fresh.sex ?: ""
+                    activity = fresh.activityLevel ?: ""
+                    goal = fresh.fitnessGoal ?: goal
+                    dirty = false
+                }
+            } else {
+                syncError = result.error
+            }
+        }
+    }
+
     var backupMessage by remember { mutableStateOf("") }
     var healthDays by remember { mutableStateOf<List<DaySteps>>(emptyList()) }
     var healthState by remember { mutableStateOf<HealthState>(HealthState.Unavailable) }
@@ -3260,55 +3321,18 @@ private fun ProfileTab(
                         Text(localized("Tienes datos de salud sin consentimiento: la sincronización no los publicará. Acepta el consentimiento para incluirlos."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
                     }
                     Text(
-                                            if (lastSync > 0) localized("Última sincronización: %s", SimpleDateFormat("d MMM, HH:mm", Locale("es", "ES")).format(Date(lastSync)))
-                                                                    else localized("Aún no hay sincronizaciones."),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
+                        if (lastSync > 0) localized("Última sincronización: %s", SimpleDateFormat("d MMM, HH:mm", Locale("es", "ES")).format(Date(lastSync)))
+                        else localized("Aún no hay sincronizaciones."),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                     Button(
-                                            onClick = {
-                                                scope.launch {
-                                                    if (!syncManager.isAvailable()) {
-                                                        syncMessage = localized("La sincronización requiere una sesión de Firebase válida.")
-                                                        return@launch
-                                                    }
-                                                    syncing = true
-                                                    syncMessage = null
-                                                    syncError = null
-                                                    try {
-                                                        val result = withTimeoutOrNull(45_000L) { syncManager.syncAll(userId, includeProfile = true) }
-                                                        if (result == null) {
-                                                            syncError = localized("La sincronización tardó demasiado. Revisa tu conexión e inténtalo de nuevo.")
-                                                        } else if (result.ok) {
-                                                            syncMessage = "Sincronización completada (${result.pulledSets} series nuevas, ${result.pushedSets} enviadas)."
-                                                            lastSync = syncManager.lastSyncMillis()
-                                                            val fresh = database.userDao().getUserById(userId)
-                                                            if (fresh != null) {
-                                                                user = fresh
-                                                                name = fresh.name
-                                                                weight = fresh.weightKg?.toString() ?: ""
-                                                                height = fresh.heightCm?.toString() ?: ""
-                                                                age = fresh.age?.toString() ?: ""
-                                                                sex = fresh.sex ?: ""
-                                                                activity = fresh.activityLevel ?: ""
-                                                                goal = fresh.fitnessGoal ?: goal
-                                                                dirty = false
-                                                            }
-                                                        } else {
-                                                            syncError = result.error
-                                                        }
-                                                    } catch (e: Exception) {
-                                                        syncError = e.message ?: localized("No se pudo sincronizar.")
-                                                    } finally {
-                                                        syncing = false
-                                                    }
-                                                }
-                                            },
-                                            enabled = !syncing && !dirty,
-                                            modifier = Modifier.fillMaxWidth()
-                                        ) {
-                                            Text(if (syncing) localized("Sincronizando...") else localized("Sincronizar ahora"))
-                                        }
+                        onClick = { doManualSync() },
+                        enabled = !syncing && !dirty,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(if (syncing) localized("Sincronizando...") else localized("Sincronizar ahora"))
+                    }
                     if (dirty) {
                         Text(localized("Guarda los cambios del perfil para poder sincronizar."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }

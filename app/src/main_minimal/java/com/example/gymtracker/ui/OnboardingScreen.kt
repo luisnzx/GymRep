@@ -63,6 +63,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.gymtracker.ui.theme.GymAppTheme
 import com.example.gymtracker.data.SyncManager
+import com.example.gymtracker.data.OnboardingValidation
+import com.example.gymtracker.data.ProfileFieldError
 import com.example.gymtracker.database.GymTrackerDatabase
 import com.example.gymtracker.entities.UserEntity
 import kotlinx.coroutines.launch
@@ -120,18 +122,15 @@ fun OnboardingScreen(
         val parsedWeight = weight.toDoubleOrNull()
         val parsedHeight = height.toIntOrNull()
         val parsedAge = age.toIntOrNull()
-        val bodyError = when {
-            sex.isNotBlank() && sex !in setOf("male", "female", "other") ->
-                localized("Selecciona un sexo válido.")
-            weight.isNotBlank() && (parsedWeight == null || parsedWeight < 30.0 || parsedWeight > 300.0) ->
-                localized("El peso debe estar entre 30 y 300 kg.")
-            height.isNotBlank() && (parsedHeight == null || parsedHeight < 120 || parsedHeight > 230) ->
-                localized("La altura debe estar entre 120 y 230 cm.")
-            age.isNotBlank() && (parsedAge == null || parsedAge < 16 || parsedAge > 120) ->
-                localized("La edad debe ser de 16 a 120 años.")
-            (sex.isNotBlank() || weight.isNotBlank() || height.isNotBlank() || age.isNotBlank()) && !acceptHealth ->
-                localized("Acepta el consentimiento para guardar tus datos de salud.")
-            else -> null
+        val validation = OnboardingValidation.validate(sex, weight, height, age, acceptHealth)
+        val bodyError = validation.errors.firstOrNull()?.let { error ->
+            when (error) {
+                ProfileFieldError.SEX_INVALID -> localized("Selecciona un sexo válido.")
+                ProfileFieldError.WEIGHT_RANGE -> localized("El peso debe estar entre 30 y 300 kg.")
+                ProfileFieldError.HEIGHT_RANGE -> localized("La altura debe estar entre 120 y 230 cm.")
+                ProfileFieldError.AGE_RANGE -> localized("La edad debe ser de 16 a 120 años.")
+                ProfileFieldError.CONSENT_REQUIRED -> localized("Acepta el consentimiento para guardar tus datos de salud.")
+            }
         }
 
         val canContinue = when (step) {

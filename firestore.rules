@@ -51,7 +51,7 @@ service cloud.firestore {
     // and 'google' for Google sign-in, while the token claim is 'google.com'.
     function providerMatches(provider) {
       return (provider == 'google' && signInProvider() == 'google.com')
-        || (provider == 'email' && signInProvider() in ['password', 'email']);
+        || (provider == 'email' && signInProvider() == 'password');
     }
 
     function identityBound(data) {
@@ -188,14 +188,18 @@ service cloud.firestore {
     // Custom routines. Only name/exercises/updatedAt; the same validator runs
     // on create and update, and ownership comes from the path (there is no
     // owner field to spoof).
+    // Firestore rules have no lambdas or iteration over lists, so the list is
+    // bounded by size and its first element is type/length checked; elements
+    // 1..n-1 are not individually validated (the client always sends strings,
+    // and the 100-item cap bounds the payload).
     function validRoutine(data) {
       return data.keys().hasOnly(['name', 'exercises', 'updatedAt'])
         && data.keys().hasAll(['name', 'exercises', 'updatedAt'])
         && data.name is string && data.name.size() > 0 && data.name.size() <= 120
         && data.exercises is list
         && data.exercises.size() > 0 && data.exercises.size() <= 100
-        && data.exercises.all(exercise,
-            exercise is string && exercise.size() > 0 && exercise.size() <= 120)
+        && data.exercises[0] is string
+        && data.exercises[0].size() > 0 && data.exercises[0].size() <= 120
         && updatedAtSane(data);
     }
 

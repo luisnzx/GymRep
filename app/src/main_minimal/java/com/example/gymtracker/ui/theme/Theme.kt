@@ -45,7 +45,7 @@ internal val RepTypography = Typography(
 @Composable
 fun GymAppTheme(
     darkTheme: Boolean,
-    design: DesignTheme = DesignTheme.OBSIDIANA,
+    design: DesignTheme = DesignTheme.CARMESI,
     content: @Composable () -> Unit
 ) {
     val light: androidx.compose.material3.ColorScheme
@@ -53,59 +53,69 @@ fun GymAppTheme(
     val typography: Typography
     val shapes: androidx.compose.material3.Shapes
     when (design) {
-        DesignTheme.CLASSIC -> {
+        DesignTheme.CARMESI -> {
+            // Editorial crimson / chrome / black: 1dp hairline borders, 4-10dp
+            // radii, condensed micro-labels and oversized numerals. No orange.
             light = androidx.compose.material3.lightColorScheme(
-                primary = RepOrange,
-                onPrimary = RepInk,
-                primaryContainer = Color(0xFFFFE0D2),
-                onPrimaryContainer = Color(0xFF3A170C),
-                secondary = RepLime,
-                onSecondary = RepInk,
-                secondaryContainer = Color(0xFFE9FFB0),
-                onSecondaryContainer = Color(0xFF1B1D17),
-                tertiary = RepLime,
-                onTertiary = RepInk,
-                background = RepBone,
-                onBackground = RepInk,
-                surface = Color(0xFFFBF8F1),
-                onSurface = RepInk,
-                surfaceVariant = Color(0xFFE8E2D6),
-                onSurfaceVariant = Color(0xFF4A4E42),
-                surfaceContainerLow = Color(0xFFF1ECE1),
-                outline = Color(0xFF8A8577),
-                outlineVariant = Color(0xFFD8D2C4),
+                primary = Color(0xFFD41111),
+                onPrimary = Color(0xFFF5F5F5),
+                primaryContainer = Color(0xFFF7DEDB),
+                onPrimaryContainer = Color(0xFF3A0505),
+                secondary = Color(0xFF5B6159),
+                onSecondary = Color(0xFFF2F2F2),
+                secondaryContainer = Color(0xFFE3E6E1),
+                onSecondaryContainer = Color(0xFF1C201B),
+                tertiary = Color(0xFF8A8F88),
+                onTertiary = Color(0xFF1A1C18),
+                background = Color(0xFFF2F2F2),
+                onBackground = Color(0xFF0B0B0B),
+                surface = Color(0xFFFFFFFF),
+                onSurface = Color(0xFF0B0B0B),
+                surfaceVariant = Color(0xFFE9E9E9),
+                onSurfaceVariant = Color(0xFF4A4E48),
+                surfaceContainerLow = Color(0xFFFAFAFA),
+                surfaceContainerHigh = Color(0xFFF0F0F0),
+                outline = Color(0xFF2A2A2A),
+                outlineVariant = Color(0xFFD0D0D0),
                 error = Color(0xFFB3261E),
-                onError = Color.White,
+                onError = Color(0xFFFFF7F1),
                 errorContainer = Color(0xFFFDDCDE),
                 onErrorContainer = Color(0xFF410E0B)
             )
             dark = androidx.compose.material3.darkColorScheme(
-                primary = RepOrange,
-                onPrimary = RepInk,
-                primaryContainer = Color(0xFF3A170C),
-                onPrimaryContainer = Color(0xFFFFDDD3),
-                secondary = RepLime,
-                onSecondary = RepInk,
-                secondaryContainer = Color(0xFF35352B),
-                onSecondaryContainer = Color(0xFFE5E2D1),
-                tertiary = RepLime,
-                onTertiary = RepInk,
-                background = RepInk,
-                onBackground = RepBone,
-                surface = RepSurfaceDark,
-                onSurface = RepBone,
-                surfaceVariant = RepSurface2Dark,
-                onSurfaceVariant = RepMutedDark,
-                surfaceContainerLow = RepSurface2Dark,
-                outline = Color(0xFF9A9E8E),
-                outlineVariant = Color(0xFF2A2D24),
+                primary = Color(0xFFD41111),
+                onPrimary = Color(0xFFF5F5F5),
+                primaryContainer = Color(0xFF2A0A0A),
+                onPrimaryContainer = Color(0xFFFFD9D4),
+                secondary = Color(0xFFB8C0BA),
+                onSecondary = Color(0xFF0B0B0B),
+                secondaryContainer = Color(0xFF1E211D),
+                onSecondaryContainer = Color(0xFFDDE2DB),
+                tertiary = Color(0xFF8A8F88),
+                onTertiary = Color(0xFF0B0B0B),
+                tertiaryContainer = Color(0xFF2A2D28),
+                onTertiaryContainer = Color(0xFFE6E9E3),
+                background = Color(0xFF000000),
+                onBackground = Color(0xFFF2F4F2),
+                surface = Color(0xFF0E0E0E),
+                onSurface = Color(0xFFF2F4F2),
+                surfaceVariant = Color(0xFF141414),
+                onSurfaceVariant = Color(0xFFB8C0BA),
+                surfaceContainerLow = Color(0xFF121212),
+                surfaceContainerHigh = Color(0xFF1A1A1A),
+                outline = Color(0xFF2A2A2A),
+                outlineVariant = Color(0xFF3A3D3A),
                 error = Color(0xFFFFB4AB),
                 onError = Color(0xFF690101),
                 errorContainer = Color(0xFF93000A),
                 onErrorContainer = Color(0xFFFFDAD6)
             )
             typography = RepTypography
-            shapes = androidx.compose.material3.Shapes()
+            shapes = androidx.compose.material3.Shapes(
+                small = androidx.compose.foundation.shape.RoundedCornerShape(4.dp),
+                medium = androidx.compose.foundation.shape.RoundedCornerShape(6.dp),
+                large = androidx.compose.foundation.shape.RoundedCornerShape(10.dp)
+            )
         }
         DesignTheme.ONYX -> {
             light = androidx.compose.material3.lightColorScheme(

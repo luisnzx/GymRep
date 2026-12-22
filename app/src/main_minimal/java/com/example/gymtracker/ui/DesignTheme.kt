@@ -5,8 +5,10 @@ import androidx.compose.ui.graphics.Color
 /**
  * Visual styles the user can pick in Profile → Diseño.
  * All designs keep the same layout, data and behaviour; only tokens (colour,
- * typography, shape) change. OBSIDIANA is the default high-contrast dark look.
- * Stored "neutral" preferences fall back to OBSIDIANA.
+ * typography, shape) change. CARMESI is the default high-contrast crimson /
+ * chrome / black editorial look. "Clásico" was removed: its pref migrates to
+ * CARMESI so existing installs never crash and never fall back to orange.
+ * "neutral" and unknown values keep falling back to OBSIDIANA.
  */
 enum class DesignTheme(
     val pref: String,
@@ -14,14 +16,22 @@ enum class DesignTheme(
     val en: String,
     val swatch: Color
 ) {
-    CLASSIC("classic", "Clásico", "Classic", Color(0xFFFF6B35)),
+    CARMESI("carmesi", "Carmesí", "Crimson", Color(0xFFD41111)),
     ONYX("onyx", "Onyx", "Onyx", Color(0xFFD8FF3E)),
     PAPER("paper", "Papel", "Paper", Color(0xFFD6492B)),
     MONO("mono", "Mono", "Mono", Color(0xFFD4FF3A)),
     OBSIDIANA("obsidiana", "Obsidiana", "Obsidian", Color(0xFFF2F2F2));
 
     companion object {
-        fun fromPref(value: String?): DesignTheme =
-            values().firstOrNull { it.pref == value } ?: OBSIDIANA
+        /** Legacy "classic" (and ASCII variants) maps to the new default theme. */
+        private const val LEGACY_CLASSIC = "classic"
+
+        fun fromPref(value: String?): DesignTheme = when {
+            value == null -> CARMESI
+            value.equals(LEGACY_CLASSIC, ignoreCase = true) ||
+                value.equals("clasico", ignoreCase = true) -> CARMESI
+            value.equals("neutral", ignoreCase = true) -> OBSIDIANA
+            else -> values().firstOrNull { it.pref == value } ?: OBSIDIANA
+        }
     }
 }

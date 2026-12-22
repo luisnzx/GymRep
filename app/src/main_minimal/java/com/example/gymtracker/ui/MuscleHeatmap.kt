@@ -3,6 +3,7 @@ package com.example.gymtracker.ui
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,28 +39,18 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.gymtracker.entities.WorkoutSetEntity
 import com.example.gymtracker.entities.volumeKg
-import kotlin.math.min
-
-/**
- * Discrete ramp for the heatmap. These five tones are a data legend, not a
- * screen palette: untrained is neutral, then blue, green, amber and red.
- */
-internal object HeatTone {
-    val Untrained = Color(0xFF2B2E25)
-    val Low = Color(0xFF2F6FB5)
-    val Medium = Color(0xFF4C9A5A)
-    val High = Color(0xFFC08A2E)
-    val Peak = Color(0xFFB8462F)
-}
 
 enum class MuscleMapMode { VOLUME, RECOVERY }
 
-private fun recoveryColor(status: RecoveryStatus?): Color = when (status) {
-    RecoveryStatus.RECOVERED -> HeatTone.Medium
-    RecoveryStatus.RECOVERING -> HeatTone.High
-    RecoveryStatus.FATIGUED -> HeatTone.Peak
-    null, RecoveryStatus.NO_RECORD -> HeatTone.Untrained
+private fun recoveryColor(status: RecoveryStatus?, map: MuscleMapToneSet): Color = when (status) {
+    RecoveryStatus.RECOVERED -> map.medium
+    RecoveryStatus.RECOVERING -> map.high
+    RecoveryStatus.FATIGUED -> map.peak
+    null, RecoveryStatus.NO_RECORD -> map.untrained
 }
+
+/** Singular/plural for set counts, so "1 series" never renders as "1 series". */
+private fun setsLabel(count: Int): String = if (count == 1) localized("1 serie") else localized("%s series", count.toString())
 
 internal fun heatLevel(volumeKg: Long, maxVolume: Long): Int {
     if (volumeKg <= 0L || maxVolume <= 0L) return 0
@@ -82,28 +73,6 @@ private data class MuscleRegions(
     val silhouettePolygon: List<Offset>,
     val muscles: Map<Muscle, MuscleArt>
 )
-
-private data class ArtTransform(
-    val scale: Float,
-    val left: Float,
-    val top: Float
-) {
-    fun toArt(x: Float, y: Float): Offset = Offset((x - left) / scale, (y - top) / scale)
-}
-
-private const val ART_WIDTH = 100f
-private const val ART_HEIGHT = 178f
-private const val ART_PADDING = 8f
-private const val MIN_SCALE = 0.01f
-private const val MAX_SCALE = 100f
-
-private fun artTransform(width: Float, height: Float): ArtTransform {
-    val w = if (width.isFinite() && width > 0f) width else 1f
-    val h = if (height.isFinite() && height > 0f) height else 1f
-    val raw = min((w - ART_PADDING * 2f) / ART_WIDTH, (h - ART_PADDING * 2f) / ART_HEIGHT)
-    val scale = if (raw.isFinite()) raw.coerceIn(MIN_SCALE, MAX_SCALE) else MIN_SCALE
-    return ArtTransform(scale, (w - ART_WIDTH * scale) / 2f, (h - ART_HEIGHT * scale) / 2f)
-}
 
 private fun parsePath(pathData: String): Path =
     PathParser().parsePathString(pathData).toPath(Path())
@@ -171,14 +140,30 @@ private fun pathContains(polygon: List<Offset>, point: Offset): Boolean {
 }
 
 private fun parseRegions(art: MuscleMapArt.ViewArt): MuscleRegions {
+    val (silhouettePolygon, musclePolygons) = regionPolygons(art)
     val muscles = LinkedHashMap<Muscle, MuscleArt>()
     for ((key, pathData) in art.muscles) {
         val muscle = runCatching { Muscle.valueOf(key) }.getOrNull() ?: continue
-        val path = parsePath(pathData)
-        muscles[muscle] = MuscleArt(path, pathToPolygon(pathData))
+        muscles[muscle] = MuscleArt(parsePath(pathData), musclePolygons.getValue(muscle))
     }
     val silhouette = parsePath(art.silhouette)
-    return MuscleRegions(silhouette, pathToPolygon(art.silhouette), muscles)
+    return MuscleRegions(silhouette, silhouettePolygon, muscles)
+}
+
+/**
+ * Flattened silhouette and muscle outlines in normalized art space.
+ *
+ * Exposed for tests: it proves every region parses into a non-degenerate
+ * polygon and that the silhouette is present, which is exactly the invariant
+ * that failed when the map rendered as a solid black slab.
+ */
+internal fun regionPolygons(art: MuscleMapArt.ViewArt): Pair<List<Offset>, Map<Muscle, List<Offset>>> {
+    val muscles = LinkedHashMap<Muscle, List<Offset>>()
+    for ((key, pathData) in art.muscles) {
+        val muscle = runCatching { Muscle.valueOf(key) }.getOrNull() ?: continue
+        muscles[muscle] = pathToPolygon(pathData)
+    }
+    return pathToPolygon(art.silhouette) to muscles
 }
 
 @Composable
@@ -201,8 +186,8 @@ internal fun muscleAt(
 ): Muscle? {
     val art = muscleMapArt(sex, back) ?: return null
     val regions = parseRegions(art)
-    val transform = artTransform(width, height)
-    val point = transform.toArt(offset.x, offset.y)
+    val rect = artRect(width, height)
+        val point = rect.toArt(offset.x, offset.y)
     return regions.muscles.entries.firstOrNull { pathContains(it.value.polygon, point) }?.key
 }
 
@@ -229,8 +214,9 @@ fun MuscleBodyCard(
     period: PeriodComparison? = null
 ) {
     val regions = rememberMuscleRegions(sex, back)
-    val currentOnSelect by rememberUpdatedState(onSelect)
-    val max = snapshot.maxVolume.coerceAtLeast(1L)
+        val currentOnSelect by rememberUpdatedState(onSelect)
+        val max = snapshot.maxVolume.coerceAtLeast(1L)
+        val map = MuscleMapPalette.forDark(isSystemInDarkTheme())
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -326,69 +312,72 @@ fun MuscleBodyCard(
                     )
                 }
             }
-        } else {
-        Canvas(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(330.dp)
-                .clip(RoundedCornerShape(20.dp))
-                .background(Color.Black)
-                .pointerInput(sex, back, regions) {
-                    detectTapGestures { offset ->
-                        val bodyRegions = regions ?: return@detectTapGestures
-                        val transform = artTransform(size.width.toFloat(), size.height.toFloat())
-                        val point = transform.toArt(offset.x, offset.y)
-                        val hit = bodyRegions.muscles.entries.firstOrNull { pathContains(it.value.polygon, point) }?.key
-                        if (hit != null) currentOnSelect(hit)
-                    }
-                }
-                .semantics {
-                    contentDescription = localized(
-                        "Mapa muscular %s, vista %s. Toca un músculo para ver sus series y volumen.",
-                        if (sex == "female") localized("femenino") else localized("masculino"),
-                        if (back) localized("posterior") else localized("frontal")
-                    )
-                }
-        ) {
-            val bodyRegions = regions ?: return@Canvas
-            if (size.width <= 0f || size.height <= 0f) return@Canvas
-            val active = selected
-
-            val canvasTransform = artTransform(size.width, size.height)
-            withTransform({
-                scale(canvasTransform.scale, canvasTransform.scale)
-                translate(canvasTransform.left, canvasTransform.top)
-            }) {
-                drawPath(bodyRegions.silhouette, Color(0xFF171915))
-
-                bodyRegions.muscles.forEach { (muscle, art) ->
-                    val recoveryEntry = recovery[muscle]
-                    val color = if (mode == MuscleMapMode.RECOVERY) {
-                        recoveryColor(recoveryEntry?.status)
-                    } else {
-                        val volume = snapshot.muscles[muscle]?.volumeKg ?: 0L
-                        when (heatLevel(volume, max)) {
-                            0 -> HeatTone.Untrained
-                            1 -> HeatTone.Low
-                            2 -> HeatTone.Medium
-                            3 -> HeatTone.High
-                            else -> HeatTone.Peak
+} else {
+            Canvas(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(330.dp)
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(map.container)
+                    .pointerInput(sex, back, regions) {
+                        detectTapGestures { offset ->
+                            val bodyRegions = regions ?: return@detectTapGestures
+                            val rect = artRect(size.width.toFloat(), size.height.toFloat())
+                            val point = rect.toArt(offset.x, offset.y)
+                            val hit = bodyRegions.muscles.entries.firstOrNull { pathContains(it.value.polygon, point) }?.key
+                            if (hit != null) currentOnSelect(hit)
                         }
                     }
-                    drawPath(art.path, color)
-                    drawPath(art.path, Color(0xFF0B0C09), style = Stroke(width = 1f))
-                }
+                    .semantics {
+                        contentDescription = localized(
+                            "Mapa muscular %s, vista %s. Toca un músculo para ver sus series y volumen.",
+                            if (sex == "female") localized("femenino") else localized("masculino"),
+                            if (back) localized("posterior") else localized("frontal")
+                        )
+                    }
+            ) {
+                val bodyRegions = regions ?: return@Canvas
+                if (size.width <= 0f || size.height <= 0f) return@Canvas
+                val active = selected
 
-                drawPath(bodyRegions.silhouette, Color(0xFF3A3D35), style = Stroke(width = 1.2f))
+                // One rect, shared by drawing and hit-testing. artRect() scales
+                // from the available space, so the body always fits and can never
+                // be pushed off-screen by an odd measurement.
+                val canvasRect = artRect(size.width, size.height)
+                if (canvasRect.scale <= 0f) return@Canvas
+                withTransform({
+                    scale(canvasRect.scale, canvasRect.scale)
+                    translate(canvasRect.left, canvasRect.top)
+                }) {
+                    // Base body first: always opaque, so zero data (or the first
+                    // frames) still shows a readable graphite figure, never a
+                    // black slab on a black container.
+                    drawPath(bodyRegions.silhouette, map.silhouetteFill)
+                    drawPath(bodyRegions.silhouette, map.silhouetteEdge, style = Stroke(width = 1.5f))
 
-                active?.let { muscle ->
-                    bodyRegions.muscles[muscle]?.let { art ->
-                        drawPath(art.path, Color.White.copy(alpha = 0.10f), style = Stroke(width = 10f))
-                        drawPath(art.path, Color.White, style = Stroke(width = 2.5f))
+                    bodyRegions.muscles.forEach { (muscle, art) ->
+                        val recoveryEntry = recovery[muscle]
+                        val color = if (mode == MuscleMapMode.RECOVERY) {
+                            recoveryColor(recoveryEntry?.status, map)
+                        } else {
+                            val volume = snapshot.muscles[muscle]?.volumeKg ?: 0L
+                            map.forLevel(heatLevel(volume, max))
+                        }
+                        drawPath(art.path, color)
+                        drawPath(art.path, map.container, style = Stroke(width = 1f))
+                    }
+
+                    // Re-assert the outline after the muscles so seams cannot hide it.
+                    drawPath(bodyRegions.silhouette, map.silhouetteEdge, style = Stroke(width = 1.5f))
+
+                    active?.let { muscle ->
+                        bodyRegions.muscles[muscle]?.let { art ->
+                            drawPath(art.path, Color.White.copy(alpha = 0.12f), style = Stroke(width = 12f))
+                            drawPath(art.path, Color.White, style = Stroke(width = 2.5f))
+                        }
                     }
                 }
             }
-        }
         }
 
         Text(
@@ -409,9 +398,9 @@ fun MuscleBodyCard(
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text(localized(muscle.es), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                         Text(
-                            localized("%s · %s series · Último registro: %s",
-                                formatKg(data.volumeKg), data.sets.toString(),
-                                data.lastDate?.let { formatDate(it) } ?: localized("ninguno")),
+                            localized("%s · %s · Último registro: %s",
+                                                            formatKg(data.volumeKg), setsLabel(data.sets),
+                                                            data.lastDate?.let { formatDate(it) } ?: localized("ninguno")),
                             style = MaterialTheme.typography.bodyMedium
                         )
                         Text(
@@ -443,18 +432,15 @@ fun MuscleBodyCard(
         }
 
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            listOf(0 to "Sin datos", 1 to "Bajo", 2 to "Medio", 3 to "Alto", 4 to "Muy alto").forEach { (level, label) ->
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Box(
-                        Modifier.size(10.dp).clip(CircleShape).background(
-                            if (level == 0) HeatTone.Untrained
-                            else when (level) { 1 -> HeatTone.Low; 2 -> HeatTone.Medium; 3 -> HeatTone.High; else -> HeatTone.Peak }
-                        )
-                    )
-                    Text(localized(label), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    listOf(0 to "Sin datos", 1 to "Bajo", 2 to "Medio", 3 to "Alto", 4 to "Muy alto").forEach { (level, label) ->
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Box(
+                                Modifier.size(10.dp).clip(CircleShape).background(map.forLevel(level))
+                            )
+                            Text(localized(label), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
                 }
-            }
-        }
 
         Text(
             localized("%d de %d grupos con series en esta ventana · volumen %s",
@@ -519,7 +505,7 @@ fun MuscleListFallback(snapshot: HeatSnapshot) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(localized(entry.muscle.es), style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(localized("%s · %s series", formatKg(entry.volumeKg), entry.sets.toString()),
+                Text(localized("%s · %s", formatKg(entry.volumeKg), setsLabel(entry.sets)),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurface)
             }

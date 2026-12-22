@@ -89,8 +89,8 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.ColorScheme
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
@@ -2159,11 +2159,11 @@ private fun MonthHeader(
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = onBack, enabled = canGoBack) {
-            Icon(Icons.Default.KeyboardArrowLeft, contentDescription = localized("Mes anterior"))
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = localized("Mes anterior"))
         }
         Text(label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = colors.onSurface, modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
         IconButton(onClick = onForward, enabled = canGoForward) {
-            Icon(Icons.Default.KeyboardArrowRight, contentDescription = localized("Mes siguiente"))
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = localized("Mes siguiente"))
         }
     }
 }
@@ -2482,10 +2482,6 @@ private fun ProgressTab(
     val tappedPoint = tappedIndex.takeIf { it in visiblePoints.indices }?.let { visiblePoints[it] }
     val visibleVolume = remember(visiblePoints) { visiblePoints.sumOf { it.volumeKg } }
     val selectedName = localized(machineNames[selectedId] ?: localized("Ejercicio"))
-    val exerciseVolume = remember(selectedSets) {
-        selectedSets.sumOf { it.volumeKg() }
-    }
-
     LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {

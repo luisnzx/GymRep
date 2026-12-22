@@ -19,3 +19,15 @@
 # Add any project specific keep rules here:
 # -keep class com.example.gymtracker.** { *; }
 # -keepclassmembers class com.example.gymtracker.** { *; }
+
+# --- App data model: Room entities and the classes Firestore maps onto documents.
+# Firestore resolves the target class by name/reflection, so renaming these
+# breaks syncing; the JSON backup depends on the same serialized shape.
+-keep class com.example.gymtracker.entities.** { *; }
+
+# --- coil-gif: GifDecoder is instantiated reflectively by Coil's decoder factory.
+-keep class coil.decode.gif.GifDecoder { *; }
+-keep class coil.decode.gif.GifDecoder$* { *; }
+
+# Keep annotation metadata used by Room/Kotlin and Firestore mappings.
+-keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod,Exceptions

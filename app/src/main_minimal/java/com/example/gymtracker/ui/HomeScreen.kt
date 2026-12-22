@@ -2159,11 +2159,11 @@ private fun MonthHeader(
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = onBack, enabled = canGoBack) {
-            Icon(Icons.Default.KeyboardArrowLeft, contentDescription = "Mes anterior")
+            Icon(Icons.Default.KeyboardArrowLeft, contentDescription = localized("Mes anterior"))
         }
         Text(label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = colors.onSurface, modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
         IconButton(onClick = onForward, enabled = canGoForward) {
-            Icon(Icons.Default.KeyboardArrowRight, contentDescription = "Mes siguiente")
+            Icon(Icons.Default.KeyboardArrowRight, contentDescription = localized("Mes siguiente"))
         }
     }
 }
@@ -2864,7 +2864,7 @@ private fun ProfileTab(
                     syncError = localized("No hay sesión de Firebase, así que la sincronización se omitió y nada se subió. Inicia sesión con Google e inténtalo de nuevo.")
                 }
                 synced != null && synced.ok -> {
-                    syncMessage = "Sincronización completada (${synced.pulledSets} series nuevas, ${synced.pushedSets} enviadas)."
+                    syncMessage = localized("Sincronización completada (%s series nuevas, %s enviadas)", synced.pulledSets.toString(), synced.pushedSets.toString())
                     lastSync = syncManager.lastSyncMillis()
                     val fresh = database.userDao().getUserById(userId)
                     if (fresh != null) {

@@ -213,7 +213,11 @@ fun MuscleBodyCard(
     recovery: Map<Muscle, MuscleRecovery> = emptyMap(),
     period: PeriodComparison? = null
 ) {
-    val regions = rememberMuscleRegions(sex, back)
+    // Always draw a figure. If the stored sex is not male/female (or is unset)
+    // the map falls back to the male front instead of being replaced by the sex
+    // picker, which previously left the Progress tab with no skeleton at all.
+    val mapSex = if (sex == "female") "female" else "male"
+    val regions = rememberMuscleRegions(mapSex, back) ?: rememberMuscleRegions("male", back)
         val currentOnSelect by rememberUpdatedState(onSelect)
         val max = snapshot.maxVolume.coerceAtLeast(1L)
         val map = MuscleMapPalette.forDark(isSystemInDarkTheme())
@@ -312,7 +316,7 @@ fun MuscleBodyCard(
                     )
                 }
             }
-} else {
+
             Canvas(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -331,7 +335,7 @@ fun MuscleBodyCard(
                     .semantics {
                         contentDescription = localized(
                             "Mapa muscular %s, vista %s. Toca un músculo para ver sus series y volumen.",
-                            if (sex == "female") localized("femenino") else localized("masculino"),
+                            if (mapSex == "female") localized("femenino") else localized("masculino"),
                             if (back) localized("posterior") else localized("frontal")
                         )
                     }

@@ -3,6 +3,7 @@ package com.example.gymtracker.ui
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import org.junit.Assert.assertEquals
+import org.junit.Assert.fail
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -52,9 +53,11 @@ class MuscleMapRasterTest {
     private fun render(art: MuscleMapArt.ViewArt, snapshot: HeatSnapshot, dark: Boolean): Raster {
         val map = MuscleMapPalette.forDark(dark)
         val (silhouette, muscles) = regionPolygons(art)
-        val scale = min((GRID_W - PADDING * 2f) / 100f, (GRID_H - PADDING * 2f) / 178f)
-        val left = (GRID_W - 100f * scale) / 2f
-        val top = (GRID_H - 178f * scale) / 2f
+        // Use the production transform so the test cannot drift from the canvas.
+        val rect = artRect(GRID_W.toFloat(), GRID_H.toFloat())
+        val scale = rect.scale
+        val left = rect.left
+        val top = rect.top
         val max = snapshot.maxVolume.coerceAtLeast(1L)
         val counts = HashMap<Int, Int>()
 
@@ -113,6 +116,39 @@ class MuscleMapRasterTest {
             muscles.values.forEach { polygon ->
                 assertTrue("muscle polygon too small (${polygon.size} points)", polygon.size > 60)
             }
+        }
+    }
+
+    @Test
+    fun `map resolves to a figure for every stored sex and both views`() {
+        val combos = listOf("male", "female", "other", "", "unknown")
+            .flatMap { sex -> listOf(false, true).map { back -> sex to back } }
+        for ((sex, back) in combos) {
+            val art = muscleMapArt(sex, back)
+            if (art == null) {
+                fail("art missing for sex=$sex back=$back")
+                continue
+            }
+            val (silhouette, muscles) = regionPolygons(art)
+            assertTrue("silhouette too small for sex=$sex back=$back (${silhouette.size})", silhouette.size > 300)
+            // Every authored path must map to a muscle group; the exact count
+            // differs per art (12 for male front, more in other views).
+            assertEquals("path/muscle mismatch for sex=$sex back=$back", art.muscles.size, muscles.size)
+            assertTrue("no muscles for sex=$sex back=$back", muscles.size > 0)
+        }
+    }
+
+    @Test
+    fun `production artRect keeps the figure inside the canvas`() {
+        listOf(200f to 356f, 360f to 320f, 1080f to 1080f, 120f to 160f, 480f to 900f).forEach { (w, h) ->
+            val r = artRect(w, h)
+            assertTrue("scale must be positive for ${w}x$h", r.scale > 0f)
+            val right = r.left + 100f * r.scale
+            val bottom = r.top + 178f * r.scale
+            assertTrue("left inside for ${w}x$h: ${r.left}", r.left >= -0.5f)
+            assertTrue("top inside for ${w}x$h: ${r.top}", r.top >= -0.5f)
+            assertTrue("right inside for ${w}x$h: $right", right <= w + 0.5f)
+            assertTrue("bottom inside for ${w}x$h: $bottom", bottom <= h + 0.5f)
         }
     }
 

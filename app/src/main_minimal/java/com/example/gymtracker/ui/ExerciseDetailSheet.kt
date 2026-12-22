@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -163,10 +164,10 @@ fun ExerciseDetailSheet(
 
 @Composable
 private fun DetailStat(label: String, value: String, modifier: Modifier = Modifier) {
-    Card(modifier = modifier, shape = MaterialTheme.shapes.extraLarge) {
+    Card(modifier = modifier.heightIn(min = 76.dp), shape = MaterialTheme.shapes.extraLarge) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+            Text(value, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 2)
         }
     }
 }
@@ -272,11 +273,10 @@ private fun TrendChart(
             }
         }
         selected?.let {
-            Text(
-                formatShortDate(it.date),
-                modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+            ChartTooltip(
+                date = it.date,
+                primary = formatKg(it.bestE1rmKg),
+                secondary = localized("%s kg × %s reps · %s".format(it.bestWeightKg, it.bestReps, formatKg(it.volumeKg)))
             )
         }
     }

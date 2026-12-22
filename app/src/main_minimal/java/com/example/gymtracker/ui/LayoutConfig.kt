@@ -54,7 +54,7 @@ data class LayoutConfig(
     val cardStyle: CardStyle = CardStyle.SURFACE,
     val corners: CornerStyle = CornerStyle.SOFT,
     val density: UiDensity = UiDensity.NORMAL,
-    val routineCards: RoutineCardStyle = RoutineCardStyle.LIST,
+    val routineCards: RoutineCardStyle = RoutineCardStyle.THUMBNAILS,
     val homeSections: List<HomeSection> = HomeSection.entries,
     val enabledSections: Set<HomeSection> = HomeSection.entries.toSet()
 ) {
@@ -117,8 +117,8 @@ data class LayoutConfig(
             }.getOrElse { CornerStyle.SOFT }
             val density = runCatching { UiDensity.entries.firstOrNull { it.scale == prefs.getFloat("layout_density", 1f) } ?: UiDensity.NORMAL }
                 .getOrElse { UiDensity.NORMAL }
-            val routineCards = runCatching { RoutineCardStyle.valueOf(prefs.getString("layout_routine_cards", null) ?: "list") }
-                .getOrElse { RoutineCardStyle.LIST }
+            val routineCards = runCatching { RoutineCardStyle.valueOf(prefs.getString("layout_routine_cards", null) ?: "thumbnails") }
+                .getOrElse { RoutineCardStyle.THUMBNAILS }
             val sections = prefs.getString("layout_sections", null)
                 ?.split(',')
                 ?.mapNotNull { runCatching { HomeSection.valueOf(it.trim()) }.getOrNull() }

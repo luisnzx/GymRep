@@ -19,11 +19,13 @@ flat matte surfaces, a single restrained accent. It borrows the structural rhyth
 
 ## Imagery
 
-- No photos and no exercise thumbnails on `Home` or `Routines` by default.
-  Typography plus thin outline icons only.
-- Exercise form media lives only in the dedicated exercise detail/guide screen, when the
+- Functional exercise imagery is encouraged: thumbnails on `Home` (featured rows),
+  `Routines` (routine cards) and the exercise logging sheet header, 48–56.dp with 8.dp
+  radii, left of the text, spaced 8–10.dp. They help scanning and are real content, not decoration.
+- Exercise form media/GIFs live in the dedicated exercise detail/guide screen, when the
   user explicitly opens an exercise to see how to perform it.
-- Optional thumbnails stay available behind `RoutineCardStyle.THUMBNAILS`, off by default.
+- `RoutineCardStyle.THUMBNAILS` is the default; `LIST` is the opt-in text-only variant in
+  `DesignEditorSheet`. Images never stand in for the exercise name or metadata.
 
 ## Typography
 
@@ -42,6 +44,8 @@ flat matte surfaces, a single restrained accent. It borrows the structural rhyth
 - 8.dp spacing grid. No pill-shaped full-width buttons, no 20–24.dp bento cards.
 - `COMPACTO` renders flat `HorizontalDivider` rows with 6.dp radii; `ENFOQUE` hides the
   plan and featured-exercise modules.
+- Default `LayoutConfig` is `THUMBNAILS` for routine cards; only an explicit user choice
+  switches to `LIST`.
 - Aligned shared edges: labels, values and icons share one leading line; trailing counts
   and actions share one trailing edge.
 

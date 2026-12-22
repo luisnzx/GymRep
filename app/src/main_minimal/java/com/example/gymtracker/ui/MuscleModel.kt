@@ -163,8 +163,9 @@ fun goalKey(goal: String?): GoalKey = when {
     goal == null -> GoalKey.UNKNOWN
     goal.contains("grasa", true) || goal.contains("fat", true) || goal.contains("perder", true) -> GoalKey.LOSE_FAT
     goal.contains("manten", true) || goal.contains("maintain", true) -> GoalKey.MAINTAIN
-    goal.contains("resistencia", true) || goal.contains("endurance", true) || goal.contains("cardio", true) -> GoalKey.ENDURANCE
-    goal.contains("fuerza", true) || goal.contains("muscle", true) || goal.contains("masa", true) -> GoalKey.GAIN
+    goal.contains("resistencia", true) || goal.contains("endurance", true) || goal.contains("cardio", true) || goal == "endurance" -> GoalKey.ENDURANCE
+    goal.contains("weight_loss", true) || goal.contains("lose weight", true) || goal.contains("lose fat", true) || goal.contains("cut", true) -> GoalKey.LOSE_FAT
+    goal.contains("fuerza", true) || goal.contains("muscle", true) || goal.contains("masa", true) || goal == "muscle" || goal == "strength" || goal.contains("build muscle", true) -> GoalKey.GAIN
     else -> GoalKey.UNKNOWN
 }
 

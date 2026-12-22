@@ -240,9 +240,9 @@ fun GymAppTheme(
                 onErrorContainer = Color(0xFFFFDAD6)
             )
             typography = Typography(
-                displayLarge = TextStyle(fontFamily = FontFamily.Serif, fontSize = 44.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.5).sp),
-                headlineLarge = TextStyle(fontFamily = FontFamily.Serif, fontSize = 34.sp, fontWeight = FontWeight.SemiBold),
-                headlineMedium = TextStyle(fontFamily = FontFamily.Serif, fontSize = 26.sp, fontWeight = FontWeight.Medium),
+                displayLarge = TextStyle(fontFamily = RepTextFont, fontSize = 44.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.5).sp),
+                headlineLarge = TextStyle(fontFamily = RepTextFont, fontSize = 34.sp, fontWeight = FontWeight.SemiBold),
+                headlineMedium = TextStyle(fontFamily = RepTextFont, fontSize = 26.sp, fontWeight = FontWeight.Medium),
                 titleLarge = TextStyle(fontFamily = RepTextFont, fontSize = 24.sp, fontWeight = FontWeight.SemiBold),
                 titleMedium = TextStyle(fontFamily = RepTextFont, fontSize = 17.sp, fontWeight = FontWeight.SemiBold),
                 titleSmall = TextStyle(fontFamily = RepTextFont, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),

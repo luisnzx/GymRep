@@ -14,7 +14,7 @@ class LayoutConfigTest {
         assertEquals(CardStyle.SURFACE, c.cardStyle)
         assertEquals(CornerStyle.SOFT, c.corners)
         assertEquals(UiDensity.NORMAL, c.density)
-        assertEquals(RoutineCardStyle.LIST, c.routineCards)
+        assertEquals(RoutineCardStyle.THUMBNAILS, c.routineCards)
         assertEquals(10.dp, c.cardRadius)
         assertEquals(10.dp, c.buttonRadius)
         assertEquals(8.dp, c.chipRadius)
@@ -25,10 +25,10 @@ class LayoutConfigTest {
 
 
     @Test
-    fun equilibradoPresetMatchesDefaultAndHasNoImages() {
+    fun equilibradoPresetMatchesDefaultWithThumbnails() {
         val c = LayoutConfig.fromPreset(LayoutPreset.EQUILIBRADO)
         assertEquals(LayoutConfig.DEFAULT, c)
-        assertEquals(RoutineCardStyle.LIST, c.routineCards)
+        assertEquals(RoutineCardStyle.THUMBNAILS, c.routineCards)
     }
 
     @Test

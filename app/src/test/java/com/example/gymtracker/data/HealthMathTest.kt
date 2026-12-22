@@ -1,9 +1,12 @@
 package com.example.gymtracker.data
 
 import com.example.gymtracker.entities.UserEntity
+import com.example.gymtracker.ui.GoalKey
+import com.example.gymtracker.ui.goalKey
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class HealthMathTest {
@@ -63,5 +66,25 @@ class HealthMathTest {
         assertNull(empty.bmi)
         assertNull(empty.tdee)
         assertNull(empty.target)
+    }
+
+    @Test
+    fun fatLossFromCanonicalKeyAppliesDeficit() {
+        val e = HealthMath.estimates(
+            UserEntity(id = 4L, email = "f@x.y", name = "F", phone = null, avatarUrl = null, weightKg = 90.0, heightCm = 185, age = 40, sex = "female", activityLevel = "light", fitnessGoal = "weight_loss")
+        )
+        assertEquals(e.tdee!! - 400.0, e.target!!, 0.01)
+        assertTrue(e.target!! < e.tdee!!)
+    }
+
+    @Test
+    fun goalKeyUnderstandsCanonicalKeys() {
+        assertEquals(GoalKey.LOSE_FAT, goalKey("weight_loss"))
+        assertEquals(GoalKey.LOSE_FAT, goalKey("Lose weight"))
+        assertEquals(GoalKey.LOSE_FAT, goalKey("perder grasa"))
+        assertEquals(GoalKey.GAIN, goalKey("muscle"))
+        assertEquals(GoalKey.GAIN, goalKey("Build muscle"))
+        assertEquals(GoalKey.ENDURANCE, goalKey("endurance"))
+        assertEquals(GoalKey.UNKNOWN, goalKey(null))
     }
 }

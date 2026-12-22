@@ -2452,9 +2452,7 @@ private fun ProgressTab(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = { showRanked = true }) { Text(localized("Posiciones")) }
-                }
+
             }
         }
         item { StepsCard(user = user, onOpenProfile = onOpenProfile) }
@@ -2502,7 +2500,7 @@ private fun ProgressTab(
                                             Text(localized(rec.muscle.es), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
                                             Text(
                                                 if (rec.sets == 0) localized("Sin series en esta ventana.")
-                                                else localized("%s · %s series", formatKg(rec.volumeKg), rec.sets.toString()),
+                                                else localized("%s · %s", formatKg(rec.volumeKg), setsLabel(rec.sets)),
                                                 style = MaterialTheme.typography.bodySmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
@@ -3585,7 +3583,7 @@ private fun ProfileTab(
                                 val weekSteps = healthDays.sumOf { it.steps }
                                 Text(localized("Hoy: %s pasos · 7 días: %s", fmt.format(today?.steps ?: 0L), fmt.format(weekSteps)))
                                 Text(
-                                    localized("Caminata estimada: %s kcal", fmt.format(HealthConnectManager.walkingCalories(weekSteps, current.weightKg).toLong())),
+                                    localized("Caminata estimada (7 días): %s kcal", fmt.format(HealthConnectManager.walkingCalories(weekSteps, current.weightKg).toLong())),
                                     fontWeight = FontWeight.SemiBold
                                 )
                                 StepsBars(healthDays)
@@ -4031,7 +4029,7 @@ private fun SeriesSlotsGrid(
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = if (isLast && row.size < perRow) Arrangement.Center else Arrangement.spacedBy(gap)
+                    horizontalArrangement = Arrangement.spacedBy(gap)
                 ) {
                     row.forEachIndexed { colIndex, value ->
                         val index = rowIndex * perRow + colIndex
@@ -4422,7 +4420,7 @@ private fun RoutineSessionDialog(
                     } else {
                         FilledTonalButton(
                             onClick = { RestTimerService.start(context, restSeconds) },
-                            shape = RoundedCornerShape(50.dp),
+                            shape = RoundedCornerShape(LocalLayoutConfig.current.buttonRadius.value.dp),
                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
                             colors = ButtonDefaults.filledTonalButtonColors(
                                 containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -5192,6 +5190,12 @@ private fun FeaturedExerciseList(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
+                    Image(
+                        painterResource(exercise.drawable),
+                        contentDescription = localized(exercise.name),
+                        modifier = Modifier.size(56.dp).clip(RoundedCornerShape(8.dp)),
+                        contentScale = ContentScale.Crop
+                    )
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(exercise.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = scheme.onSurface)
                         Text("${exercise.category} · ${exercise.description}", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
@@ -5204,6 +5208,9 @@ private fun FeaturedExerciseList(
         }
     }
 }
+
+private fun setsLabel(count: Int): String =
+    if (count == 1) localized("1 serie") else localized("%s series", count)
 
 private fun goalLabel(goal: FitnessGoal): String = localized(goal.label)
 

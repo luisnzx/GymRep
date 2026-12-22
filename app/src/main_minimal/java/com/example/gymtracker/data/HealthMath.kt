@@ -45,10 +45,11 @@ object HealthMath {
             else -> 1.2
         }
         val tdee = bmr * factor
-        val adjustment = when (goalKey(user.fitnessGoal)) {
-            "muscle" -> 250.0
-            "fat_loss" -> -400.0
-            "endurance" -> 200.0
+        val rawGoal = user.fitnessGoal?.lowercase().orEmpty()
+        val adjustment = when {
+            rawGoal.contains("weight_loss", true) || rawGoal.contains("lose weight", true) || rawGoal.contains("perder", true) || rawGoal.contains("grasa", true) -> -400.0
+            rawGoal.contains("endurance", true) || rawGoal.contains("resistencia", true) -> 200.0
+            rawGoal.contains("muscle", true) || rawGoal.contains("masa", true) || rawGoal.contains("fuerza", true) -> 250.0
             else -> 0.0
         }
         return HealthEstimates(

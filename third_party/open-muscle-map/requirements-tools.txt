@@ -1,0 +1,2 @@
+# Runtime dependencies for the SVG -> muscle-art generators in tools/.
+defusedxml>=0.7.1  # blocks XXE / entity expansion when parsing SVG input

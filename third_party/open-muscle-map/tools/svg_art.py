@@ -6,7 +6,7 @@ The JSON export only keeps the group transform, which shifts the silhouette;
 this module composes both transforms so panels and outline line up.
 """
 import re
-import xml.etree.ElementTree as ET
+import defusedxml.ElementTree as ET
 
 SVG_NS = "{http://www.w3.org/2000/svg}"
 

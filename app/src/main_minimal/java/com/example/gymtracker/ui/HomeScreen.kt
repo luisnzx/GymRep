@@ -875,7 +875,7 @@ private fun HomeTab(
                                                             )
                                                             if (bestSet != null) {
                                                                 Text(
-                                                                    localized("Mejor serie: %s kg · %s series", bestSet.weightKg, bestSet.setsCompleted),
+                                                                    localized("Mejor serie: %s kg", bestSet.weightKg),
                                     style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
                                     color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -4032,7 +4032,7 @@ private fun SeriesSlotsGrid(
 ) {
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
             val maxWidth = maxWidth
-                    val gap = 8.dp
+                    val gap = if (com.example.gymtracker.ui.LocalLayoutConfig.current.isCompact) 8.dp else 10.dp
                     val perRow = 4
         val rows = reps.chunked(perRow)
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

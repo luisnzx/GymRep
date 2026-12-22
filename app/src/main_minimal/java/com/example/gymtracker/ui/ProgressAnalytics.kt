@@ -85,11 +85,13 @@ fun exerciseProgress(sets: List<WorkoutSetEntity>): List<ProgressPoint> {
         .sortedBy { it.date }
 }
 
+private fun appLocale(): Locale = if (com.example.gymtracker.ui.AppLanguageState.english) Locale.ENGLISH else Locale("es", "ES")
+
 fun formatKg(value: Long): String =
-    String.format(Locale("es", "ES"), "%,d kg", value)
+    String.format(appLocale(), "%,d kg", value)
 
 fun formatKg(value: Double): String =
-    String.format(Locale("es", "ES"), "%,.1f kg", value)
+    String.format(appLocale(), "%,.1f kg", value)
 
 fun pointsInWindow(points: List<ProgressPoint>, days: Int, now: Long = System.currentTimeMillis()): List<ProgressPoint> {
     if (days <= 0) return points

@@ -5,6 +5,9 @@ import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
@@ -15,7 +18,7 @@ import androidx.compose.ui.unit.sp
 import com.example.gymtracker.R
 import com.example.gymtracker.ui.DesignTheme
 
-internal val RepDisplayFont = FontFamily(Font(R.font.anton))
+internal val RepDisplayFont = FontFamily(Font(R.font.manrope))
 internal val RepTextFont = FontFamily(Font(R.font.manrope))
 internal val RepMonoFont = FontFamily(Font(R.font.jetbrainsmono))
 
@@ -32,14 +35,14 @@ internal val RepTypography = Typography(
     headlineLarge = TextStyle(fontFamily = RepDisplayFont, fontSize = 36.sp, fontWeight = FontWeight.Black),
     headlineMedium = TextStyle(fontFamily = RepDisplayFont, fontSize = 28.sp, fontWeight = FontWeight.Black),
     titleLarge = TextStyle(fontFamily = RepTextFont, fontSize = 24.sp, fontWeight = FontWeight.SemiBold),
-    titleMedium = TextStyle(fontFamily = RepTextFont, fontSize = 17.sp, fontWeight = FontWeight.SemiBold),
+    titleMedium = TextStyle(fontFamily = RepTextFont, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),
     titleSmall = TextStyle(fontFamily = RepTextFont, fontSize = 15.sp, fontWeight = FontWeight.SemiBold),
     bodyLarge = TextStyle(fontFamily = RepTextFont, fontSize = 16.sp),
     bodyMedium = TextStyle(fontFamily = RepTextFont, fontSize = 14.sp, fontWeight = FontWeight.Normal),
-    bodySmall = TextStyle(fontFamily = RepTextFont, fontSize = 12.sp, fontWeight = FontWeight.Medium),
+    bodySmall = TextStyle(fontFamily = RepTextFont, fontSize = 12.sp, fontWeight = FontWeight.Medium, fontFeatureSettings = "tnum"),
     labelLarge = TextStyle(fontFamily = RepTextFont, fontSize = 14.sp, fontWeight = FontWeight.Bold),
     labelMedium = TextStyle(fontFamily = RepTextFont, fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
-    labelSmall = TextStyle(fontFamily = RepTextFont, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+    labelSmall = TextStyle(fontFamily = RepTextFont, fontSize = 11.sp, fontWeight = FontWeight.Medium, fontFeatureSettings = "tnum")
 )
 
 @Composable
@@ -409,11 +412,25 @@ fun GymAppTheme(
             )
         }
     }
-    androidx.compose.material3.MaterialTheme(
-        colorScheme = if (darkTheme) dark else light,
-        typography = typography,
-        shapes = shapes,
-        content = content
-    )
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val prefs = remember { context.getSharedPreferences("gym_tracker", android.content.Context.MODE_PRIVATE) }
+    val layoutConfig = remember { mutableStateOf(com.example.gymtracker.ui.LayoutConfig.load(prefs)) }
+    DisposableEffect(prefs) {
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
+            layoutConfig.value = com.example.gymtracker.ui.LayoutConfig.load(prefs)
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+    androidx.compose.runtime.CompositionLocalProvider(
+        com.example.gymtracker.ui.LocalLayoutConfig provides layoutConfig.value
+    ) {
+        androidx.compose.material3.MaterialTheme(
+            colorScheme = if (darkTheme) dark else light,
+            typography = typography,
+            shapes = shapes,
+            content = content
+        )
+    }
 }
 

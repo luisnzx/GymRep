@@ -166,18 +166,18 @@ fun recoveryStatus(hoursSince: Double?): RecoveryStatus = when {
 }
 
 fun recoveryLabel(status: RecoveryStatus): String = when (status) {
-    RecoveryStatus.NO_RECORD -> "Sin registro"
-    RecoveryStatus.FATIGUED -> "Fatigado / entrenado hace poco"
-    RecoveryStatus.RECOVERING -> "En recuperación"
-    RecoveryStatus.RECOVERED -> "Listo para entrenar"
+    RecoveryStatus.NO_RECORD -> tr("Sin registro")
+    RecoveryStatus.FATIGUED -> tr("Fatigado / entrenado hace poco")
+    RecoveryStatus.RECOVERING -> tr("En recuperación")
+    RecoveryStatus.RECOVERED -> tr("Listo para entrenar")
 }
 
 fun hoursSinceText(hoursSince: Double?): String = when {
-    hoursSince == null -> "Sin registro"
-    hoursSince < 2.0 -> "Hace menos de 2 h"
-    hoursSince < 24.0 -> "Hace ${hoursSince.toInt()} h"
-    hoursSince < 48.0 -> "Hace ${(hoursSince / 24).toInt()} día"
-    else -> "Hace ${(hoursSince / 24).toInt()} días"
+    hoursSince == null -> tr("Sin registro")
+    hoursSince < 2.0 -> tr("Hace menos de 2 h")
+    hoursSince < 24.0 -> tr("Hace %d h", hoursSince.toInt())
+    hoursSince < 48.0 -> tr("Hace %d día", (hoursSince / 24).toInt())
+    else -> tr("Hace %d días", (hoursSince / 24).toInt())
 }
 
 data class PeriodComparison(

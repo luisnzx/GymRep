@@ -1,5 +1,7 @@
 package com.example.gymtracker.ui
 
+import android.util.Log
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -30,6 +32,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.PathNode
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.input.pointer.pointerInput
@@ -37,6 +40,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.gymtracker.BuildConfig
 import com.example.gymtracker.entities.WorkoutSetEntity
 import com.example.gymtracker.entities.volumeKg
 
@@ -153,6 +157,32 @@ private fun polygonPath(poly: List<Offset>): Path {
     return path
 }
 
+/**
+ * Maps a flattened polygon (100 x 178 art space) into canvas coordinates with
+ * the same transform the hit-test assumes, so what is drawn is exactly what
+ * taps resolve against. Built per size and cached by drawWithCache.
+ */
+private fun transformedPath(poly: List<Offset>, rect: ArtRect): Path {
+    if (poly.isEmpty()) return Path()
+    val path = Path()
+    path.moveTo(poly.first().x * rect.scale + rect.left, poly.first().y * rect.scale + rect.top)
+    for (i in 1 until poly.size) {
+        val p = poly[i]
+        path.lineTo(p.x * rect.scale + rect.left, p.y * rect.scale + rect.top)
+    }
+    path.close()
+    return path
+}
+
+private fun boundsOf(poly: List<Offset>): String {
+    if (poly.isEmpty()) return "empty"
+    val minX = poly.minOf { it.x }; val minY = poly.minOf { it.y }
+    val maxX = poly.maxOf { it.x }; val maxY = poly.maxOf { it.y }
+    return "[$minX,$minY - $maxX,$maxY]"
+}
+
+private fun hex(color: Color): String = "#%08X".format(color.toArgb())
+
 private fun parseRegions(art: MuscleMapArt.ViewArt): MuscleRegions {
     val (silhouettePolygon, musclePolygons) = regionPolygons(art)
     val muscles = LinkedHashMap<Muscle, MuscleArt>()
@@ -235,6 +265,7 @@ fun MuscleBodyCard(
         val currentOnSelect by rememberUpdatedState(onSelect)
         val max = snapshot.maxVolume.coerceAtLeast(1L)
         val map = MuscleMapPalette.forDark(isSystemInDarkTheme())
+    val debugLog = remember { arrayOf<Any>(0L, "") }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -364,37 +395,50 @@ fun MuscleBodyCard(
             // be pushed off-screen by an odd measurement.
             val canvasRect = artRect(size.width, size.height)
             if (canvasRect.scale <= 0f) return@Canvas
-            withTransform({
-                scale(canvasRect.scale, canvasRect.scale)
-                translate(canvasRect.left, canvasRect.top)
-            }) {
-                // Base body first: always opaque, so zero data (or the first
-                // frames) still shows a readable graphite figure, never a
-                // black slab on a black container.
-                drawPath(bodyRegions.silhouette, map.silhouetteFill)
-                drawPath(bodyRegions.silhouette, map.silhouetteEdge, style = Stroke(width = 1.5f))
-
-                bodyRegions.muscles.forEach { (muscle, art) ->
-                    val recoveryEntry = recovery[muscle]
+            if (BuildConfig.DEBUG) {
+                val now = System.currentTimeMillis()
+                val sig = "$mapSex|$back|${size.width}x${size.height}"
+                val lastSig = debugLog[1] as? String
+                val lastAt = debugLog[0] as? Long ?: 0L
+                if (lastSig != sig || now - lastAt > 5000L) {
+                    debugLog[0] = now
+                    debugLog[1] = sig
+                    Log.d(
+                        "MuscleMapDebug",
+                        "canvas=${size.width}x${size.height} rect(scale=${canvasRect.scale}, left=${canvasRect.left}, top=${canvasRect.top}) " +
+                            "sex=$mapSex back=$back silhouettePts=${bodyRegions.silhouettePolygon.size} " +
+                            "muscles=${bodyRegions.muscles.size} silBounds=${boundsOf(bodyRegions.silhouettePolygon)} " +
+                            "silColor=${hex(map.silhouetteFill)} edgeColor=${hex(map.silhouetteEdge)} " +
+                            "container=${hex(map.container)} stroke=1.5f"
+                    )
+                }
+            }
+            val silhouette = transformedPath(bodyRegions.silhouettePolygon, canvasRect)
+            val musclePaths = bodyRegions.muscles.map { (muscle, art) -> muscle to transformedPath(art.polygon, canvasRect) }
+            try {
+                drawPath(silhouette, map.silhouetteFill)
+                drawPath(silhouette, map.silhouetteEdge, style = Stroke(width = 1.5f))
+                musclePaths.forEach { (muscle, path) ->
                     val color = if (mode == MuscleMapMode.RECOVERY) {
-                        recoveryColor(recoveryEntry?.status, map)
+                        recoveryColor(recovery[muscle]?.status, map)
                     } else {
                         val volume = snapshot.muscles[muscle]?.volumeKg ?: 0L
                         map.forLevel(heatLevel(volume, max))
                     }
-                    drawPath(art.path, color)
-                    drawPath(art.path, map.container, style = Stroke(width = 1f))
+                    drawPath(path, color)
+                    drawPath(path, map.container, style = Stroke(width = 1f))
                 }
-
-                // Re-assert the outline after the muscles so seams cannot hide it.
-                drawPath(bodyRegions.silhouette, map.silhouetteEdge, style = Stroke(width = 1.5f))
-
+                drawPath(silhouette, map.silhouetteEdge, style = Stroke(width = 1.5f))
                 active?.let { muscle ->
                     bodyRegions.muscles[muscle]?.let { art ->
-                        drawPath(art.path, Color.White.copy(alpha = 0.12f), style = Stroke(width = 12f))
-                        drawPath(art.path, Color.White, style = Stroke(width = 2.5f))
+                        val path = transformedPath(art.polygon, canvasRect)
+                        drawPath(path, Color.White.copy(alpha = 0.12f), style = Stroke(width = 12f))
+                        drawPath(path, Color.White, style = Stroke(width = 2.5f))
                     }
                 }
+            } catch (t: Throwable) {
+                if (BuildConfig.DEBUG) Log.d("MuscleMapDebug", "drawException", t)
+                throw t
             }
         }
 

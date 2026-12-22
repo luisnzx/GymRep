@@ -18,8 +18,8 @@ import androidx.compose.ui.unit.sp
 import com.example.gymtracker.R
 import com.example.gymtracker.ui.DesignTheme
 
-internal val RepDisplayFont = FontFamily(Font(R.font.manrope))
-internal val RepTextFont = FontFamily(Font(R.font.manrope))
+internal val RepDisplayFont = FontFamily.SansSerif
+internal val RepTextFont = FontFamily.SansSerif
 internal val RepMonoFont = FontFamily(Font(R.font.jetbrainsmono))
 
 internal val RepOrange = Color(0xFFFF6B35)
@@ -36,7 +36,7 @@ internal val RepTypography = Typography(
     headlineMedium = TextStyle(fontFamily = RepDisplayFont, fontSize = 28.sp, fontWeight = FontWeight.Black),
     titleLarge = TextStyle(fontFamily = RepTextFont, fontSize = 24.sp, fontWeight = FontWeight.SemiBold),
     titleMedium = TextStyle(fontFamily = RepTextFont, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),
-    titleSmall = TextStyle(fontFamily = RepTextFont, fontSize = 15.sp, fontWeight = FontWeight.SemiBold),
+    titleSmall = TextStyle(fontFamily = RepTextFont, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),
     bodyLarge = TextStyle(fontFamily = RepTextFont, fontSize = 16.sp),
     bodyMedium = TextStyle(fontFamily = RepTextFont, fontSize = 14.sp, fontWeight = FontWeight.Normal),
     bodySmall = TextStyle(fontFamily = RepTextFont, fontSize = 12.sp, fontWeight = FontWeight.Medium, fontFeatureSettings = "tnum"),
@@ -245,7 +245,7 @@ fun GymAppTheme(
                 headlineMedium = TextStyle(fontFamily = FontFamily.Serif, fontSize = 26.sp, fontWeight = FontWeight.Medium),
                 titleLarge = TextStyle(fontFamily = RepTextFont, fontSize = 24.sp, fontWeight = FontWeight.SemiBold),
                 titleMedium = TextStyle(fontFamily = RepTextFont, fontSize = 17.sp, fontWeight = FontWeight.SemiBold),
-                titleSmall = TextStyle(fontFamily = RepTextFont, fontSize = 15.sp, fontWeight = FontWeight.SemiBold),
+                titleSmall = TextStyle(fontFamily = RepTextFont, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),
                 bodyLarge = TextStyle(fontFamily = RepTextFont, fontSize = 16.sp),
                 bodyMedium = TextStyle(fontFamily = RepTextFont, fontSize = 14.sp),
                 bodySmall = TextStyle(fontFamily = RepTextFont, fontSize = 12.sp),

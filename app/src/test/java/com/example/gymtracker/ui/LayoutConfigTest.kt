@@ -2,6 +2,7 @@ package com.example.gymtracker.ui
 
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -13,13 +14,31 @@ class LayoutConfigTest {
         assertEquals(CardStyle.SURFACE, c.cardStyle)
         assertEquals(CornerStyle.SOFT, c.corners)
         assertEquals(UiDensity.NORMAL, c.density)
-        assertEquals(RoutineCardStyle.THUMBNAILS, c.routineCards)
-        assertEquals(12.dp, c.cardRadius)
+        assertEquals(RoutineCardStyle.LIST, c.routineCards)
+        assertEquals(10.dp, c.cardRadius)
         assertEquals(10.dp, c.buttonRadius)
         assertEquals(8.dp, c.chipRadius)
         assertEquals(1f, c.densityScale, 0f)
         assertTrue(c.isEnabled(HomeSection.PLAN))
         assertEquals(HomeSection.entries.toList(), c.homeSections)
+    }
+
+
+    @Test
+    fun equilibradoPresetMatchesDefaultAndHasNoImages() {
+        val c = LayoutConfig.fromPreset(LayoutPreset.EQUILIBRADO)
+        assertEquals(LayoutConfig.DEFAULT, c)
+        assertEquals(RoutineCardStyle.LIST, c.routineCards)
+    }
+
+    @Test
+    fun sectionFilteringFollowsEnabledSet() {
+        val c = LayoutConfig.DEFAULT.copy(enabledSections = setOf(HomeSection.TODAY_SESSION, HomeSection.STATS_ROW))
+        assertTrue(c.isEnabled(HomeSection.TODAY_SESSION))
+        assertTrue(c.isEnabled(HomeSection.STATS_ROW))
+        assertFalse(c.isEnabled(HomeSection.PLAN))
+        assertFalse(c.isEnabled(HomeSection.LAST_SESSION))
+        assertFalse(c.isEnabled(HomeSection.FEATURED_EXERCISES))
     }
 
     @Test

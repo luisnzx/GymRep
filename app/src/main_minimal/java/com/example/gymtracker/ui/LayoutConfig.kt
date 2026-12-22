@@ -1,6 +1,7 @@
 package com.example.gymtracker.ui
 
 import android.content.SharedPreferences
+import kotlin.math.abs
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -26,7 +27,7 @@ enum class CardStyle(val pref: String) {
 
 enum class CornerStyle(val dp: Int) {
     SHARP(6),
-    SOFT(12),
+    SOFT(10),
     ROUNDED(20);
 }
 
@@ -53,19 +54,20 @@ data class LayoutConfig(
     val cardStyle: CardStyle = CardStyle.SURFACE,
     val corners: CornerStyle = CornerStyle.SOFT,
     val density: UiDensity = UiDensity.NORMAL,
-    val routineCards: RoutineCardStyle = RoutineCardStyle.THUMBNAILS,
+    val routineCards: RoutineCardStyle = RoutineCardStyle.LIST,
     val homeSections: List<HomeSection> = HomeSection.entries,
     val enabledSections: Set<HomeSection> = HomeSection.entries.toSet()
 ) {
-    val cardRadius: Dp get() = when (corners) {
+    val cardRadius: Dp get() = corners.dp.dp
+
+
+    val buttonRadius: Dp get() = when (corners) {
         CornerStyle.SHARP -> 6.dp
-        CornerStyle.SOFT -> 12.dp
-        CornerStyle.ROUNDED -> 20.dp
+        CornerStyle.SOFT -> 10.dp
+        CornerStyle.ROUNDED -> 12.dp
     }
 
-    val buttonRadius: Dp get() = (cardRadius.value - 2f).coerceAtLeast(6f).dp
-
-    val chipRadius: Dp get() = (cardRadius.value - 4f).coerceAtLeast(6f).dp
+    val chipRadius: Dp get() = (cardRadius.value - 2f).coerceAtLeast(6f).dp
 
     val densityScale: Float get() = density.scale
 
@@ -109,12 +111,14 @@ data class LayoutConfig(
                 .getOrElse { LayoutPreset.EQUILIBRADO }
             val cardStyle = runCatching { CardStyle.valueOf(prefs.getString("layout_card_style", null) ?: "surface") }
                 .getOrElse { CardStyle.SURFACE }
-            val corners = runCatching { CornerStyle.entries.firstOrNull { it.dp == prefs.getInt("layout_corners", 12) } ?: CornerStyle.SOFT }
-                .getOrElse { CornerStyle.SOFT }
+            val corners = runCatching {
+                val wanted = prefs.getInt("layout_corners", 10)
+                CornerStyle.entries.minByOrNull { abs(it.dp - wanted) } ?: CornerStyle.SOFT
+            }.getOrElse { CornerStyle.SOFT }
             val density = runCatching { UiDensity.entries.firstOrNull { it.scale == prefs.getFloat("layout_density", 1f) } ?: UiDensity.NORMAL }
                 .getOrElse { UiDensity.NORMAL }
-            val routineCards = runCatching { RoutineCardStyle.valueOf(prefs.getString("layout_routine_cards", null) ?: "thumbnails") }
-                .getOrElse { RoutineCardStyle.THUMBNAILS }
+            val routineCards = runCatching { RoutineCardStyle.valueOf(prefs.getString("layout_routine_cards", null) ?: "list") }
+                .getOrElse { RoutineCardStyle.LIST }
             val sections = prefs.getString("layout_sections", null)
                 ?.split(',')
                 ?.mapNotNull { runCatching { HomeSection.valueOf(it.trim()) }.getOrNull() }

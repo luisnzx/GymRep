@@ -90,7 +90,7 @@ fun DesignEditorSheet(
                 }
 
                 Text(
-                    localized("Módulos de Inicio (reordena con las flechas)"),
+                    localized("Módulos de Inicio"),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -153,10 +153,10 @@ private fun routineStyleLabel(style: RoutineCardStyle) = localized(when (style) 
         RoutineCardStyle.LIST -> "Lista compacta"
     })
 
-private fun sectionLabel(section: HomeSection) = when (section) {
+private fun sectionLabel(section: HomeSection) = localized(when (section) {
     HomeSection.PLAN -> "Plan"
     HomeSection.TODAY_SESSION -> "Sesión de hoy"
     HomeSection.STATS_ROW -> "Estadísticas"
     HomeSection.LAST_SESSION -> "Última sesión"
     HomeSection.FEATURED_EXERCISES -> "Ejercicios destacados"
-}
+})

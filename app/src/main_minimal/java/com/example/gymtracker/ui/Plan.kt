@@ -124,7 +124,7 @@ fun planExperienceNote(experience: ExperienceLevel?): String = when (experience)
     else -> "Equilibra volumen y recuperación; registra cada serie."
 }
 
-val PlanDisplayFont = FontFamily(Font(R.font.manrope))
+val PlanDisplayFont = FontFamily.SansSerif
 
 @Composable
 fun PlanOverviewCard(

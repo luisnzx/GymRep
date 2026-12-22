@@ -67,6 +67,25 @@ class MuscleContoursTest {
     }
 
     @Test
+    fun transformedSilhouetteFitsCanvasAndIsNonEmpty() {
+        val art = muscleMapArt("male", false) ?: return
+        val (silContours, _) = regionContours(art)
+        val rect = artRect(360f, 420f)
+        val points = silContours.flatten().map { transformPoint(it, rect) }
+        val minX = points.minOf { it.x }; val maxX = points.maxOf { it.x }
+        val minY = points.minOf { it.y }; val maxY = points.maxOf { it.y }
+        assertTrue("silhouette off-canvas left: $minX", minX >= -1f)
+        assertTrue("silhouette off-canvas right: $maxX", maxX <= 361f)
+        assertTrue("silhouette off-canvas top: $minY", minY >= -1f)
+        assertTrue("silhouette off-canvas bottom: $maxY", maxY <= 421f)
+        val w = maxX - minX; val h = maxY - minY
+        assertTrue("silhouette too small: ${w}x$h", w > 100f && h > 150f)
+        silContours.forEach { contour ->
+            assertTrue("contour too small: ${contour.size} pts", contour.size > 3)
+        }
+    }
+
+    @Test
     fun englishStringsForDeltaAndSets() {
         val previous = AppLanguageState.english
         AppLanguageState.english = true

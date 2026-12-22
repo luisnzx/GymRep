@@ -163,13 +163,19 @@ private fun polygonPath(poly: List<Offset>): Path {
  * the same transform the hit-test assumes, so what is drawn is exactly what
  * taps resolve against. Built per size and cached by drawWithCache.
  */
-private fun transformedPath(poly: List<Offset>, rect: ArtRect): Path {
-    if (poly.isEmpty()) return Path()
+/** Art-space point -> canvas point, the exact inverse of the hit-test mapping. */
+internal fun transformPoint(p: Offset, rect: ArtRect): Offset =
+    Offset(p.x * rect.scale + rect.left, p.y * rect.scale + rect.top)
+
+/** Builds one canvas-space Path for a single contour (no bridging, no withTransform). */
+internal fun transformedContourPath(contour: List<Offset>, rect: ArtRect): Path {
     val path = Path()
-    path.moveTo(poly.first().x * rect.scale + rect.left, poly.first().y * rect.scale + rect.top)
-    for (i in 1 until poly.size) {
-        val p = poly[i]
-        path.lineTo(p.x * rect.scale + rect.left, p.y * rect.scale + rect.top)
+    if (contour.isEmpty()) return path
+    val first = transformPoint(contour.first(), rect)
+    path.moveTo(first.x, first.y)
+    for (i in 1 until contour.size) {
+        val p = transformPoint(contour[i], rect)
+        path.lineTo(p.x, p.y)
     }
     path.close()
     return path
@@ -493,28 +499,32 @@ fun MuscleBodyCard(
                     )
                 }
             }
+            // Explicit art->canvas transform (same mapping the hit-test uses),
+            // built per contour so no subpath bridges. No withTransform: that
+            // combination blanked the map in beta.13/beta.15.
+            val rect = artRect(size.width, size.height)
+            val silhouettePaths = bodyRegions.silhouetteContours.map { transformedContourPath(it, rect) }
+            val musclePaths = bodyRegions.muscles.mapValues { (_, art) -> art.contours.map { transformedContourPath(it, rect) } }
             try {
-                withTransform({
-                    scale(canvasRect.scale, canvasRect.scale)
-                    translate(canvasRect.left, canvasRect.top)
-                }) {
-                    // Paths are built once per sex/view in parseRegions with a
-                    // moveTo/lineTo/close per subpath, so lobes never bridge.
-                    drawPath(bodyRegions.silhouette, map.silhouetteFill)
-                    drawPath(bodyRegions.silhouette, map.silhouetteEdge, style = Stroke(width = 1.5f))
-                    bodyRegions.muscles.forEach { (muscle, art) ->
-                        val color = if (mode == MuscleMapMode.RECOVERY) {
-                            recoveryColor(recovery[muscle]?.status, map)
-                        } else {
-                            val volume = snapshot.muscles[muscle]?.volumeKg ?: 0L
-                            map.forLevel(heatLevel(volume, max))
-                        }
-                        drawPath(art.path, color)
-                        drawPath(art.path, map.container, style = Stroke(width = 1f))
+                silhouettePaths.forEach { drawPath(it, map.silhouetteFill) }
+                silhouettePaths.forEach { drawPath(it, map.silhouetteEdge, style = Stroke(width = 1.5f)) }
+                musclePaths.forEach { (muscle, contours) ->
+                    val color = if (mode == MuscleMapMode.RECOVERY) {
+                        recoveryColor(recovery[muscle]?.status, map)
+                    } else {
+                        val volume = snapshot.muscles[muscle]?.volumeKg ?: 0L
+                        map.forLevel(heatLevel(volume, max))
                     }
-                    drawPath(bodyRegions.silhouette, map.silhouetteEdge, style = Stroke(width = 1.5f))
-                    active?.let { muscle ->
-                        bodyRegions.muscles[muscle]?.let { drawPath(it.path, Color.White.copy(alpha = 0.12f), style = Stroke(width = 12f)); drawPath(it.path, Color.White, style = Stroke(width = 2.5f)) }
+                    contours.forEach { contour ->
+                        drawPath(contour, color)
+                        drawPath(contour, map.container, style = Stroke(width = 1f))
+                    }
+                }
+                silhouettePaths.forEach { drawPath(it, map.silhouetteEdge, style = Stroke(width = 1.5f)) }
+                active?.let { muscle ->
+                    musclePaths[muscle]?.forEach { contour ->
+                        drawPath(contour, Color.White.copy(alpha = 0.12f), style = Stroke(width = 12f))
+                        drawPath(contour, Color.White, style = Stroke(width = 2.5f))
                     }
                 }
             } catch (t: Throwable) {

@@ -68,7 +68,7 @@ jobs:
           python-version: '3.12'
 
       - name: Install Semgrep (pinned version)
-        run: python -m pip install --disable-pip-version-check --no-input semgrep==1.95.0 setuptools
+        run: python -m pip install --disable-pip-version-check --no-input semgrep==1.95.0 "setuptools<81"
 
       - name: Scan Kotlin, Java and YAML
         run: |

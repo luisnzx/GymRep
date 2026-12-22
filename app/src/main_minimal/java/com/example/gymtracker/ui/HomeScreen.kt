@@ -89,6 +89,17 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.filled.KeyboardArrowRight
+import androidx.compose.material3.ColorScheme
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.ui.draw.rotate
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -299,14 +310,18 @@ private fun TonalInput(
 private fun localizedPlateSummary(summary: String, english: Boolean): String =
     if (english) summary.replace(" por lado", " per side") else summary
 
+/** Singular/plural for set counts, so "1 series" never renders in Spanish. */
+private fun setsText(count: Int): String =
+    if (count == 1) localized("1 serie") else localized("%s series", count.toString())
+
 @Composable
 private fun PillChip(
     label: String,
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
-) {
-    FilterChip(
+    ) {
+        FilterChip(
         selected = selected,
         onClick = onClick,
         label = { Text(label, maxLines = 1, softWrap = false) },
@@ -827,14 +842,14 @@ private fun HomeTab(
                         Card(modifier = Modifier.weight(1f), shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp)) {
                             Column(Modifier.padding(14.dp)) {
                                 Text(localized("Hoy"), style = androidx.compose.material3.MaterialTheme.typography.bodySmall, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text(localized("%s series", todaySets), style = androidx.compose.material3.MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                                Text(setsText(todaySets), style = androidx.compose.material3.MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                                                                 Text(localized("%s ejercicios", todaySetsList.map { it.machineId }.distinct().size), style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
                             }
                         }
                         Card(modifier = Modifier.weight(1f), shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp)) {
                             Column(Modifier.padding(14.dp)) {
                                 Text(localized("Esta semana"), style = androidx.compose.material3.MaterialTheme.typography.bodySmall, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text(localized("%s series", weekSets), style = androidx.compose.material3.MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                                Text(setsText(weekSets), style = androidx.compose.material3.MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                                 Text("${fmt.format(weekVolume)} kg", style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
                             }
                         }
@@ -1071,41 +1086,85 @@ private fun RoutinesTab(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(localized("Rutinas de la app"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                val colors = MaterialTheme.colorScheme
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { showBuiltIns = !showBuiltIns },
+                    shape = MaterialTheme.shapes.medium,
+                    color = colors.surfaceVariant,
+                    tonalElevation = 0.dp,
+                    border = BorderStroke(1.dp, colors.outlineVariant)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(
+                                localized("Rutinas de la app"),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = colors.onSurface
+                            )
+                            Text(
+                                localized("%s rutinas predeterminadas", presetRoutines.size.toString()),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.onSurfaceVariant
+                            )
+                        }
+                        Surface(
+                            shape = CircleShape,
+                            color = colors.primary
+                        ) {
+                            Text(
+                                text = presetRoutines.size.toString(),
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = colors.onPrimary
+                            )
+                        }
+                        Spacer(Modifier.width(10.dp))
                         Text(
-                            localized("%s rutinas predeterminadas", presetRoutines.size.toString()),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceVariant) {
-                        Text(
-                            presetRoutines.size.toString(),
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            text = if (showBuiltIns) localized("Ocultar") else localized("Mostrar"),
                             style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold
+                            color = colors.primary
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Icon(
+                            imageVector = Icons.Filled.KeyboardArrowDown,
+                            contentDescription = if (showBuiltIns) localized("Ocultar rutinas") else localized("Mostrar rutinas"),
+                            modifier = Modifier
+                                .rotate(if (showBuiltIns) 180f else 0f)
+                                .size(22.dp),
+                            tint = colors.onSurfaceVariant
                         )
                     }
-                    TextButton(onClick = { showBuiltIns = !showBuiltIns }) {
-                        Text(if (showBuiltIns) localized("Ocultar") else localized("Mostrar"))
-                    }
                 }
-                if (hiddenBuiltInRoutines.isNotEmpty()) {
-                    TextButton(onClick = { saveHiddenBuiltInRoutines(RoutineCatalog.restoreAll()) }) {
-                        Text(localized("Restaurar rutinas de la app"))
-                    }
-                }
-                if (showBuiltIns) {
-                    presetRoutines.forEach { routine ->
-                        val builtIn = RoutineCatalog.presets.firstOrNull { it.name == routine.first }
-                        RoutineCard(
-                            routine = routine,
-                            onView = { activeRoutine = routine },
-                            onStart = { sessionRoutine = routine },
-                            onDelete = builtIn?.let { { pendingDeleteBuiltIn = it } }
-                        )
+                AnimatedVisibility(
+                    visible = showBuiltIns,
+                    enter = fadeIn() + expandVertically(expandFrom = Alignment.Top),
+                    exit = fadeOut() + shrinkVertically()
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (hiddenBuiltInRoutines.isNotEmpty()) {
+                            TextButton(onClick = { saveHiddenBuiltInRoutines(RoutineCatalog.restoreAll()) }) {
+                                Text(localized("Restaurar rutinas de la app"))
+                            }
+                        }
+                        presetRoutines.forEach { routine ->
+                            val builtIn = RoutineCatalog.presets.firstOrNull { it.name == routine.first }
+                            RoutineCard(
+                                routine = routine,
+                                onView = { activeRoutine = routine },
+                                onStart = { sessionRoutine = routine },
+                                onDelete = builtIn?.let { { pendingDeleteBuiltIn = it } }
+                            )
+                        }
                     }
                 }
             }
@@ -1770,15 +1829,21 @@ private fun StepsCard(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var healthDays by remember { mutableStateOf<List<DaySteps>>(emptyList()) }
+    val colors = MaterialTheme.colorScheme
+    var weekDays by remember { mutableStateOf<List<DaySteps>>(emptyList()) }
+    var monthDays by remember { mutableStateOf<List<DaySteps>>(emptyList()) }
     var healthState by remember { mutableStateOf<HealthState>(HealthState.Unavailable) }
     var healthLoading by remember { mutableStateOf(false) }
     var healthMessage by remember { mutableStateOf("") }
     var healthAvailability by remember { mutableStateOf(HealthConnectManager.Availability.AVAILABLE) }
     var stepGoal by remember { mutableIntStateOf(8_000) }
+    var showMonth by remember { mutableStateOf(false) }
+    var monthRef by remember { mutableStateOf(StepsMath.currentMonthRef()) }
+    var selectedDay by remember { mutableStateOf<LocalDate?>(null) }
     val consent = (user?.healthConsentAt ?: 0L) > 0L
+    val fmt = remember { NumberFormat.getIntegerInstance(Locale("es", "ES")) }
 
-    fun refresh() {
+    fun loadWeek() {
         scope.launch {
             healthLoading = true
             healthMessage = ""
@@ -1787,13 +1852,14 @@ private fun StepsCard(
                 if (client == null) {
                     healthAvailability = HealthConnectManager.availability(context)
                     healthState = HealthState.Unavailable
+                    weekDays = emptyList()
                 } else {
                     healthAvailability = HealthConnectManager.Availability.AVAILABLE
                     val granted = client.permissionController.getGrantedPermissions()
                     if (HealthConnectManager.stepsPermission !in granted) {
                         healthState = HealthState.NoPermission
                     } else {
-                        healthDays = withTimeout(15_000L) { HealthConnectManager.recentDays(client, 7) }
+                        weekDays = withTimeout(15_000L) { HealthConnectManager.recentDays(client, 7) }
                         healthState = HealthState.Ready
                     }
                 }
@@ -1806,46 +1872,94 @@ private fun StepsCard(
         }
     }
 
+    fun loadMonth(ref: StepsMath.MonthRef) {
+        scope.launch {
+            healthLoading = true
+            healthMessage = ""
+            try {
+                val client = HealthConnectManager.client(context)
+                if (client == null) {
+                    healthAvailability = HealthConnectManager.availability(context)
+                    healthState = HealthState.Unavailable
+                    monthDays = emptyList()
+                } else {
+                    healthAvailability = HealthConnectManager.Availability.AVAILABLE
+                    val granted = client.permissionController.getGrantedPermissions()
+                    if (HealthConnectManager.stepsPermission !in granted) {
+                        healthState = HealthState.NoPermission
+                    } else {
+                        val first = LocalDate.of(ref.year, ref.month, 1)
+                        val last = first.plusDays(first.lengthOfMonth().toLong() - 1)
+                        monthDays = withTimeout(20_000L) { HealthConnectManager.daysInRange(client, first, last) }
+                        healthState = HealthState.Ready
+                    }
+                }
+            } catch (e: Exception) {
+                healthState = HealthState.Error(e.message ?: "No se pudo leer Health Connect")
+                healthMessage = e.message ?: ""
+            } finally {
+                healthLoading = false
+            }
+        }
+    }
+
+    fun showWeek() {
+        showMonth = false
+        selectedDay = null
+        loadWeek()
+    }
+
+    fun showMonth() {
+        showMonth = true
+        selectedDay = null
+        monthRef = StepsMath.currentMonthRef()
+        loadMonth(monthRef)
+    }
+
     val permissionLauncher = rememberLauncherForActivityResult(
-        PermissionController.createRequestPermissionResultContract()
+        ActivityResultContracts.RequestPermission()
     ) { granted ->
-        if (HealthConnectManager.stepsPermission in granted) refresh()
-        else {
+        if (granted) {
+            loadWeek()
+        } else {
             healthState = HealthState.NoPermission
-            healthMessage = localized("Sin permiso de lectura de pasos no se muestran datos.")
         }
     }
 
     LaunchedEffect(user?.healthConsentAt, user?.weightKg) {
-        if (consent) refresh()
-        else {
+        if (consent) {
+            if (showMonth) loadMonth(monthRef) else loadWeek()
+        } else {
             healthState = HealthState.Unavailable
-            healthDays = emptyList()
+            weekDays = emptyList()
+            monthDays = emptyList()
         }
     }
 
-    val fmt = remember { NumberFormat.getIntegerInstance(Locale("es", "ES")) }
-    val week = remember(healthDays, stepGoal) { StepsMath.summarizeWeek(healthDays, stepGoal.toLong()) }
-    val today = healthDays.lastOrNull()
-    val weekSteps = week.weekTotal
-    val fraction = week.progress
+    val week = remember(weekDays, stepGoal) { StepsMath.summarizeWeek(weekDays, stepGoal.toLong()) }
+    val monthSummary = remember(monthDays, stepGoal, monthRef) {
+        StepsMath.summarizeMonth(monthDays, stepGoal.toLong())
+    }
+    val today = week.days.lastOrNull()
+    val selectedDaySteps: DaySteps? = remember(selectedDay, weekDays, monthDays, showMonth, monthRef) {
+        val pinned = selectedDay?.let { d -> (if (showMonth) monthDays else weekDays).firstOrNull { it.date == d } }
+        pinned
+            ?: if (showMonth) monthDays.lastOrNull { it.date.year == monthRef.year && it.date.monthValue == monthRef.month }
+            else weekDays.lastOrNull()
+    }
 
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF000000))
-    ) {
+    Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp)) {
         Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = localized("Pasos de hoy"),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.SemiBold,
-                    color = Color(0xFFF2F2F2),
+                    color = colors.onSurface,
                     modifier = Modifier.weight(1f)
                 )
-                TextButton(onClick = { refresh() }, enabled = !healthLoading) {
-                    Text(localized("Actualizar"), color = Color(0xFFF2F2F2))
+                TextButton(onClick = { if (showMonth) loadMonth(monthRef) else loadWeek() }, enabled = !healthLoading) {
+                    Text(localized("Actualizar"), color = colors.primary)
                 }
             }
 
@@ -1853,20 +1967,20 @@ private fun StepsCard(
                 Text(
                     text = localized("Para leer tus pasos necesitas consentimiento de datos de salud y permiso de Health Connect."),
                     style = MaterialTheme.typography.bodySmall,
-                    color = Color(0xFFA6ABB2)
+                    color = colors.onSurfaceVariant
                 )
                 Button(onClick = onOpenProfile, modifier = Modifier.fillMaxWidth()) {
                     Text(localized("Aceptar en Perfil"))
                 }
             } else when {
                 healthLoading -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.5.dp, color = Color(0xFFD8FF3E))
-                    Text(localized("Leyendo pasos de Health Connect..."), style = MaterialTheme.typography.bodySmall, color = Color(0xFFF2F2F2))
+                    CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.5.dp, color = colors.primary)
+                    Text(localized("Leyendo pasos de Health Connect..."), style = MaterialTheme.typography.bodySmall, color = colors.onSurface)
                 }
 
                 healthState is HealthState.NoPermission -> {
-                    Text(localized("Todavía no has permitido leer tus pasos."), style = MaterialTheme.typography.bodySmall, color = Color(0xFFF2F2F2))
-                    Button(onClick = { permissionLauncher.launch(setOf(HealthConnectManager.stepsPermission)) }, modifier = Modifier.fillMaxWidth()) {
+                    Text(localized("Todavía no has permitido leer tus pasos."), style = MaterialTheme.typography.bodySmall, color = colors.onSurface)
+                    Button(onClick = { permissionLauncher.launch(HealthConnectManager.stepsPermission) }, modifier = Modifier.fillMaxWidth()) {
                         Text(localized("Conectar Health Connect"))
                     }
                 }
@@ -1880,14 +1994,14 @@ private fun StepsCard(
                             else -> localized("Health Connect no está disponible; no se pueden leer pasos.")
                         },
                         style = MaterialTheme.typography.bodySmall,
-                        color = Color(0xFFF2F2F2)
+                        color = colors.onSurface
                     )
-                    TextButton(onClick = { refresh() }) { Text(localized("Reintentar")) }
+                    TextButton(onClick = { if (showMonth) loadMonth(monthRef) else loadWeek() }) { Text(localized("Reintentar")) }
                 }
 
                 healthState is HealthState.Error -> {
-                    Text((healthState as HealthState.Error).message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-                    TextButton(onClick = { refresh() }) { Text(localized("Reintentar")) }
+                    Text((healthState as HealthState.Error).message, style = MaterialTheme.typography.bodySmall, color = colors.error)
+                    TextButton(onClick = { if (showMonth) loadMonth(monthRef) else loadWeek() }) { Text(localized("Reintentar")) }
                 }
 
                 healthState is HealthState.Ready -> {
@@ -1900,66 +2014,124 @@ private fun StepsCard(
                                 text = "${fmt.format(steps)} pasos",
                                 style = MaterialTheme.typography.displaySmall,
                                 fontWeight = FontWeight.Black,
-                                color = Color(0xFFF2F2F2)
+                                color = colors.onSurface
                             )
                             Text(
                                 text = localized("Meta: %s pasos", fmt.format(stepGoal)),
                                 style = MaterialTheme.typography.labelMedium,
-                                color = Color(0xFFA6ABB2)
+                                color = colors.onSurfaceVariant
                             )
                             LinearProgressIndicator(
-                                progress = { fraction.toFloat() },
+                                progress = { week.progress },
                                 modifier = Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(5.dp)),
-                                color = Color(0xFFD8FF3E),
-                                trackColor = Color(0xFF2A2D28)
+                                color = colors.primary,
+                                trackColor = colors.surfaceVariant
                             )
                             Text(
                                 text = localized("%s de la meta · %s restantes", fmt.format(steps), fmt.format((stepGoal - steps).coerceAtLeast(0L))),
                                 style = MaterialTheme.typography.bodySmall,
-                                color = Color(0xFFA6ABB2)
+                                color = colors.onSurfaceVariant
                             )
                         }
                         Spacer(Modifier.width(14.dp))
                         Box(
-                            modifier = Modifier.size(92.dp).clip(CircleShape).background(Color(0xFF171915)),
+                            modifier = Modifier.size(92.dp).clip(CircleShape).background(colors.surfaceVariant),
                             contentAlignment = Alignment.Center
                         ) {
                             CircularProgressIndicator(
-                                progress = { fraction.toFloat() },
+                                progress = { week.progress },
                                 modifier = Modifier.size(74.dp),
                                 strokeWidth = 8.dp,
-                                color = Color(0xFFD8FF3E),
-                                trackColor = Color(0xFF2A2D28)
+                                color = colors.primary,
+                                trackColor = colors.surfaceVariant
                             )
                             Text(
-                                text = "${(fraction * 100).toInt()}%",
+                                text = "${(week.progress * 100).toInt()}%",
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.Bold,
-                                color = Color(0xFFF2F2F2)
+                                color = colors.onSurface
                             )
                         }
                     }
+
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         StepMetric("Distancia", String.format(Locale.US, "%.2f km", distanceKm), modifier = Modifier.weight(1f))
                         StepMetric("kcal", fmt.format(kcal.toLong()), modifier = Modifier.weight(1f))
                     }
-                    Text(localized("Últimos 7 días"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = Color(0xFFF2F2F2))
-                    StepsWeekChart(healthDays)
-                    if (weekSteps == 0L) {
-                        Text(localized("Aún no hay pasos registrados esta semana."), style = MaterialTheme.typography.bodySmall, color = Color(0xFFA6ABB2))
+
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(
+                            selected = !showMonth,
+                            onClick = { showWeek() },
+                            label = { Text(localized("7 días"), style = MaterialTheme.typography.labelSmall) },
+                            modifier = Modifier.weight(1f)
+                        )
+                        FilterChip(
+                            selected = showMonth,
+                            onClick = { showMonth() },
+                            label = { Text(localized("Mes"), style = MaterialTheme.typography.labelSmall) },
+                            modifier = Modifier.weight(1f)
+                        )
                     }
+
+                    if (showMonth) {
+                        MonthHeader(
+                            ref = monthRef,
+                            canGoBack = !StepsMath.isCurrentMonth(monthRef),
+                            canGoForward = false,
+                            onBack = { monthRef = StepsMath.shiftMonth(monthRef, -1); selectedDay = null; loadMonth(monthRef) },
+                            onForward = {}
+                        )
+                        MonthSummary(summary = monthSummary, fmt = fmt)
+                        MonthCalendar(
+                            days = monthDays,
+                            ref = monthRef,
+                            selected = selectedDay,
+                            onSelect = { selectedDay = it },
+                            goal = stepGoal.toLong(),
+                            colors = colors
+                        )
+                        Text(
+                            text = localized("Toca un día del calendario para ver sus pasos, distancia y kcal."),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.onSurfaceVariant
+                        )
+                    } else {
+                        Text(localized("Últimos 7 días"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = colors.onSurface)
+                        StepsWeekChart(
+                            days = weekDays,
+                            goal = stepGoal.toLong(),
+                            selected = selectedDay,
+                            onSelect = { selectedDay = it },
+                            primary = colors.primary,
+                            onSurface = colors.onSurface,
+                            onSurfaceVariant = colors.onSurfaceVariant
+                        )
+                        if (week.weekTotal == 0L) {
+                            Text(localized("Aún no hay pasos registrados esta semana."), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                        }
+                    }
+
+                    DayDetail(
+                        day = selectedDaySteps,
+                        goal = stepGoal.toLong(),
+                        weightKg = user?.weightKg,
+                        fmt = fmt,
+                        colors = colors
+                    )
+
                     Text(
                         text = localized("Los pasos y la caloria de caminata son estimaciones de Health Connect."),
                         style = MaterialTheme.typography.bodySmall,
-                        color = Color(0xFFA6ABB2)
+                        color = colors.onSurfaceVariant
                     )
                 }
 
-                else -> Text(healthMessage.ifBlank { localized("No se pudo leer Health Connect.") }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                else -> Text(healthMessage.ifBlank { localized("No se pudo leer Health Connect.") }, style = MaterialTheme.typography.bodySmall, color = colors.error)
             }
 
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(localized("Meta diaria"), style = MaterialTheme.typography.labelLarge, color = Color(0xFFF2F2F2), modifier = Modifier.weight(1f))
+                Text(localized("Meta diaria"), style = MaterialTheme.typography.labelLarge, color = colors.onSurface, modifier = Modifier.weight(1f))
                 listOf(6_000, 8_000, 10_000).forEach { goal ->
                     PillChip(
                         label = fmt.format(goal),
@@ -1968,6 +2140,160 @@ private fun StepsCard(
                     )
                 }
             }
+        }
+    }
+}
+
+/** Month title with previous/next controls; the next control is disabled on the current month. */
+@Composable
+private fun MonthHeader(
+    ref: StepsMath.MonthRef,
+    canGoBack: Boolean,
+    canGoForward: Boolean,
+    onBack: () -> Unit,
+    onForward: () -> Unit
+) {
+    val colors = MaterialTheme.colorScheme
+    val label = remember(ref.year, ref.month) {
+        java.time.YearMonth.of(ref.year, ref.month).format(java.time.format.DateTimeFormatter.ofPattern("MMMM yyyy", Locale("es", "ES")))
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClick = onBack, enabled = canGoBack) {
+            Icon(Icons.Default.KeyboardArrowLeft, contentDescription = "Mes anterior")
+        }
+        Text(label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = colors.onSurface, modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
+        IconButton(onClick = onForward, enabled = canGoForward) {
+            Icon(Icons.Default.KeyboardArrowRight, contentDescription = "Mes siguiente")
+        }
+    }
+}
+
+@Composable
+private fun MonthSummary(summary: StepsMath.MonthSummary, fmt: java.text.NumberFormat) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        StepMetric("Total del mes", fmt.format(summary.totalSteps), modifier = Modifier.weight(1f))
+        StepMetric("Media diaria", fmt.format(summary.dailyAverage.toLong()), modifier = Modifier.weight(1f))
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        StepMetric(
+            "Mejor día",
+            summary.bestDay?.let { "${fmt.format(it.steps)} · ${it.date.dayOfMonth}" } ?: "—",
+            modifier = Modifier.weight(1f)
+        )
+        StepMetric("Días con meta", "${summary.daysGoalMet}/${summary.daysInMonth}", modifier = Modifier.weight(1f))
+    }
+}
+
+@Composable
+private fun MonthCalendar(
+    days: List<DaySteps>,
+    ref: StepsMath.MonthRef,
+    selected: LocalDate?,
+    onSelect: (LocalDate) -> Unit,
+    goal: Long,
+    colors: ColorScheme
+) {
+    val byDay = remember(days) { days.associate { it.date to it.steps } }
+    val cells = remember(ref.year, ref.month) { StepsMath.calendarCells(ref.year, ref.month) }
+    val fmt = remember { NumberFormat.getIntegerInstance(Locale("es", "ES")) }
+    val weekdays = listOf("L", "M", "X", "J", "V", "S", "D")
+
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(Modifier.fillMaxWidth()) {
+            weekdays.forEach { label ->
+                Text(
+                    label,
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.onSurfaceVariant,
+                    textAlign = TextAlign.Center
+                )
+            }
+        }
+        cells.chunked(7).forEach { row ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                row.forEach { cell ->
+                    val steps = byDay[cell.date] ?: 0L
+                    val isSelected = selected == cell.date
+                    val met = steps >= goal
+                    val background = when {
+                        isSelected -> colors.primary
+                        !cell.inMonth -> Color.Transparent
+                        met -> colors.primary.copy(alpha = 0.18f)
+                        else -> colors.onSurfaceVariant.copy(alpha = 0.10f)
+                    }
+                    val contentColor = when {
+                        isSelected -> colors.onPrimary
+                        !cell.inMonth -> colors.onSurfaceVariant.copy(alpha = 0.45f)
+                        met -> colors.primary
+                        else -> colors.onSurface
+                    }
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(46.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(background)
+                            .clickable { onSelect(cell.date) },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text("${cell.date.dayOfMonth}", style = MaterialTheme.typography.labelSmall, color = contentColor)
+                            if (cell.inMonth) {
+                                Text(
+                                    fmt.format(steps),
+                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+                                    color = contentColor,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DayDetail(
+    day: DaySteps?,
+    goal: Long,
+    weightKg: Double?,
+    fmt: java.text.NumberFormat,
+    colors: ColorScheme
+) {
+    val selected = day ?: return
+    val distanceKm = StepsMath.estimateDistanceKm(selected.steps)
+    val kcal = StepsMath.estimateCalories(selected.steps, weightKg)
+    val fraction = StepsMath.goalProgress(selected.steps, goal)
+    Surface(shape = RoundedCornerShape(16.dp), color = colors.surfaceVariant, tonalElevation = 0.dp) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                text = java.time.format.DateTimeFormatter.ofPattern("d MMMM yyyy", Locale("es", "ES")).format(selected.date),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = colors.onSurface
+            )
+            Text(
+                text = localized("%s pasos · %s de la meta (%s%%)",
+                    fmt.format(selected.steps),
+                    fmt.format((selected.steps.coerceAtMost(goal))),
+                    ((fraction * 100).toInt())),
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.onSurface
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                StepMetric("Distancia", String.format(Locale.US, "%.2f km", distanceKm), modifier = Modifier.weight(1f))
+                StepMetric("kcal", fmt.format(kcal.toLong()), modifier = Modifier.weight(1f))
+            }
+            LinearProgressIndicator(
+                progress = { fraction },
+                modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)),
+                color = colors.primary,
+                trackColor = colors.onSurfaceVariant.copy(alpha = 0.25f)
+            )
         }
     }
 }
@@ -1981,35 +2307,67 @@ private fun StepMetric(
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(14.dp),
-        color = Color(0xFF171915)
+        color = MaterialTheme.colorScheme.surfaceVariant
     ) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(label, style = MaterialTheme.typography.labelSmall, color = Color(0xFFA6ABB2))
-            Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = Color(0xFFF2F2F2))
+            Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
         }
     }
 }
 
 @Composable
-private fun StepsWeekChart(days: List<DaySteps>) {
-    val max = maxOf(8_000L, days.maxOfOrNull { it.steps } ?: 0L)
+private fun StepsWeekChart(
+    days: List<DaySteps>,
+    goal: Long,
+    selected: LocalDate?,
+    onSelect: (LocalDate) -> Unit,
+    primary: Color,
+    onSurface: Color,
+    onSurfaceVariant: Color
+) {
+    val max = maxOf(goal, days.maxOfOrNull { it.steps } ?: 0L)
     val labels = listOf("L", "M", "X", "J", "V", "S", "D")
     val fmt = remember { NumberFormat.getIntegerInstance(Locale("es", "ES")) }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         days.forEach { day ->
             val isToday = day == days.lastOrNull()
+            val isSelected = selected == day.date
+            val met = day.steps >= goal
             val height = ((day.steps.toDouble() / max.toDouble()) * 64).dp.coerceAtLeast(4.dp)
-            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .clickable { onSelect(day.date) },
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
                 Box(Modifier.fillMaxWidth().height(64.dp), contentAlignment = Alignment.BottomCenter) {
                     Box(
-                        Modifier.fillMaxWidth().height(height).background(
-                            if (isToday) Color(0xFFD8FF3E) else Color(0xFF3A3D35),
-                            RoundedCornerShape(3.dp)
-                        )
+                        Modifier
+                            .fillMaxWidth()
+                            .height(height)
+                            .clip(RoundedCornerShape(3.dp))
+                            .background(
+                                when {
+                                    isSelected -> primary
+                                    met -> primary.copy(alpha = 0.65f)
+                                    else -> onSurfaceVariant.copy(alpha = 0.35f)
+                                }
+                            )
                     )
                 }
-                Text(labels[(day.date.dayOfWeek.value - 1).coerceIn(0, 6)], style = MaterialTheme.typography.labelSmall, color = if (isToday) Color(0xFFF2F2F2) else Color(0xFFA6ABB2))
-                Text(fmt.format(day.steps), style = MaterialTheme.typography.labelSmall, color = Color(0xFFA6ABB2), maxLines = 1)
+                Text(
+                    text = if (isToday) "${labels[(day.date.dayOfWeek.value - 1).coerceIn(0, 6)]} · Hoy" else labels[(day.date.dayOfWeek.value - 1).coerceIn(0, 6)],
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (isSelected) onSurface else onSurfaceVariant
+                )
+                Text(
+                    text = fmt.format(day.steps),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (isSelected) onSurface else onSurfaceVariant,
+                    maxLines = 1
+                )
             }
         }
     }
@@ -2131,21 +2489,24 @@ private fun ProgressTab(
     LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(localized("Progreso"), style = androidx.compose.material3.MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-                Text(localized("Volumen total, series y evolución de tus ejercicios."),
-                    style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
-                    color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
+                Text(
+                    localized("Progreso"),
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold
                 )
-                TextButton(onClick = { showRanked = true }) {
-                                    Text(localized("Posiciones"))
-                                }
-                            }
-                        }
-                        item {
-                            StepsCard(user = user, onOpenProfile = onOpenProfile)
-                        }
-                        item {
-                                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    localized("Volumen total, series y evolución de tus ejercicios."),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = { showRanked = true }) { Text(localized("Posiciones")) }
+                }
+            }
+        }
+        item { StepsCard(user = user, onOpenProfile = onOpenProfile) }
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                         MuscleBodyCard(
                                             snapshot = heat,
                                             sex = bodySex,
@@ -2454,7 +2815,9 @@ private fun ProfileTab(
     var message by remember { mutableStateOf("") }
     var syncing by remember { mutableStateOf(false) }
         var syncMessage by remember { mutableStateOf<String?>(null) }
-        var syncError by remember { mutableStateOf<String?>(null) }
+        // Surface a failure from a previous (automatic or manual) sync: the
+        // manager persists it in prefs and the card never read it before.
+        var syncError by remember { mutableStateOf(syncManager.lastError()) }
         var lastSync by remember { mutableStateOf(syncManager.lastSyncMillis()) }
         var dirty by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -2494,24 +2857,31 @@ private fun ProfileTab(
                 }
             )
             syncing = false
-            if (result.ok && result.value != null) {
-                val synced = result.value
-                syncMessage = "Sincronización completada (${synced.pulledSets} series nuevas, ${synced.pushedSets} enviadas)."
-                lastSync = syncManager.lastSyncMillis()
-                val fresh = database.userDao().getUserById(userId)
-                if (fresh != null) {
-                    user = fresh
-                    name = fresh.name
-                    weight = fresh.weightKg?.toString() ?: ""
-                    height = fresh.heightCm?.toString() ?: ""
-                    age = fresh.age?.toString() ?: ""
-                    sex = fresh.sex ?: ""
-                    activity = fresh.activityLevel ?: ""
-                    goal = fresh.fitnessGoal ?: goal
-                    dirty = false
+            val synced = result.value
+            when {
+                synced?.skipped == true -> {
+                    // Nothing was written: never report success or stamp the time.
+                    syncError = localized("No hay sesión de Firebase, así que la sincronización se omitió y nada se subió. Inicia sesión con Google e inténtalo de nuevo.")
                 }
-            } else {
-                syncError = result.error
+                synced != null && synced.ok -> {
+                    syncMessage = "Sincronización completada (${synced.pulledSets} series nuevas, ${synced.pushedSets} enviadas)."
+                    lastSync = syncManager.lastSyncMillis()
+                    val fresh = database.userDao().getUserById(userId)
+                    if (fresh != null) {
+                        user = fresh
+                        name = fresh.name
+                        weight = fresh.weightKg?.toString() ?: ""
+                        height = fresh.heightCm?.toString() ?: ""
+                        age = fresh.age?.toString() ?: ""
+                        sex = fresh.sex ?: ""
+                        activity = fresh.activityLevel ?: ""
+                        goal = fresh.fitnessGoal ?: goal
+                        dirty = false
+                    }
+                }
+                else -> {
+                    syncError = synced?.error ?: result.error ?: localized("No se pudo sincronizar.")
+                }
             }
         }
     }
@@ -2685,8 +3055,15 @@ private fun ProfileTab(
             saving = true
             try {
                 val dir = File(context.filesDir, "avatars").apply { mkdirs() }
-                val file = File(dir, "avatar_appicon.webp")
-                val drawable = ContextCompat.getDrawable(context, R.drawable.obsidian_angel)
+                // Versioned name: a fixed path would keep serving the previous
+                // bitmap from Coil's disk cache after the icon is replaced.
+                val version = runCatching {
+                    context.packageManager.getPackageInfo(context.packageName, 0).versionCode
+                }.getOrDefault(1)
+                val file = File(dir, "avatar_appicon_v$version.webp")
+                // Drop the legacy cached avatar so a stale angel can never show up.
+                runCatching { File(dir, "avatar_appicon.webp").delete() }
+                val drawable = ContextCompat.getDrawable(context, R.drawable.app_icon_avatar)
                     ?: error("No se pudo leer el icono")
                 val avatarWidth = drawable.intrinsicWidth.takeIf { it > 0 } ?: 512
                 val avatarHeight = drawable.intrinsicHeight.takeIf { it > 0 } ?: 512

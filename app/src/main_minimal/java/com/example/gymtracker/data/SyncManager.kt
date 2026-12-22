@@ -9,6 +9,7 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.FieldValue
+import android.util.Log
 import com.google.firebase.firestore.SetOptions
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.TimeoutCancellationException
@@ -29,6 +30,34 @@ import java.util.UUID
  * - Profile fields are last-write-wins based on a server-side updatedAt
  *   timestamp. Edits made locally are not overwritten while the profile is dirty.
  */
+/**
+ * Human readable error that always carries the Firestore error code and the
+ * original message, so a failure can be diagnosed from the UI or logcat.
+ */
+/**
+ * Human readable error that always carries the Firestore error code and the
+ * original message, so a failure can be diagnosed from the UI or logcat.
+ *
+ * Pure function (no Android/Firebase state) so it can be unit tested.
+ */
+internal fun describeSyncError(code: String, message: String?): String {
+    val detail = message?.takeIf { it.isNotBlank() }?.take(160) ?: "sin detalle"
+    return when (code) {
+        "PERMISSION_DENIED" ->
+            "Error de permisos en Firestore (PERMISSION_DENIED): las reglas de seguridad rechazaron la escritura. Revisa que firestore.rules esté desplegado y que el perfil coincida con la autenticación. ($detail)"
+        "UNAVAILABLE" ->
+            "Sin conexión con Firestore (UNAVAILABLE). Revisa tu internet e inténtalo otra vez. ($detail)"
+        "UNAUTHENTICATED" ->
+            "La sesión de Firebase expiró o no es válida (UNAUTHENTICATED). Cierra sesión y vuelve a iniciarla. ($detail)"
+        "FAILED_PRECONDITION" ->
+            "Firestore rechazó la operación por un estado previo (FAILED_PRECONDITION). ($detail)"
+        "INVALID_ARGUMENT" ->
+            "Firestore rechazó los datos del documento (INVALID_ARGUMENT). ($detail)"
+        else ->
+            "Error de Firestore ($code): $detail"
+    }
+}
+
 class SyncManager(
     private val database: GymTrackerDatabase,
     private val prefs: SharedPreferences
@@ -39,6 +68,7 @@ class SyncManager(
     private val userDao = database.userDao()
 
     companion object {
+        private val TAG = "SyncManager"
         private const val KEY_LAST_PULL = "sync_last_pull"
         private const val KEY_LAST_PUSH = "sync_last_push"
         private const val KEY_LAST_OK = "sync_last_ok"
@@ -46,21 +76,23 @@ class SyncManager(
         private const val KEY_PROFILE_AT = "sync_profile_at"
         private const val KEY_PROFILE_DIRTY = "sync_profile_dirty"
         private const val FULL_SYNC_MS = 30L * 24 * 60 * 60 * 1000
-                private const val OVERLAP_MS = 24L * 60 * 60 * 1000
-                private const val BATCH_SIZE = 400
-                private const val OPERATION_TIMEOUT_MS = 20_000L
+        private const val OVERLAP_MS = 24L * 60 * 60 * 1000
+        private const val BATCH_SIZE = 400
+        private const val OPERATION_TIMEOUT_MS = 20_000L
     }
 
     data class Result(
-            val skipped: Boolean = false,
-            val pulledSets: Int = 0,
-            val pushedSets: Int = 0,
-            val profileUpdated: Boolean = false,
-            val error: String? = null,
-            val warning: String? = null
-        ) {
-            val ok: Boolean get() = error == null
-        }
+        val skipped: Boolean = false,
+        val pulledSets: Int = 0,
+        val pushedSets: Int = 0,
+        val profileUpdated: Boolean = false,
+        val error: String? = null,
+        val warning: String? = null
+    ) {
+        // A skipped sync is NOT a success: there was no Firebase session, so
+        // nothing was written and no timestamp may be stamped.
+        val ok: Boolean get() = !skipped && error == null
+    }
 
     fun isAvailable(): Boolean = FirebaseAuth.getInstance().currentUser != null
 
@@ -357,7 +389,18 @@ class SyncManager(
         }
         data["updatedAt"] = System.currentTimeMillis()
 
-        db.collection("users").document(uid).set(data, SetOptions.merge()).await()
+        try {
+            db.collection("users").document(uid).set(data, SetOptions.merge()).await()
+        } catch (e: FirebaseFirestoreException) {
+            if (e.code != FirebaseFirestoreException.Code.PERMISSION_DENIED) throw e
+            // A document left over from an older build can carry keys outside
+            // the current rules allowlist; merge-then-validate would reject
+            // every later update with PERMISSION_DENIED. The payload contains
+            // exactly the allowlisted fields, so one full replace is safe and
+            // idempotent, and the original error is still reported if it fails.
+            Log.w(TAG, "Profile merge rejected (PERMISSION_DENIED); retrying as replace", e)
+            db.collection("users").document(uid).set(data).await()
+        }
         prefs.edit()
             .putLong(KEY_PROFILE_AT, System.currentTimeMillis())
             .putBoolean(KEY_PROFILE_DIRTY, false)
@@ -431,14 +474,11 @@ class SyncManager(
 
     private fun errorText(e: Exception): String {
         return when (e) {
-            is FirebaseFirestoreException -> when (e.code) {
-                FirebaseFirestoreException.Code.PERMISSION_DENIED ->
-                    "Permiso denegado en Firestore. Activa Firestore en Firebase y despliega las reglas de seguridad."
-                FirebaseFirestoreException.Code.UNAVAILABLE ->
-                    "Sin conexión con Firestore. Revisa tu internet e inténtalo otra vez."
-                else -> "Error de Firestore (${e.code}): ${e.message?.takeIf { it.length < 140 } ?: "sin detalle"}"
+            is FirebaseFirestoreException -> describeSyncError(e.code.name, e.message)
+            else -> {
+                val message = e.message?.takeIf { it.length < 160 } ?: "No se pudo sincronizar."
+                "Error de sincronización (${e.javaClass.simpleName}): $message"
             }
-            else -> e.message?.takeIf { it.length < 160 } ?: "No se pudo sincronizar."
         }
     }
 }

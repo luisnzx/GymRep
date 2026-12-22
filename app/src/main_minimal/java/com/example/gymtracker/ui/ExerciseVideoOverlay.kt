@@ -3,9 +3,6 @@ package com.example.gymtracker.ui
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.webkit.WebView
-import android.webkit.WebSettings
-import android.webkit.WebViewClient
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -37,6 +34,15 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.style.TextAlign
+import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -159,57 +165,74 @@ private fun ExerciseVideoPlayer(url: String) {
     val context = LocalContext.current
     val configuration = LocalConfiguration.current
     val videoHeight = with(configuration) { (screenHeightDp * 0.30f).coerceAtLeast(200f).dp }
-    val webView = remember { WebView(context) }
-    val html = """\
-<!DOCTYPE html>
-<html>
-<head>
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<style>
-  html, body { margin:0; padding:0; width:100%; height:100%; display:flex; align-items:center; justify-content:center; background:#000000; overflow:hidden; }
-  img { max-width:100%; max-height:100%; width:auto; height:auto; object-fit:contain; display:block; margin:auto; }
-</style>
-</head>
-<body>
-<img src="$url" alt="animacion">
-</body>
-</html>
-""".trimIndent()
-    DisposableEffect(url) {
-            val settings = webView.settings
-            settings.javaScriptEnabled = false
-            settings.allowFileAccess = false
-            settings.allowContentAccess = false
-            settings.allowFileAccessFromFileURLs = false
-            settings.allowUniversalAccessFromFileURLs = false
-            settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
-            settings.mediaPlaybackRequiresUserGesture = false
-            webView.webViewClient = WebViewClient()
-
-            // Only https GIFs are loaded; http or untrusted schemes are dropped
-            // instead of being fetched.
-            val safeUrl = url.trim()
-            if (safeUrl.startsWith("https://")) {
-                webView.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null)
-            }
-
-            onDispose {
-                runCatching { webView.stopLoading() }
-                webView.destroy()
-            }
-        }
+    var hasError by remember(url) { mutableStateOf(false) }
+    var isLoading by remember(url) { mutableStateOf(true) }
+    // Only https URLs from the bundled catalog are ever requested; anything else
+    // falls through to the visible error state instead of an empty black box.
+    val safeUrl = url.trim()
+    val canLoad = safeUrl.startsWith("https://")
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        AndroidView(
-            factory = { webView },
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(videoHeight)
                 .clip(RoundedCornerShape(16.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant)
-        )
+                .background(MaterialTheme.colorScheme.surfaceVariant),
+            contentAlignment = Alignment.Center
+        ) {
+            if (canLoad && !hasError) {
+                AsyncImage(
+                    model = ImageRequest.Builder(context)
+                        .data(safeUrl)
+                        .crossfade(false)
+                        .build(),
+                    contentDescription = localized("Animación del ejercicio"),
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Fit,
+                    onLoading = { isLoading = true; hasError = false },
+                    onSuccess = { isLoading = false },
+                    onError = { isLoading = false; hasError = true }
+                )
+            } else {
+                hasError = true
+            }
+
+            if (isLoading && !hasError) {
+                CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+            }
+
+            if (hasError) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = localized("No se pudo cargar la animación."),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.error,
+                        textAlign = TextAlign.Center
+                    )
+                    Text(
+                        text = localized("Comprueba tu conexión y reintenta. También puedes abrir el vídeo en el navegador."),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilledTonalButton(onClick = { hasError = false; isLoading = true }) {
+                            Text(localized("Reintentar"))
+                        }
+                        TextButton(onClick = { openUrl(context, safeUrl) }, enabled = canLoad) {
+                            Text(localized("Abrir en navegador"))
+                        }
+                    }
+                }
+            }
+        }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilledTonalButton(onClick = { webView.reload() }) {
+            FilledTonalButton(onClick = { hasError = false; isLoading = true }) {
                 Text(localized("Repetir animación"))
             }
             Text(

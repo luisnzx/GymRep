@@ -58,12 +58,40 @@ object HealthConnectManager {
     }
 
     /**
-     * Very rough walking cost: ~0.5 kcal per kg per km, with a 0.75 m step.
-     * This is an estimate for display, not a measured energy expenditure.
-     */
-    fun walkingCalories(steps: Long, weightKg: Double?): Double {
-        val weight = weightKg ?: 70.0
-        val distanceKm = steps * 0.75 / 1000.0
-        return 0.5 * weight * distanceKm
+         * Reads one aggregate value per day for every day in [start, end] (both
+         * inclusive, local dates). Uses the same per-day aggregate as [recentDays]
+         * so behaviour and units cannot drift between the 7-day and the month views.
+         * Days in the future or more than a year back are clamped.
+         */
+        suspend fun daysInRange(client: HealthConnectClient, start: LocalDate, end: LocalDate): List<DaySteps> {
+            val zone = ZoneId.systemDefault()
+            val first = maxOf(start, LocalDate.now(zone).minusYears(1))
+            val last = minOf(end, LocalDate.now(zone))
+            if (last.isBefore(first)) return emptyList()
+            val result = ArrayList<DaySteps>(last.lengthOfMonth())
+            var day = first
+            while (!day.isAfter(last)) {
+                val dayStart = day.atStartOfDay(zone).toInstant()
+                val dayEnd = day.plusDays(1).atStartOfDay(zone).toInstant()
+                val response = client.aggregate(
+                    AggregateRequest(
+                        metrics = setOf(StepsRecord.COUNT_TOTAL),
+                        timeRangeFilter = TimeRangeFilter.between(dayStart, dayEnd)
+                    )
+                )
+                result += DaySteps(day, response[StepsRecord.COUNT_TOTAL] ?: 0L)
+                day = day.plusDays(1)
+            }
+            return result
+        }
+
+        /**
+         * Very rough walking cost: ~0.5 kcal per kg per km, with a 0.75 m step.
+         * This is an estimate for display, not a measured energy expenditure.
+         */
+        fun walkingCalories(steps: Long, weightKg: Double?): Double {
+            val weight = weightKg ?: 70.0
+            val distanceKm = steps * 0.75 / 1000.0
+            return 0.5 * weight * distanceKm
+        }
     }
-}

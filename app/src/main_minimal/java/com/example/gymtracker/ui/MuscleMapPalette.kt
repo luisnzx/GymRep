@@ -41,10 +41,15 @@ internal object MuscleMapPalette {
     const val MIN_BASE_LUMINANCE_DELTA = 0.03
 
     fun dark(): MuscleMapToneSet = MuscleMapToneSet(
-        container = Color(0xFF0E100D),
-        silhouetteFill = Color(0xFF34392F),
-        silhouetteEdge = Color(0xFF8A9080),
-        untrained = Color(0xFF3B4038),
+        // These are deliberately lifted above pure black: with no data (or in
+        // recovery mode with no records) every muscle falls back to
+        // [untrained], and a near-black base on a near-black container reads as
+        // a solid black slab. Luminance: container ~0.008, silhouette ~0.086,
+        // untrained ~0.115.
+        container = Color(0xFF151813),
+        silhouetteFill = Color(0xFF4E5447),
+        silhouetteEdge = Color(0xFF9AA08C),
+        untrained = Color(0xFF5E6557),
         low = Color(0xFF2F6FB5),
         medium = Color(0xFF4C9A5A),
         high = Color(0xFFC08A2E),

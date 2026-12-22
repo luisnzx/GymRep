@@ -93,6 +93,8 @@ data class WorkoutSetEntity(
         val setType: String = SetType.NORMAL.tag, // NORMAL | WARMUP | DROP | FAILURE (primary/legacy)
         val setTypesCsv: String = "", // Per-set tags parallel to repsPerSetCsv, e.g. "NORMAL,WARMUP,NORMAL"
         val note: String = "", // Short per-exercise note, local only
+        val rpe: Int? = null, // Optional RPE 6-10 (beta.25, null = not logged)
+        val rir: Int? = null, // Optional RIR 0-4 (beta.25, null = not logged)
     
     // Ranking data
     val isPersonalRecord: Boolean = false,

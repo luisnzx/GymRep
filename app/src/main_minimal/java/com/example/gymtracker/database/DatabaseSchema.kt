@@ -16,7 +16,7 @@ import com.example.gymtracker.entities.*
  */
 @Database(
     entities = [UserEntity::class, MachineEntity::class, WorkoutSetEntity::class, UsageLogEntity::class, BodyMeasurementEntity::class],
-        version = 10,
+        version = 11,
     exportSchema = true
 )
 @TypeConverters(StringListConverters::class)
@@ -85,6 +85,14 @@ abstract class GymTrackerDatabase : RoomDatabase() {
                     }
                 }
 
+                private val MIGRATION_10_11 = object : Migration(10, 11) {
+                    override fun migrate(db: SupportSQLiteDatabase) {
+                        // Additive optional RPE/RIR; existing rows stay NULL and all history is preserved.
+                        db.execSQL("ALTER TABLE workout_sets ADD COLUMN rpe INTEGER")
+                        db.execSQL("ALTER TABLE workout_sets ADD COLUMN rir INTEGER")
+                    }
+                }
+
                 private val MIGRATION_9_10 = object : Migration(9, 10) {
                     override fun migrate(db: SupportSQLiteDatabase) {
                         // Additive only: new table, existing workout history untouched.
@@ -125,7 +133,7 @@ abstract class GymTrackerDatabase : RoomDatabase() {
                         )
                             .addMigrations(
                                 MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5,
-                                MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10
+                                MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11
                             )
                             .build()
                             .also { INSTANCE = it }

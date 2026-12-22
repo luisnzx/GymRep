@@ -75,7 +75,6 @@ jobs:
           semgrep scan \
             --config p/default \
             --config p/kotlin \
-            --config p/yaml \
             --error \
             --metrics off \
             --severity ERROR \

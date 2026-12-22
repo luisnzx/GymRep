@@ -2440,12 +2440,12 @@ private fun ProgressTab(
                             )
                         }
                 }
-                val now = System.currentTimeMillis()
-                val previousSets = remember(allSets, bodyWindow, now) {
-                    allSets.filter { it.date < now - bodyWindow * 86_400_000L }
+                val previousSets = remember(allSets, bodyWindow) {
+                    val cutoff = System.currentTimeMillis() - bodyWindow * 86_400_000L
+                    allSets.filter { it.date < cutoff }
                 }
-                val previousHeat = remember(previousSets, machinesById, bodyWindow, now) {
-                    runCatching { muscleSnapshot(previousSets, machinesById, bodyWindow, now) }
+                val previousHeat = remember(previousSets, machinesById, bodyWindow) {
+                    runCatching { muscleSnapshot(previousSets, machinesById, bodyWindow, System.currentTimeMillis()) }
                         .getOrElse {
                             HeatSnapshot(
                                 windowDays = bodyWindow,
@@ -2457,8 +2457,8 @@ private fun ProgressTab(
                         }
                 }
                 val period = remember(heat, previousHeat) { comparePeriod(heat, previousHeat) }
-                val recovery = remember(allSets, machinesById, now) {
-                    recoverySnapshot(allSets, machinesById, now)
+                val recovery = remember(allSets, machinesById) {
+                    recoverySnapshot(allSets, machinesById, System.currentTimeMillis())
                 }
                 var mapMode by remember { mutableStateOf(MuscleMapMode.VOLUME) }
                 var detailMachineId by remember { mutableStateOf<Long?>(null) }

@@ -225,6 +225,8 @@ internal val EnglishStrings: Map<String, String> = mapOf(
   "Pectoral completo" to "Full chest",
   "Pega el código de rango de un amigo o la invitación del grupo." to "Paste a friend's rank code or group invite.",
   "Perfil" to "Profile",
+  "Hombre" to "Man",
+  "Mujer" to "Woman",
   "Permitir leer pasos" to "Allow reading steps",
   "Peso corporal kg" to "Body weight kg",
   "Peso kg" to "Weight kg",

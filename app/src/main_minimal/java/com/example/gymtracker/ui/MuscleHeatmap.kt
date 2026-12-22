@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -316,69 +317,69 @@ fun MuscleBodyCard(
                     )
                 }
             }
+        }
 
-            Canvas(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(330.dp)
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(map.container)
-                    .pointerInput(sex, back, regions) {
-                        detectTapGestures { offset ->
-                            val bodyRegions = regions ?: return@detectTapGestures
-                            val rect = artRect(size.width.toFloat(), size.height.toFloat())
-                            val point = rect.toArt(offset.x, offset.y)
-                            val hit = bodyRegions.muscles.entries.firstOrNull { pathContains(it.value.polygon, point) }?.key
-                            if (hit != null) currentOnSelect(hit)
-                        }
+        Canvas(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(100f / 178f)
+                .clip(RoundedCornerShape(20.dp))
+                .background(map.container)
+                .pointerInput(sex, back, regions) {
+                    detectTapGestures { offset ->
+                        val bodyRegions = regions ?: return@detectTapGestures
+                        val rect = artRect(size.width.toFloat(), size.height.toFloat())
+                        val point = rect.toArt(offset.x, offset.y)
+                        val hit = bodyRegions.muscles.entries.firstOrNull { pathContains(it.value.polygon, point) }?.key
+                        if (hit != null) currentOnSelect(hit)
                     }
-                    .semantics {
-                        contentDescription = localized(
-                            "Mapa muscular %s, vista %s. Toca un músculo para ver sus series y volumen.",
-                            if (mapSex == "female") localized("femenino") else localized("masculino"),
-                            if (back) localized("posterior") else localized("frontal")
-                        )
+                }
+                .semantics {
+                    contentDescription = localized(
+                        "Mapa muscular %s, vista %s. Toca un músculo para ver sus series y volumen.",
+                        if (mapSex == "female") localized("femenino") else localized("masculino"),
+                        if (back) localized("posterior") else localized("frontal")
+                    )
+                }
+        ) {
+            val bodyRegions = regions ?: return@Canvas
+            if (size.width <= 0f || size.height <= 0f) return@Canvas
+            val active = selected
+
+            // One rect, shared by drawing and hit-testing. artRect() scales
+            // from the available space, so the body always fits and can never
+            // be pushed off-screen by an odd measurement.
+            val canvasRect = artRect(size.width, size.height)
+            if (canvasRect.scale <= 0f) return@Canvas
+            withTransform({
+                scale(canvasRect.scale, canvasRect.scale)
+                translate(canvasRect.left, canvasRect.top)
+            }) {
+                // Base body first: always opaque, so zero data (or the first
+                // frames) still shows a readable graphite figure, never a
+                // black slab on a black container.
+                drawPath(bodyRegions.silhouette, map.silhouetteFill)
+                drawPath(bodyRegions.silhouette, map.silhouetteEdge, style = Stroke(width = 1.5f))
+
+                bodyRegions.muscles.forEach { (muscle, art) ->
+                    val recoveryEntry = recovery[muscle]
+                    val color = if (mode == MuscleMapMode.RECOVERY) {
+                        recoveryColor(recoveryEntry?.status, map)
+                    } else {
+                        val volume = snapshot.muscles[muscle]?.volumeKg ?: 0L
+                        map.forLevel(heatLevel(volume, max))
                     }
-            ) {
-                val bodyRegions = regions ?: return@Canvas
-                if (size.width <= 0f || size.height <= 0f) return@Canvas
-                val active = selected
+                    drawPath(art.path, color)
+                    drawPath(art.path, map.container, style = Stroke(width = 1f))
+                }
 
-                // One rect, shared by drawing and hit-testing. artRect() scales
-                // from the available space, so the body always fits and can never
-                // be pushed off-screen by an odd measurement.
-                val canvasRect = artRect(size.width, size.height)
-                if (canvasRect.scale <= 0f) return@Canvas
-                withTransform({
-                    scale(canvasRect.scale, canvasRect.scale)
-                    translate(canvasRect.left, canvasRect.top)
-                }) {
-                    // Base body first: always opaque, so zero data (or the first
-                    // frames) still shows a readable graphite figure, never a
-                    // black slab on a black container.
-                    drawPath(bodyRegions.silhouette, map.silhouetteFill)
-                    drawPath(bodyRegions.silhouette, map.silhouetteEdge, style = Stroke(width = 1.5f))
+                // Re-assert the outline after the muscles so seams cannot hide it.
+                drawPath(bodyRegions.silhouette, map.silhouetteEdge, style = Stroke(width = 1.5f))
 
-                    bodyRegions.muscles.forEach { (muscle, art) ->
-                        val recoveryEntry = recovery[muscle]
-                        val color = if (mode == MuscleMapMode.RECOVERY) {
-                            recoveryColor(recoveryEntry?.status, map)
-                        } else {
-                            val volume = snapshot.muscles[muscle]?.volumeKg ?: 0L
-                            map.forLevel(heatLevel(volume, max))
-                        }
-                        drawPath(art.path, color)
-                        drawPath(art.path, map.container, style = Stroke(width = 1f))
-                    }
-
-                    // Re-assert the outline after the muscles so seams cannot hide it.
-                    drawPath(bodyRegions.silhouette, map.silhouetteEdge, style = Stroke(width = 1.5f))
-
-                    active?.let { muscle ->
-                        bodyRegions.muscles[muscle]?.let { art ->
-                            drawPath(art.path, Color.White.copy(alpha = 0.12f), style = Stroke(width = 12f))
-                            drawPath(art.path, Color.White, style = Stroke(width = 2.5f))
-                        }
+                active?.let { muscle ->
+                    bodyRegions.muscles[muscle]?.let { art ->
+                        drawPath(art.path, Color.White.copy(alpha = 0.12f), style = Stroke(width = 12f))
+                        drawPath(art.path, Color.White, style = Stroke(width = 2.5f))
                     }
                 }
             }
@@ -462,7 +463,7 @@ private fun SexFilter(
     modifier: Modifier = Modifier
 ) {
     Row(modifier = modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        listOf("male" to "Hombre", "female" to "Mujer").forEach { (value, label) ->
+        listOf("male" to localized("Hombre"), "female" to localized("Mujer")).forEach { (value, label) ->
             FilterChip(
                 selected = selected == value,
                 onClick = { onSelect(value) },

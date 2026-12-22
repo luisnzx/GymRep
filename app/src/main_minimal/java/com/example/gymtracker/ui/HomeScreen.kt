@@ -89,6 +89,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -149,8 +150,10 @@ import com.example.gymtracker.voice.ParsedSet
 import com.example.gymtracker.voice.VoiceLogDialog
 import com.example.gymtracker.database.GymTrackerDatabase
 import com.example.gymtracker.entities.MachineEntity
+import com.example.gymtracker.entities.SetType
 import com.example.gymtracker.entities.UserEntity
 import com.example.gymtracker.entities.WorkoutSetEntity
+import com.example.gymtracker.entities.isWarmup
 import com.example.gymtracker.entities.totalReps
 import com.example.gymtracker.entities.parseRepsPerSet
 import com.example.gymtracker.entities.volumeKg
@@ -1894,6 +1897,7 @@ private fun StepsCard(
     val colors = MaterialTheme.colorScheme
     val consent = (user?.healthConsentAt ?: 0L) > 0L
     val fmt = remember { NumberFormat.getIntegerInstance(Locale("es", "ES")) }
+    val locale = if (LocalAppLanguage.current == AppLanguage.ENGLISH) Locale.ENGLISH else Locale("es", "ES")
 
     fun loadWeek() {
         scope.launch {
@@ -2067,13 +2071,13 @@ private fun StepsCard(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(
-                                text = "${fmt.format(steps)} pasos",
+                                text = "${LocaleNumbers.steps(locale, steps)} pasos",
                                 style = MaterialTheme.typography.displaySmall,
                                 fontWeight = FontWeight.Black,
                                 color = colors.onSurface
                             )
                             Text(
-                                text = localized("Meta: %s pasos", fmt.format(store.stepGoal)),
+                                text = localized("Meta: %s pasos", LocaleNumbers.steps(locale, store.stepGoal.toLong())),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = colors.onSurfaceVariant
                             )
@@ -2084,7 +2088,7 @@ private fun StepsCard(
                                 trackColor = colors.surfaceVariant
                             )
                             Text(
-                                text = localized("%s de la meta · %s restantes", fmt.format(steps), fmt.format((store.stepGoal - steps).coerceAtLeast(0L))),
+                                text = localized("%s de la meta · %s restantes", LocaleNumbers.steps(locale, steps), LocaleNumbers.steps(locale, (store.stepGoal - steps).coerceAtLeast(0L))),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colors.onSurfaceVariant
                             )
@@ -2111,8 +2115,8 @@ private fun StepsCard(
                     }
 
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        StepMetric("Distancia", String.format(Locale.US, "%.2f km", distanceKm), modifier = Modifier.weight(1f))
-                        StepMetric("kcal", fmt.format(kcal.toLong()), modifier = Modifier.weight(1f))
+                        StepMetric("Distancia", LocaleNumbers.distanceKm(locale, distanceKm), modifier = Modifier.weight(1f))
+                        StepMetric("kcal", LocaleNumbers.kcal(locale, kcal.toLong()), modifier = Modifier.weight(1f))
                     }
 
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -2324,6 +2328,7 @@ private fun DayDetail(
     val distanceKm = StepsMath.estimateDistanceKm(selected.steps)
     val kcal = StepsMath.estimateCalories(selected.steps, weightKg)
     val fraction = StepsMath.goalProgress(selected.steps, goal)
+    val locale = if (LocalAppLanguage.current == AppLanguage.ENGLISH) Locale.ENGLISH else Locale("es", "ES")
     Surface(shape = RoundedCornerShape(16.dp), color = colors.surfaceVariant, tonalElevation = 0.dp) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
@@ -2334,15 +2339,15 @@ private fun DayDetail(
             )
             Text(
                 text = localized("%s pasos · %s de la meta (%s%%)",
-                    fmt.format(selected.steps),
-                    fmt.format((selected.steps.coerceAtMost(goal))),
+                    LocaleNumbers.steps(locale, selected.steps),
+                    LocaleNumbers.steps(locale, selected.steps.coerceAtMost(goal)),
                     ((fraction * 100).toInt())),
                 style = MaterialTheme.typography.bodyMedium,
                 color = colors.onSurface
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                StepMetric("Distancia", String.format(Locale.US, "%.2f km", distanceKm), modifier = Modifier.weight(1f))
-                StepMetric("kcal", fmt.format(kcal.toLong()), modifier = Modifier.weight(1f))
+                StepMetric("Distancia", LocaleNumbers.distanceKm(locale, distanceKm), modifier = Modifier.weight(1f))
+                StepMetric("kcal", LocaleNumbers.kcal(locale, kcal.toLong()), modifier = Modifier.weight(1f))
             }
             LinearProgressIndicator(
                 progress = { fraction },
@@ -2858,6 +2863,7 @@ private fun ProfileTab(
     onLayoutChange: (LayoutConfig) -> Unit = { }
     ) {
     var showDesign by remember { mutableStateOf(false) }
+    var showRankedPrompts by remember(prefs) { mutableStateOf(prefs.getBoolean("ranked_prompts_enabled", true)) }
     var layoutConfig by remember { mutableStateOf(LayoutConfig.load(prefs)) }
     val language = LocalAppLanguage.current
     var showDeleteDialog by remember { mutableStateOf(false) }
@@ -3404,6 +3410,32 @@ private fun ProfileTab(
             }
         }
 
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Row(
+                    modifier = Modifier.padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(localized("Ranked / escuadras"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        Text(localized("Mostrar avisos de grupo en la sesión de registro."),
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Switch(
+                        checked = showRankedPrompts,
+                        onCheckedChange = { checked ->
+                            showRankedPrompts = checked
+                            prefs.edit().putBoolean("ranked_prompts_enabled", checked).apply()
+                        }
+                    )
+                }
+            }
+        }
+
         if (!consentActive && (hasHealthData || weight.isNotBlank() || height.isNotBlank() || age.isNotBlank())) {
             item {
                 Card(
@@ -3710,10 +3742,6 @@ private fun ProfileTab(
                             else -> Text(healthMessage.ifBlank { localized("No se pudo leer Health Connect.") }, style = MaterialTheme.typography.bodySmall)
                         }
                     }
-                    Text(localized("Peso, altura, edad, sexo y actividad son datos de salud. Se guardan con tu consentimiento y puedes retirarlo cuando quieras."),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
                 }
             }
         }
@@ -4119,6 +4147,8 @@ private fun SeriesSlotsGrid(
     enabled: Boolean,
     onRepsChange: (List<String>) -> Unit,
     weightKg: Int = 0,
+    setTypes: List<SetType> = emptyList(),
+    onSetTypeChange: ((Int, SetType) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
@@ -4140,11 +4170,16 @@ private fun SeriesSlotsGrid(
                 ) {
                     row.forEachIndexed { colIndex, value ->
                         val index = rowIndex * perRow + colIndex
+                        val slotType = setTypes.getOrNull(index) ?: SetType.NORMAL
                         SeriesSlot(
                             index = index,
                             value = value,
                             weightKg = weightKg,
                             enabled = enabled,
+                            setType = slotType,
+                            onSetTypeClick = onSetTypeChange?.let { callback ->
+                                { callback(index, slotType) }
+                            },
                             onValueChange = { newValue ->
                                 onRepsChange(reps.mapIndexed { i, existing -> if (i == index) newValue else existing })
                             },
@@ -4163,6 +4198,8 @@ private fun SeriesSlot(
     value: String,
     weightKg: Int,
     enabled: Boolean,
+    setType: SetType = SetType.NORMAL,
+    onSetTypeClick: (() -> Unit)? = null,
     onValueChange: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -4171,21 +4208,24 @@ private fun SeriesSlot(
     val shape = RoundedCornerShape(com.example.gymtracker.ui.LocalLayoutConfig.current.cardRadius.value.dp)
     val backgroundColor = if (focused) scheme.primaryContainer else scheme.surfaceContainerHighest
 
-    Column(
+    Box(
         modifier = modifier
             .height(100.dp)
             .clip(shape)
             .background(color = backgroundColor, shape = shape),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
     ) {
-        Text(
-            text = localized("Serie %s", index + 1),
-            style = MaterialTheme.typography.labelSmall,
-            color = if (focused) scheme.onPrimaryContainer else scheme.onSurfaceVariant
-        )
-        Spacer(Modifier.height(2.dp))
-        BasicTextField(
+        Column(
+            modifier = Modifier.fillMaxSize(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Text(
+                text = localized("Serie %s", index + 1),
+                style = MaterialTheme.typography.labelSmall,
+                color = if (focused) scheme.onPrimaryContainer else scheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(2.dp))
+            BasicTextField(
                     value = value,
                     onValueChange = onValueChange,
                     singleLine = true,
@@ -4204,12 +4244,32 @@ private fun SeriesSlot(
                         .padding(start = 12.dp, top = 0.dp, end = 12.dp, bottom = 4.dp)
                         .onFocusChanged { focus -> focused = focus.isFocused }
                 )
-        if (weightKg > 0) {
-            Text(
-                text = "$weightKg kg × $value",
-                style = MaterialTheme.typography.labelSmall,
-                color = scheme.onSurfaceVariant
-            )
+            if (weightKg > 0) {
+                Text(
+                    text = "$weightKg kg × $value",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = scheme.onSurfaceVariant
+                )
+            }
+        }
+        // Set-type badge: blank for normal, W/D/F otherwise. Tapping cycles the type.
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(4.dp)
+                .size(24.dp)
+                .clip(RoundedCornerShape(6.dp))
+                .clickable(enabled = enabled, onClick = { onSetTypeClick?.invoke() }),
+            contentAlignment = Alignment.Center
+        ) {
+            if (setType != SetType.NORMAL) {
+                Text(
+                    text = setType.badge,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = if (enabled) scheme.primary else scheme.onSurfaceVariant
+                )
+            }
         }
     }
 }
@@ -4340,6 +4400,7 @@ private fun RoutineSessionDialog(
         return if (count > repsPerSet.size) repsPerSet + List(count - repsPerSet.size) { "10" }
                else repsPerSet.take(count)
     }
+
 
     val enteredWeight = weight.toIntOrNull() ?: 0
     val enteredSets = seriesCount.coerceAtLeast(1)
@@ -4768,6 +4829,7 @@ private fun WorkoutDialog(
     ) {
         val context = LocalContext.current
         val prefs = remember { context.getSharedPreferences("gym_tracker", Context.MODE_PRIVATE) }
+        val restSeconds = remember { prefs.getInt("rest_seconds", 90) }
         val weekStart = remember { getWeekStartMillis() }
         val groups = remember(prefs) { readRankGroups(prefs) }
         val selectedGroupId = prefs.getString("ranked_selected_group", null)
@@ -4845,11 +4907,46 @@ private fun WorkoutDialog(
                else repsPerSet.take(count)
     }
 
+    var setTypes by remember { mutableStateOf(List(3) { SetType.NORMAL }) }
+    var exerciseNote by remember { mutableStateOf("") }
+
+    fun currentSetTypes(): List<SetType> {
+        val count = seriesCount.coerceAtLeast(1)
+        return if (setTypes.size >= count) setTypes.take(count)
+        else setTypes + List(count - setTypes.size) { SetType.NORMAL }
+    }
+
+    fun applyPrevious(source: WorkoutSetEntity) {
+        val reps = parseRepsPerSet(source.repsPerSetCsv).ifEmpty { listOf(source.reps ?: 10) }
+        val count = source.setsCompleted.coerceIn(1, 20)
+        seriesCount = count
+        repsPerSet = (reps.map { it.toString() } + List(count) { "10" }).take(count)
+        weight = source.weightKg.toString()
+        exerciseNote = source.note
+        setTypes = List(count) { SetType.NORMAL }
+    }
+
     val enteredWeight = weight.toIntOrNull() ?: 0
     val enteredSets = seriesCount.coerceAtLeast(1)
     val currentReps = currentRepsList()
+    val activeSetTypes = currentSetTypes()
     val validReps = enteredSets >= 1 && currentReps.all { it.toIntOrNull()?.let { v -> v > 0 } ?: false }
     val validEntry = enteredWeight >= 0 && enteredSets >= 1 && validReps
+    val previousSets = remember(baseSets, machine.id) {
+        baseSets.filter { it.machineId == machine.id && it.date < System.currentTimeMillis() - 60_000 }
+            .filterNot { it.isWarmup() }
+            .sortedByDescending { it.date }
+            .take(3)
+    }
+    val previousForReference = previousSets.firstOrNull()
+    val previousLabel = previousForReference?.let { source ->
+        val bestReps = parseRepsPerSet(source.repsPerSetCsv).maxOrNull() ?: source.reps ?: 0
+        localized("Prev: %s kg × %s", source.weightKg, bestReps)
+    } ?: ""
+    val previousSuggestion = previousForReference?.let { source ->
+        val bestReps = parseRepsPerSet(source.repsPerSetCsv).maxOrNull() ?: source.reps ?: 0
+        TrainingMath.suggestNextWeight(source.weightKg, bestReps)
+    }
     val previewEntry = if (validEntry) {
         WorkoutSetEntity(
             userId = userId,
@@ -4858,6 +4955,9 @@ private fun WorkoutDialog(
             reps = currentReps.first().toIntOrNull() ?: 0,
             setsCompleted = enteredSets,
             repsPerSetCsv = currentReps.joinToString(","),
+            setType = activeSetTypes.firstOrNull()?.tag ?: SetType.NORMAL.tag,
+            setTypesCsv = activeSetTypes.joinToString(",") { it.tag },
+            note = exerciseNote,
             date = System.currentTimeMillis()
         )
     } else null
@@ -4903,6 +5003,36 @@ private fun WorkoutDialog(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    val thumbResId = remember(machine.iconName) {
+                        machine.iconName.toIntOrNull()?.takeIf { id ->
+                            runCatching { context.getDrawable(id) }.isSuccess
+                        }
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(8.dp))
+                            .clickable(onClick = { onPlayVideo(machine.name) }),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (thumbResId != null) {
+                            Image(
+                                painter = painterResource(thumbResId),
+                                contentDescription = null,
+                                modifier = Modifier.fillMaxSize(),
+                                contentScale = ContentScale.Crop
+                            )
+                        } else {
+                            Icon(
+                                Icons.Filled.FitnessCenter,
+                                contentDescription = localized("Guía del ejercicio"),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
+                    }
+                    Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
                         Text(
                             text = localized(machine.name),
@@ -4970,7 +5100,38 @@ private fun WorkoutDialog(
                 SeriesSlotsGrid(
                     reps = currentRepsList(),
                     enabled = savedEntry == null,
-                    onRepsChange = { newList -> repsPerSet = newList }
+                    onRepsChange = { newList -> repsPerSet = newList },
+                    setTypes = currentSetTypes(),
+                    onSetTypeChange = { index, type ->
+                        val updated = currentSetTypes().toMutableList()
+                        updated[index] = type
+                        setTypes = updated
+                    }
+                )
+
+                if (previousSets.isNotEmpty()) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            text = previousLabel,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f)
+                        )
+                        previousSuggestion?.let { suggestion ->
+                            TextButton(onClick = { weight = (enteredWeight + suggestion).toString() }) {
+                                Text(localized("+%s kg", suggestion))
+                            }
+                        }
+                        TextButton(onClick = { previousForReference?.let(::applyPrevious) }) {
+                            Text(localized("Usar anterior"))
+                        }
+                    }
+                }
+                TonalInput(
+                    value = exerciseNote,
+                    onValueChange = { exerciseNote = it },
+                    label = localized("Nota del ejercicio"),
+                    modifier = Modifier.fillMaxWidth()
                 )
 
                 Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
@@ -5079,6 +5240,7 @@ private fun WorkoutDialog(
                                     database.workoutSetDao().insertWorkoutSet(entry)
                                     savedEntry = entry
                                     saving = false
+                                    RestTimerService.start(context, restSeconds)
                                 }
                                 scope.launch { syncManager.pushPendingSets(userId) }
                             }

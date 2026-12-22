@@ -35,6 +35,8 @@ class RestTimerService : Service() {
         private const val NOTIF_ID = 1001
         private const val ACTION_START = "com.example.gymtracker.action.START_REST"
         private const val ACTION_STOP = "com.example.gymtracker.action.STOP_REST"
+        private const val ACTION_ADD = "com.example.gymtracker.action.ADD_REST"
+        private const val ACTION_SUB = "com.example.gymtracker.action.SUB_REST"
         private const val EXTRA_SECONDS = "seconds"
 
         private val _remaining = MutableStateFlow<Int?>(null)
@@ -60,7 +62,11 @@ class RestTimerService : Service() {
             stopTimer()
             return START_NOT_STICKY
         }
-        val seconds = intent?.getIntExtra(EXTRA_SECONDS, 90) ?: 90
+        val seconds = when (intent?.action) {
+            ACTION_ADD -> ((endAt - System.currentTimeMillis()) / 1000L + 15).toInt().coerceAtLeast(1)
+            ACTION_SUB -> ((endAt - System.currentTimeMillis()) / 1000L - 15).toInt().coerceAtLeast(1)
+            else -> intent?.getIntExtra(EXTRA_SECONDS, 90) ?: 90
+        }
         startTimer(seconds)
         return START_NOT_STICKY
     }
@@ -116,6 +122,14 @@ class RestTimerService : Service() {
         stopSelf()
     }
 
+        fun pendingAction(action: String): PendingIntent =
+        PendingIntent.getService(
+            this,
+            action.hashCode() and 0x7fffffff,
+            Intent(this, RestTimerService::class.java).setAction(action),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
     private fun buildNotification(secondsLeft: Int): Notification {
         val openApp = PendingIntent.getActivity(
             this, 0,
@@ -134,6 +148,8 @@ class RestTimerService : Service() {
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setContentIntent(openApp)
+            .addAction(0, "+15 s", pendingAction(ACTION_ADD))
+            .addAction(0, "-15 s", pendingAction(ACTION_SUB))
             .addAction(0, "Omitir", skip)
             .build()
     }

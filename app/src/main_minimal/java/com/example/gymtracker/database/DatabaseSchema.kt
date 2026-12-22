@@ -16,7 +16,7 @@ import com.example.gymtracker.entities.*
  */
 @Database(
     entities = [UserEntity::class, MachineEntity::class, WorkoutSetEntity::class, UsageLogEntity::class],
-    version = 8,
+    version = 9,
     exportSchema = true
 )
 @TypeConverters(StringListConverters::class)
@@ -78,23 +78,35 @@ abstract class GymTrackerDatabase : RoomDatabase() {
         }
 
         private val MIGRATION_7_8 = object : Migration(7, 8) {
-            override fun migrate(db: SupportSQLiteDatabase) {
-                db.execSQL("ALTER TABLE users ADD COLUMN firebaseUid TEXT")
-            }
-        }
+                    override fun migrate(db: SupportSQLiteDatabase) {
+                        db.execSQL("ALTER TABLE users ADD COLUMN firebaseUid TEXT")
+                    }
+                }
 
-        fun getDatabase(context: Context): GymTrackerDatabase {
-            return INSTANCE ?: synchronized(this) {
-                Room.databaseBuilder(
-                    context.applicationContext,
-                    GymTrackerDatabase::class.java,
-                    "gymtracker_db"
-                )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
-                    .build()
-                    .also { INSTANCE = it }
-            }
-        }
+                private val MIGRATION_8_9 = object : Migration(8, 9) {
+                    override fun migrate(db: SupportSQLiteDatabase) {
+                        // setType/note default for every existing row; old documents still load.
+                        db.execSQL("ALTER TABLE workout_sets ADD COLUMN setType TEXT NOT NULL DEFAULT 'NORMAL'")
+                                        db.execSQL("ALTER TABLE workout_sets ADD COLUMN setTypesCsv TEXT NOT NULL DEFAULT ''")
+                                        db.execSQL("ALTER TABLE workout_sets ADD COLUMN note TEXT NOT NULL DEFAULT ''")
+                    }
+                }
+
+                fun getDatabase(context: Context): GymTrackerDatabase {
+                    return INSTANCE ?: synchronized(this) {
+                        Room.databaseBuilder(
+                            context.applicationContext,
+                            GymTrackerDatabase::class.java,
+                            "gymtracker_db"
+                        )
+                            .addMigrations(
+                                MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5,
+                                MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9
+                            )
+                            .build()
+                            .also { INSTANCE = it }
+                    }
+                }
     }
 }
 

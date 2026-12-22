@@ -2,6 +2,7 @@ package com.example.gymtracker.ui
 
 import com.example.gymtracker.entities.MachineEntity
 import com.example.gymtracker.entities.WorkoutSetEntity
+import com.example.gymtracker.entities.isWarmup
 import com.example.gymtracker.entities.parseRepsPerSet
 import com.example.gymtracker.entities.totalReps
 import com.example.gymtracker.entities.volumeKg
@@ -70,6 +71,7 @@ fun exerciseDetail(
 ): ExerciseDetail {
     val machineSets = sets
         .filter { it.machineId == machineId && it.date <= now }
+        .filterNot { it.isWarmup() } // warm-ups never set a best or a 1RM
         .sortedBy { it.date }
 
     val byDay = machineSets.groupBy { it.date / DAY_MS }

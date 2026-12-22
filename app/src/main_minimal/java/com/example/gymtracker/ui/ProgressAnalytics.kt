@@ -17,6 +17,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.example.gymtracker.entities.WorkoutSetEntity
+import com.example.gymtracker.entities.isWarmup
 import com.example.gymtracker.entities.volumeKg
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -75,11 +76,12 @@ fun exerciseProgress(sets: List<WorkoutSetEntity>): List<ProgressPoint> {
     return sets
         .groupBy { it.date / DAY_MS }
         .map { (day, daySets) ->
+            val working = daySets.filterNot { it.isWarmup() }
             ProgressPoint(
                 date = day * DAY_MS,
-                bestWeightKg = daySets.maxOfOrNull { it.weightKg } ?: 0,
+                bestWeightKg = working.maxOfOrNull { it.weightKg } ?: 0,
                 volumeKg = daySets.sumOf { it.volumeKg() },
-                bestE1rmKg = daySets.maxOfOrNull { e1rmKg(it.weightKg, it.reps ?: 1) } ?: 0.0
+                bestE1rmKg = working.maxOfOrNull { e1rmKg(it.weightKg, it.reps ?: 1) } ?: 0.0
             )
         }
         .sortedBy { it.date }

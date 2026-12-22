@@ -62,6 +62,18 @@ data class MachineEntity(
 )
 
 // ==================== WORKOUT SET ENTITY ====================
+enum class SetType(val tag: String, val badge: String) {
+    NORMAL("NORMAL", ""),
+    WARMUP("WARMUP", "W"),
+    DROP("DROP", "D"),
+    FAILURE("FAILURE", "F");
+
+    companion object {
+        fun fromTag(tag: String?): SetType = entries.firstOrNull { it.name == tag } ?: NORMAL
+        val cycle: List<SetType> get() = entries
+    }
+}
+
 @Entity(tableName = "workout_sets")
 data class WorkoutSetEntity(
     @PrimaryKey(autoGenerate = true)
@@ -75,6 +87,11 @@ data class WorkoutSetEntity(
     val reps: Int? = null, // For reps-based machines (pull-ups)
     val setsCompleted: Int = 1,
     val date: Long, // Unix timestamp
+
+    // Logging metadata (nullable/defaulted so pre-beta.22 documents load cleanly)
+        val setType: String = SetType.NORMAL.tag, // NORMAL | WARMUP | DROP | FAILURE (primary/legacy)
+        val setTypesCsv: String = "", // Per-set tags parallel to repsPerSetCsv, e.g. "NORMAL,WARMUP,NORMAL"
+        val note: String = "", // Short per-exercise note, local only
     
     // Ranking data
     val isPersonalRecord: Boolean = false,
@@ -98,7 +115,35 @@ fun WorkoutSetEntity.totalReps(): Int {
     }
 }
 
-fun WorkoutSetEntity.volumeKg(): Long = weightKg.toLong() * totalReps()
+fun WorkoutSetEntity.volumeKg(): Long {
+    val perSet = parseRepsPerSet(repsPerSetCsv)
+    if (perSet.isEmpty()) {
+        val fallbackReps = reps ?: 1
+        return if (isWarmup()) 0L else weightKg.toLong() * (fallbackReps * setsCompleted)
+    }
+    return perSet.mapIndexed { index, repsValue ->
+        val type = setTypes().getOrNull(index) ?: effectiveSetType()
+        if (type == SetType.WARMUP) 0L else weightKg.toLong() * repsValue
+    }.sum()
+}
+
+fun WorkoutSetEntity.effectiveSetType(): SetType = SetType.fromTag(setType)
+
+/** Per-set types, aligned with repsPerSetCsv; falls back to [effectiveSetType]. */
+fun WorkoutSetEntity.setTypes(): List<SetType> {
+    val reps = parseRepsPerSet(repsPerSetCsv)
+    val tags = setTypesCsv.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+    if (reps.isEmpty()) return listOf(effectiveSetType())
+    return reps.indices.map { index ->
+        tags.getOrNull(index)?.let { SetType.fromTag(it) } ?: effectiveSetType()
+    }
+}
+
+/** Warm-ups are displayed with their W tag but never count toward volume or 1RM. */
+fun WorkoutSetEntity.isWarmup(): Boolean = effectiveSetType() == SetType.WARMUP
+
+/** Volume that counts toward training totals: warm-up sets excluded per set. */
+fun WorkoutSetEntity.countedVolumeKg(): Long = volumeKg()
 
 // ==================== USAGE LOG ENTITY ====================
 @Entity(tableName = "usage_logs")

@@ -604,7 +604,7 @@ private fun RoutineCard(
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TonalButton(onClick = onView, modifier = Modifier.weight(1f)) {
+            Button(onClick = onView, modifier = Modifier.weight(1f), shape = buttonShape) {
                 Text(localized("Ver rutina"))
             }
             Button(onClick = onStart, modifier = Modifier.weight(1f), shape = buttonShape) {
@@ -3644,6 +3644,7 @@ private fun ProfileTab(
                     Button(
                         onClick = { requestSave() },
                         enabled = user != null && !saving,
+                        shape = RoundedCornerShape(LocalLayoutConfig.current.buttonRadius),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
@@ -5228,8 +5229,9 @@ private fun WorkoutDialog(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilledTonalButton(onClick = onClose, modifier = Modifier.weight(1f)) { Text(localized("Cancelar")) }
+                    FilledTonalButton(onClick = onClose, modifier = Modifier.weight(1f), shape = RoundedCornerShape(LocalLayoutConfig.current.buttonRadius)) { Text(localized("Cancelar")) }
                     Button(
+                        shape = RoundedCornerShape(LocalLayoutConfig.current.buttonRadius),
                         onClick = {
                             if (savedEntry != null) {
                                 onClose()

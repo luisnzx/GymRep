@@ -43,8 +43,8 @@ android {
         applicationId = "com.luisnzx.gymtracker"
         minSdk = 26
         targetSdk = 36
-        versionCode = 63
-        versionName = "3.11.0-beta.20"
+        versionCode = 64
+        versionName = "3.11.0-beta.21"
 
         buildConfigField("String", "DEFAULT_WEB_CLIENT_ID", "\"$defaultWebClientID\"")
 

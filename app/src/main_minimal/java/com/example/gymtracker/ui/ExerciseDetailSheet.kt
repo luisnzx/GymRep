@@ -7,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -29,12 +30,14 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.Surface
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -75,9 +78,11 @@ fun ExerciseDetailSheet(
         modifier = Modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
+            .clipToBounds()
             .padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
+        Surface(color = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(detail.name ?: localized("Ejercicio"), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black)
@@ -89,6 +94,7 @@ fun ExerciseDetailSheet(
                 )
             }
             IconButton(onClick = onClose) { Icon(Icons.Default.Close, contentDescription = localized("Cerrar")) }
+        }
         }
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -122,14 +128,6 @@ fun ExerciseDetailSheet(
             emptyText = localized("Sin datos todavía."),
             onPoint = { selectedIndex = it }
         )
-        selected?.let {
-            ChartTooltip(
-                date = it.date,
-                primary = formatKg(it.bestE1rmKg),
-                secondary = localized("%s kg × %s reps · %s".format(it.bestWeightKg, it.bestReps, formatKg(it.volumeKg)))
-            )
-        }
-
         Text(localized("Volumen por sesión"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         TrendChart(
             points = detail.points,
@@ -138,12 +136,22 @@ fun ExerciseDetailSheet(
             emptyText = localized("Sin volumen todavía."),
             onPoint = { selectedIndex = it }
         )
-        selected?.let {
-            ChartTooltip(
-                date = it.date,
-                primary = formatKg(it.volumeKg),
-                secondary = localized("%s series · mejor serie %s kg × %s".format(it.sets, it.bestWeightKg, it.bestReps))
-            )
+        selected?.let { point ->
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(formatDate(point.date), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        localized("1RM: %s · Volumen: %s", formatKg(point.bestE1rmKg), formatKg(point.volumeKg)),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        localized("%s kg × %s reps · %s series", point.bestWeightKg, point.bestReps, point.sets),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
         }
 
         detail.bestSet?.let { best ->
@@ -200,8 +208,7 @@ private fun TrendChart(
     if (points.isNotEmpty() && (tapped < 0 || tapped >= points.size)) tapped = 0
     val selected = points.getOrNull(tapped)
 
-    Box {
-        Canvas(
+    Canvas(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(210.dp)
@@ -225,8 +232,8 @@ private fun TrendChart(
                         }
                     }
                 }
-                .semantics { contentDescription = "Gráfico de evolución" }
-        ) {
+                .semantics { contentDescription = localized("Gráfico de evolución") }
+    ) {
             if (points.isEmpty()) return@Canvas
             val left = 16f
             val right = size.width - 12f
@@ -272,14 +279,6 @@ private fun TrendChart(
                 drawCircle(if (isSelected) Color.White else color, radius = if (isSelected) 6f else 3.5f, center = Offset(x(point.date), y(value(point))))
             }
         }
-        selected?.let {
-            ChartTooltip(
-                date = it.date,
-                primary = formatKg(it.bestE1rmKg),
-                secondary = localized("%s kg × %s reps · %s".format(it.bestWeightKg, it.bestReps, formatKg(it.volumeKg)))
-            )
-        }
-    }
 }
 
 private fun bestReps(set: WorkoutSetEntity): Int =

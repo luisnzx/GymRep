@@ -112,6 +112,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -811,15 +812,29 @@ private fun HomeTab(
                         ) { quickRoutine = quickStartRoutine }
                     }
                 }
+                if (config.isEnabled(HomeSection.TODAY_SESSION)) {
+                    item {
+                        val machineById = machines.associateBy { it.id }
+                        val previewMachines = todaySetsList.map { machineById[it.machineId]?.name ?: localized(it.machineId.toString()) }.distinct().take(3)
+                        val preview = previewMachines.ifEmpty { quickStartRoutine.second.map { localized(it) } }.joinToString(" · ")
+                        PrimaryWorkoutCard(
+                            title = localized(quickStartRoutine.first),
+                            meta = "~%s min · 9 series".format(plan.sessionMinutes),
+                            preview = preview,
+                            onStart = { quickRoutine = quickStartRoutine },
+                            onDetails = onOpenProgress
+                        )
+                    }
+                }
                 if (config.isEnabled(HomeSection.STATS_ROW)) {
                     item {
-                        StatsTilesRow(
-                            todayTitle = localized("Hoy"),
-                            todaySeries = todaySets,
-                            todayExercises = todaySetsList.map { it.machineId }.distinct().size,
-                            weekTitle = localized("Esta semana"),
-                            weekSeries = weekSets,
-                            weekVolume = fmt.format(weekVolume)
+                        MetricStripRow(
+                            setOne = localized("Series hoy"),
+                            setTwo = localized("Volumen semana"),
+                            setThree = localized("Ejercicios hoy"),
+                            valueOne = todaySets.toString(),
+                            valueTwo = fmt.format(weekVolume),
+                            valueThree = todaySetsList.map { it.machineId }.distinct().size.toString()
                         )
                     }
                 }
@@ -828,7 +843,7 @@ private fun HomeTab(
                         FlatDataRow(
                             title = localized("Tu plan"),
                             meta = localized("%s días · %s min", plan.daysPerWeek, plan.sessionMinutes),
-                            sub = localized("%s · %s · %s", goalLabel(plan.goal), experienceLabel(plan.experience), suggestedSplit(plan.daysPerWeek)),
+                            sub = localized("%s · %s · %s", goalLabel(plan.goal), experienceLabel(plan.experience), localized(suggestedSplit(plan.daysPerWeek))),
                             onClick = onEditPlan
                         )
                     }
@@ -1775,98 +1790,182 @@ private fun RankedTab(
     }
 }
 
+private class StepsStore {
+    var weekDays by mutableStateOf<List<DaySteps>>(emptyList())
+    var monthDays by mutableStateOf<List<DaySteps>>(emptyList())
+    var healthState by mutableStateOf<HealthState>(HealthState.Unavailable)
+    var healthLoading by mutableStateOf(false)
+    var healthMessage by mutableStateOf("")
+    var healthAvailability by mutableStateOf(HealthConnectManager.Availability.AVAILABLE)
+    var stepGoal by mutableIntStateOf(8_000)
+    var showMonth by mutableStateOf(false)
+    var monthRef by mutableStateOf(StepsMath.currentMonthRef())
+    var selectedDay by mutableStateOf<LocalDate?>(null)
+    var hasLoaded by mutableStateOf(false)
+    var loadedConsentAt by mutableLongStateOf(0L)
+}
+
+
+@Composable
+private fun PrimaryWorkoutCard(
+    title: String,
+    meta: String,
+    preview: String?,
+    onStart: () -> Unit,
+    onDetails: () -> Unit
+) {
+    val layout = LocalLayoutConfig.current
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        color = scheme.surfaceVariant.copy(alpha = 0.45f),
+        shape = RoundedCornerShape(layout.cardRadius),
+        tonalElevation = 0.dp,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = scheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (!preview.isNullOrBlank()) {
+                Text(preview, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, maxLines = 2)
+            }
+            Text(meta, style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant)
+            Button(
+                onClick = onStart,
+                shape = RoundedCornerShape(layout.buttonRadius),
+                colors = ButtonDefaults.buttonColors(containerColor = scheme.primary),
+                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp)
+            ) {
+                Text(localized("Empezar"), fontWeight = FontWeight.SemiBold)
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = onDetails) { Text(localized("Ver detalles")) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MetricStripRow(
+    setOne: String,
+    setTwo: String,
+    setThree: String,
+    valueOne: String,
+    valueTwo: String,
+    valueThree: String
+) {
+    val layout = LocalLayoutConfig.current
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        color = scheme.surfaceVariant.copy(alpha = 0.30f),
+        shape = RoundedCornerShape(layout.cardRadius),
+        tonalElevation = 0.dp,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(vertical = 14.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            metricCell(valueOne, setOne)
+            Spacer(Modifier.width(1.dp).height(34.dp).background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)))
+            metricCell(valueTwo, setTwo)
+            Spacer(Modifier.width(1.dp).height(34.dp).background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)))
+            metricCell(valueThree, setThree)
+        }
+    }
+}
+
+@Composable
+private fun metricCell(value: String, label: String) {
+    val scheme = MaterialTheme.colorScheme
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(value, style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum"), fontWeight = FontWeight.Bold, color = scheme.onSurface)
+        Text(label, style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
+    }
+}
+
 @Composable
 private fun StepsCard(
     user: UserEntity?,
-    onOpenProfile: () -> Unit
+    onOpenProfile: () -> Unit,
+    store: StepsStore
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val colors = MaterialTheme.colorScheme
-    var weekDays by remember { mutableStateOf<List<DaySteps>>(emptyList()) }
-    var monthDays by remember { mutableStateOf<List<DaySteps>>(emptyList()) }
-    var healthState by remember { mutableStateOf<HealthState>(HealthState.Unavailable) }
-    var healthLoading by remember { mutableStateOf(false) }
-    var healthMessage by remember { mutableStateOf("") }
-    var healthAvailability by remember { mutableStateOf(HealthConnectManager.Availability.AVAILABLE) }
-    var stepGoal by remember { mutableIntStateOf(8_000) }
-    var showMonth by remember { mutableStateOf(false) }
-    var monthRef by remember { mutableStateOf(StepsMath.currentMonthRef()) }
-    var selectedDay by remember { mutableStateOf<LocalDate?>(null) }
     val consent = (user?.healthConsentAt ?: 0L) > 0L
     val fmt = remember { NumberFormat.getIntegerInstance(Locale("es", "ES")) }
 
     fun loadWeek() {
         scope.launch {
-            healthLoading = true
-            healthMessage = ""
+            store.healthLoading = true
+            store.healthMessage = ""
             try {
                 val client = HealthConnectManager.client(context)
                 if (client == null) {
-                    healthAvailability = HealthConnectManager.availability(context)
-                    healthState = HealthState.Unavailable
-                    weekDays = emptyList()
+                    store.healthAvailability = HealthConnectManager.availability(context)
+                    store.healthState = HealthState.Unavailable
+                    store.weekDays = emptyList()
                 } else {
-                    healthAvailability = HealthConnectManager.Availability.AVAILABLE
+                    store.healthAvailability = HealthConnectManager.Availability.AVAILABLE
                     val granted = client.permissionController.getGrantedPermissions()
                     if (HealthConnectManager.stepsPermission !in granted) {
-                        healthState = HealthState.NoPermission
+                        store.healthState = HealthState.NoPermission
                     } else {
-                        weekDays = withTimeout(15_000L) { HealthConnectManager.recentDays(client, 7) }
-                        healthState = HealthState.Ready
+                        store.weekDays = withTimeout(15_000L) { HealthConnectManager.recentDays(client, 7) }
+                        store.healthState = HealthState.Ready
                     }
                 }
             } catch (e: Exception) {
-                healthState = HealthState.Error(e.message ?: "No se pudo leer Health Connect")
-                healthMessage = e.message ?: ""
+                store.healthState = HealthState.Error(e.message ?: "No se pudo leer Health Connect")
+                store.healthMessage = e.message ?: ""
             } finally {
-                healthLoading = false
+                store.healthLoading = false
             }
         }
     }
 
     fun loadMonth(ref: StepsMath.MonthRef) {
         scope.launch {
-            healthLoading = true
-            healthMessage = ""
+            store.healthLoading = true
+            store.healthMessage = ""
             try {
                 val client = HealthConnectManager.client(context)
                 if (client == null) {
-                    healthAvailability = HealthConnectManager.availability(context)
-                    healthState = HealthState.Unavailable
-                    monthDays = emptyList()
+                    store.healthAvailability = HealthConnectManager.availability(context)
+                    store.healthState = HealthState.Unavailable
+                    store.monthDays = emptyList()
                 } else {
-                    healthAvailability = HealthConnectManager.Availability.AVAILABLE
+                    store.healthAvailability = HealthConnectManager.Availability.AVAILABLE
                     val granted = client.permissionController.getGrantedPermissions()
                     if (HealthConnectManager.stepsPermission !in granted) {
-                        healthState = HealthState.NoPermission
+                        store.healthState = HealthState.NoPermission
                     } else {
                         val first = LocalDate.of(ref.year, ref.month, 1)
                         val last = first.plusDays(first.lengthOfMonth().toLong() - 1)
-                        monthDays = withTimeout(20_000L) { HealthConnectManager.daysInRange(client, first, last) }
-                        healthState = HealthState.Ready
+                        store.monthDays = withTimeout(20_000L) { HealthConnectManager.daysInRange(client, first, last) }
+                        store.healthState = HealthState.Ready
                     }
                 }
             } catch (e: Exception) {
-                healthState = HealthState.Error(e.message ?: "No se pudo leer Health Connect")
-                healthMessage = e.message ?: ""
+                store.healthState = HealthState.Error(e.message ?: "No se pudo leer Health Connect")
+                store.healthMessage = e.message ?: ""
             } finally {
-                healthLoading = false
+                store.healthLoading = false
             }
         }
     }
 
     fun showWeek() {
-        showMonth = false
-        selectedDay = null
+        store.showMonth = false
+        store.selectedDay = null
         loadWeek()
     }
 
     fun showMonth() {
-        showMonth = true
-        selectedDay = null
-        monthRef = StepsMath.currentMonthRef()
-        loadMonth(monthRef)
+        store.showMonth = true
+        store.selectedDay = null
+        store.monthRef = StepsMath.currentMonthRef()
+        loadMonth(store.monthRef)
     }
 
     val permissionLauncher = rememberLauncherForActivityResult(
@@ -1875,30 +1974,34 @@ private fun StepsCard(
         if (granted) {
             loadWeek()
         } else {
-            healthState = HealthState.NoPermission
+            store.healthState = HealthState.NoPermission
         }
     }
 
     LaunchedEffect(user?.healthConsentAt, user?.weightKg) {
+        val token = user?.healthConsentAt ?: 0L
+        if (token == store.loadedConsentAt) return@LaunchedEffect
         if (consent) {
-            if (showMonth) loadMonth(monthRef) else loadWeek()
+            if (store.showMonth) loadMonth(store.monthRef) else loadWeek()
+            store.loadedConsentAt = token
+            store.hasLoaded = true
         } else {
-            healthState = HealthState.Unavailable
-            weekDays = emptyList()
-            monthDays = emptyList()
+            store.healthState = HealthState.Unavailable
+            store.weekDays = emptyList()
+            store.monthDays = emptyList()
         }
     }
 
-    val week = remember(weekDays, stepGoal) { StepsMath.summarizeWeek(weekDays, stepGoal.toLong()) }
-    val monthSummary = remember(monthDays, stepGoal, monthRef) {
-        StepsMath.summarizeMonth(monthDays, stepGoal.toLong())
+    val week = remember(store.weekDays, store.stepGoal) { StepsMath.summarizeWeek(store.weekDays, store.stepGoal.toLong()) }
+    val monthSummary = remember(store.monthDays, store.stepGoal, store.monthRef) {
+        StepsMath.summarizeMonth(store.monthDays, store.stepGoal.toLong())
     }
     val today = week.days.lastOrNull()
-    val selectedDaySteps: DaySteps? = remember(selectedDay, weekDays, monthDays, showMonth, monthRef) {
-        val pinned = selectedDay?.let { d -> (if (showMonth) monthDays else weekDays).firstOrNull { it.date == d } }
+    val selectedDaySteps: DaySteps? = remember(store.selectedDay, store.weekDays, store.monthDays, store.showMonth, store.monthRef) {
+        val pinned = store.selectedDay?.let { d -> (if (store.showMonth) store.monthDays else store.weekDays).firstOrNull { it.date == d } }
         pinned
-            ?: if (showMonth) monthDays.lastOrNull { it.date.year == monthRef.year && it.date.monthValue == monthRef.month }
-            else weekDays.lastOrNull()
+            ?: if (store.showMonth) store.monthDays.lastOrNull { it.date.year == store.monthRef.year && it.date.monthValue == store.monthRef.month }
+            else store.weekDays.lastOrNull()
     }
 
     Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp)) {
@@ -1911,7 +2014,7 @@ private fun StepsCard(
                     color = colors.onSurface,
                     modifier = Modifier.weight(1f)
                 )
-                TextButton(onClick = { if (showMonth) loadMonth(monthRef) else loadWeek() }, enabled = !healthLoading) {
+                TextButton(onClick = { if (store.showMonth) loadMonth(store.monthRef) else loadWeek() }, enabled = !store.healthLoading) {
                     Text(localized("Actualizar"), color = colors.primary)
                 }
             }
@@ -1926,21 +2029,21 @@ private fun StepsCard(
                     Text(localized("Aceptar en Perfil"))
                 }
             } else when {
-                healthLoading -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                store.healthLoading -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.5.dp, color = colors.primary)
                     Text(localized("Leyendo pasos de Health Connect..."), style = MaterialTheme.typography.bodySmall, color = colors.onSurface)
                 }
 
-                healthState is HealthState.NoPermission -> {
+                store.healthState is HealthState.NoPermission -> {
                     Text(localized("Todavía no has permitido leer tus pasos."), style = MaterialTheme.typography.bodySmall, color = colors.onSurface)
                     Button(onClick = { permissionLauncher.launch(HealthConnectManager.stepsPermission) }, modifier = Modifier.fillMaxWidth()) {
                         Text(localized("Conectar Health Connect"))
                     }
                 }
 
-                healthState is HealthState.Unavailable -> {
+                store.healthState is HealthState.Unavailable -> {
                     Text(
-                        text = when (healthAvailability) {
+                        text = when (store.healthAvailability) {
                             HealthConnectManager.Availability.NOT_INSTALLED -> localized("Health Connect no está instalado. Ábrela o actívala en los ajustes del sistema para leer pasos.")
                             HealthConnectManager.Availability.TOO_OLD -> localized("Health Connect es demasiado antigua en este teléfono para leer pasos. Actualízala y reintenta.")
                             HealthConnectManager.Availability.UNSUPPORTED -> localized("Health Connect no es compatible con este teléfono.")
@@ -1949,15 +2052,15 @@ private fun StepsCard(
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.onSurface
                     )
-                    TextButton(onClick = { if (showMonth) loadMonth(monthRef) else loadWeek() }) { Text(localized("Reintentar")) }
+                    TextButton(onClick = { if (store.showMonth) loadMonth(store.monthRef) else loadWeek() }) { Text(localized("Reintentar")) }
                 }
 
-                healthState is HealthState.Error -> {
-                    Text((healthState as HealthState.Error).message, style = MaterialTheme.typography.bodySmall, color = colors.error)
-                    TextButton(onClick = { if (showMonth) loadMonth(monthRef) else loadWeek() }) { Text(localized("Reintentar")) }
+                store.healthState is HealthState.Error -> {
+                    Text((store.healthState as HealthState.Error).message, style = MaterialTheme.typography.bodySmall, color = colors.error)
+                    TextButton(onClick = { if (store.showMonth) loadMonth(store.monthRef) else loadWeek() }) { Text(localized("Reintentar")) }
                 }
 
-                healthState is HealthState.Ready -> {
+                store.healthState is HealthState.Ready -> {
                     val steps = today?.steps ?: 0L
                     val distanceKm = StepsMath.estimateDistanceKm(steps)
                     val kcal = StepsMath.estimateCalories(steps, user?.weightKg)
@@ -1970,7 +2073,7 @@ private fun StepsCard(
                                 color = colors.onSurface
                             )
                             Text(
-                                text = localized("Meta: %s pasos", fmt.format(stepGoal)),
+                                text = localized("Meta: %s pasos", fmt.format(store.stepGoal)),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = colors.onSurfaceVariant
                             )
@@ -1981,7 +2084,7 @@ private fun StepsCard(
                                 trackColor = colors.surfaceVariant
                             )
                             Text(
-                                text = localized("%s de la meta · %s restantes", fmt.format(steps), fmt.format((stepGoal - steps).coerceAtLeast(0L))),
+                                text = localized("%s de la meta · %s restantes", fmt.format(steps), fmt.format((store.stepGoal - steps).coerceAtLeast(0L))),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colors.onSurfaceVariant
                             )
@@ -2014,34 +2117,34 @@ private fun StepsCard(
 
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilterChip(
-                            selected = !showMonth,
+                            selected = !store.showMonth,
                             onClick = { showWeek() },
                             label = { Text(localized("7 días"), style = MaterialTheme.typography.labelSmall) },
                             modifier = Modifier.weight(1f)
                         )
                         FilterChip(
-                            selected = showMonth,
+                            selected = store.showMonth,
                             onClick = { showMonth() },
                             label = { Text(localized("Mes"), style = MaterialTheme.typography.labelSmall) },
                             modifier = Modifier.weight(1f)
                         )
                     }
 
-                    if (showMonth) {
+                    if (store.showMonth) {
                         MonthHeader(
-                            ref = monthRef,
-                            canGoBack = !StepsMath.isCurrentMonth(monthRef),
+                            ref = store.monthRef,
+                            canGoBack = !StepsMath.isCurrentMonth(store.monthRef),
                             canGoForward = false,
-                            onBack = { monthRef = StepsMath.shiftMonth(monthRef, -1); selectedDay = null; loadMonth(monthRef) },
+                            onBack = { store.monthRef = StepsMath.shiftMonth(store.monthRef, -1); store.selectedDay = null; loadMonth(store.monthRef) },
                             onForward = {}
                         )
                         MonthSummary(summary = monthSummary, fmt = fmt)
                         MonthCalendar(
-                            days = monthDays,
-                            ref = monthRef,
-                            selected = selectedDay,
-                            onSelect = { selectedDay = it },
-                            goal = stepGoal.toLong(),
+                            days = store.monthDays,
+                            ref = store.monthRef,
+                            selected = store.selectedDay,
+                            onSelect = { store.selectedDay = it },
+                            goal = store.stepGoal.toLong(),
                             colors = colors
                         )
                         Text(
@@ -2052,10 +2155,10 @@ private fun StepsCard(
                     } else {
                         Text(localized("Últimos 7 días"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = colors.onSurface)
                         StepsWeekChart(
-                            days = weekDays,
-                            goal = stepGoal.toLong(),
-                            selected = selectedDay,
-                            onSelect = { selectedDay = it },
+                            days = store.weekDays,
+                            goal = store.stepGoal.toLong(),
+                            selected = store.selectedDay,
+                            onSelect = { store.selectedDay = it },
                             primary = colors.primary,
                             onSurface = colors.onSurface,
                             onSurfaceVariant = colors.onSurfaceVariant
@@ -2067,7 +2170,7 @@ private fun StepsCard(
 
                     DayDetail(
                         day = selectedDaySteps,
-                        goal = stepGoal.toLong(),
+                        goal = store.stepGoal.toLong(),
                         weightKg = user?.weightKg,
                         fmt = fmt,
                         colors = colors
@@ -2080,7 +2183,7 @@ private fun StepsCard(
                     )
                 }
 
-                else -> Text(healthMessage.ifBlank { localized("No se pudo leer Health Connect.") }, style = MaterialTheme.typography.bodySmall, color = colors.error)
+                else -> Text(store.healthMessage.ifBlank { localized("No se pudo leer Health Connect.") }, style = MaterialTheme.typography.bodySmall, color = colors.error)
             }
 
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -2088,8 +2191,8 @@ private fun StepsCard(
                 listOf(6_000, 8_000, 10_000).forEach { goal ->
                     PillChip(
                         label = fmt.format(goal),
-                        selected = stepGoal == goal,
-                        onClick = { stepGoal = goal }
+                        selected = store.stepGoal == goal,
+                        onClick = { store.stepGoal = goal }
                     )
                 }
             }
@@ -2439,6 +2542,8 @@ private fun ProgressTab(
     val tappedPoint = tappedIndex.takeIf { it in visiblePoints.indices }?.let { visiblePoints[it] }
     val visibleVolume = remember(visiblePoints) { visiblePoints.sumOf { it.volumeKg } }
     val selectedName = localized(machineNames[selectedId] ?: localized("Ejercicio"))
+    val stepsStore = remember(user?.id, user?.healthConsentAt) { StepsStore() }
+
     LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -2455,7 +2560,9 @@ private fun ProgressTab(
 
             }
         }
-        item { StepsCard(user = user, onOpenProfile = onOpenProfile) }
+        item(key = "steps-${user?.id ?: 0L}", contentType = "steps") {
+            StepsCard(user = user, onOpenProfile = onOpenProfile, store = stepsStore)
+        }
         item {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                         MuscleBodyCard(
@@ -5196,10 +5303,10 @@ private fun FeaturedExerciseList(
                         modifier = Modifier.size(56.dp).clip(RoundedCornerShape(8.dp)),
                         contentScale = ContentScale.Crop
                     )
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(exercise.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = scheme.onSurface)
-                        Text("${exercise.category} · ${exercise.description}", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
-                    }
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(localized(exercise.name), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = scheme.onSurface)
+                            Text("${localized(exercise.category)} · ${localized(exercise.description)}", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                        }
                     IconButton(onClick = { onPlayVideo(exercise.name) }, enabled = exerciseVideos.containsKey(exercise.name)) {
                         Icon(Icons.Filled.PlayArrow, contentDescription = localized(exercise.name), tint = scheme.primary, modifier = Modifier.size(20.dp))
                     }

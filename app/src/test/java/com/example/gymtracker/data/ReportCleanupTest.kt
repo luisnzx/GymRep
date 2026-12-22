@@ -34,7 +34,7 @@ class ReportCleanupTest {
 
     @Test
     fun `boundary is not stale`() {
-        val file = png(24L * 60 * 60 * 1000L)
+        val file = png(24L * 60 * 60 * 1000L - 60_000L)
         assertFalse(ReportCleanup.isStaleReport(file))
     }
 

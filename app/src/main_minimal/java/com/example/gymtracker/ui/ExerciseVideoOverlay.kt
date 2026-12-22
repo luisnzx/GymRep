@@ -172,6 +172,9 @@ private fun ExerciseVideoPlayer(url: String) {
     val safeUrl = url.trim()
     val canLoad = safeUrl.startsWith("https://")
 
+    // Install the GIF-capable loader before the first frame request.
+    CoilImageLoader.install(context)
+
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Box(
             modifier = Modifier

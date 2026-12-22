@@ -2,6 +2,7 @@ package com.example.gymtracker.ui
 
 import com.example.gymtracker.ui.theme.GymAppTheme
 import com.example.gymtracker.ui.theme.RepDisplayFont
+import com.example.gymtracker.ui.theme.RepTextFont
 import com.example.gymtracker.ui.theme.RepMonoFont
 
 import coil.compose.AsyncImage
@@ -2798,6 +2799,8 @@ private fun ProfileTab(
     designTheme: DesignTheme,
     onDesignChange: (DesignTheme) -> Unit
     ) {
+    var showDesign by remember { mutableStateOf(false) }
+    var layoutConfig by remember { mutableStateOf(LayoutConfig.load(prefs)) }
     val language = LocalAppLanguage.current
     var showDeleteDialog by remember { mutableStateOf(false) }
     var showConsentDialog by remember { mutableStateOf(false) }
@@ -3311,6 +3314,36 @@ private fun ProfileTab(
                 plan = UserPlan.from(user),
                 onEdit = onEditPlan
             )
+        }
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
+                onClick = { showDesign = true }
+            ) {
+                Row(
+                    modifier = Modifier.padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = localized("Diseño y estructura"),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text("⋮", style = MaterialTheme.typography.titleMedium)
+                }
+            }
+        }
+        item {
+            if (showDesign) {
+                DesignEditorSheet(
+                    config = layoutConfig,
+                    onConfigChange = { c -> LayoutConfig.save(prefs, c); layoutConfig = c },
+                    onDismiss = { showDesign = false }
+                )
+            }
         }
 
         if (!consentActive && (hasHealthData || weight.isNotBlank() || height.isNotBlank() || age.isNotBlank())) {
@@ -4077,7 +4110,7 @@ private fun SeriesSlot(
 ) {
     val scheme = MaterialTheme.colorScheme
     var focused by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(14.dp)
+    val shape = RoundedCornerShape(com.example.gymtracker.ui.LocalLayoutConfig.current.cardRadius.value.dp)
     val backgroundColor = if (focused) scheme.primaryContainer else scheme.surfaceContainerHighest
 
     Column(
@@ -4100,9 +4133,10 @@ private fun SeriesSlot(
                     singleLine = true,
                     enabled = enabled,
                     textStyle = MaterialTheme.typography.headlineSmall.copy(
-                        fontFamily = RepDisplayFont,
+                        fontFamily = RepTextFont,
                         fontWeight = FontWeight.SemiBold,
-                        fontSize = 28.sp,
+                        fontSize = 24.sp,
+                        fontFeatureSettings = "tnum",
                         color = scheme.onSurface,
                         textAlign = TextAlign.Center
                     ),

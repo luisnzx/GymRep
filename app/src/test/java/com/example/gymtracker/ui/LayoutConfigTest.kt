@@ -56,3 +56,18 @@ class LayoutConfigTest {
         }
     }
 }
+
+class HomeSectionOrderTest {
+    @Test
+    fun moveSectionRespectsBounds() {
+        val c = LayoutConfig.DEFAULT
+        val first = c.homeSections.first()
+        assertEquals(c, c.moveSection(first, -1))          // already first: no-op
+        assertEquals(c, c.moveSection(c.homeSections.last(), 1)) // already last: no-op
+        val moved = c.moveSection(first, 1)
+        assertEquals(c.homeSections[1], moved.homeSections[0])
+        assertEquals(first, moved.homeSections[1])
+        val back = moved.moveSection(first, -1)
+        assertEquals(c.homeSections, back.homeSections)
+    }
+}

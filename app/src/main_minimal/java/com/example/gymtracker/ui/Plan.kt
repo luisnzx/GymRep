@@ -124,7 +124,7 @@ fun planExperienceNote(experience: ExperienceLevel?): String = when (experience)
     else -> "Equilibra volumen y recuperación; registra cada serie."
 }
 
-val PlanDisplayFont = FontFamily(Font(R.font.anton))
+val PlanDisplayFont = FontFamily(Font(R.font.manrope))
 
 @Composable
 fun PlanOverviewCard(
@@ -163,8 +163,9 @@ fun PlanOverviewCard(
                 text = localized("%s días · %s min", plan.daysPerWeek, plan.sessionMinutes),
                 style = TextStyle(
                     fontFamily = PlanDisplayFont,
-                    fontSize = 26.sp,
-                    fontWeight = FontWeight.Black,
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    fontFeatureSettings = "tnum",
                     color = MaterialTheme.colorScheme.onSurface
                 )
             )

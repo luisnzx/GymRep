@@ -73,6 +73,18 @@ data class LayoutConfig(
 
     fun isEnabled(section: HomeSection): Boolean = section in enabledSections
 
+    /** Moves [section] by [delta] (-1 up / +1 down) with bounds guards. */
+    fun moveSection(section: HomeSection, delta: Int): LayoutConfig {
+        val list = homeSections.toMutableList()
+        val index = list.indexOf(section)
+        if (index < 0) return this
+        val target = (index + delta).coerceIn(0, list.lastIndex)
+        if (target == index) return this
+        list.removeAt(index)
+        list.add(target, section)
+        return copy(homeSections = list)
+    }
+
     companion object {
         val DEFAULT = LayoutConfig()
 

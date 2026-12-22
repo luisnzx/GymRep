@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -140,15 +139,29 @@ private fun pathContains(polygon: List<Offset>, point: Offset): Boolean {
     return inside
 }
 
+/**
+     * Build a Path from the flattened polygon so the drawn geometry is exactly
+     * the geometry the raster test verifies, independent of how PathParser
+     * interprets the original SVG commands.
+     */
+private fun polygonPath(poly: List<Offset>): Path {
+    val path = Path()
+    if (poly.isEmpty()) return path
+    path.moveTo(poly.first().x, poly.first().y)
+    for (i in 1 until poly.size) path.lineTo(poly[i].x, poly[i].y)
+    path.close()
+    return path
+}
+
 private fun parseRegions(art: MuscleMapArt.ViewArt): MuscleRegions {
     val (silhouettePolygon, musclePolygons) = regionPolygons(art)
     val muscles = LinkedHashMap<Muscle, MuscleArt>()
     for ((key, pathData) in art.muscles) {
         val muscle = runCatching { Muscle.valueOf(key) }.getOrNull() ?: continue
-        muscles[muscle] = MuscleArt(parsePath(pathData), musclePolygons.getValue(muscle))
+        val poly = musclePolygons.getValue(muscle)
+        muscles[muscle] = MuscleArt(polygonPath(poly), poly)
     }
-    val silhouette = parsePath(art.silhouette)
-    return MuscleRegions(silhouette, silhouettePolygon, muscles)
+    return MuscleRegions(polygonPath(silhouettePolygon), silhouettePolygon, muscles)
 }
 
 /**
@@ -322,7 +335,7 @@ fun MuscleBodyCard(
         Canvas(
             modifier = Modifier
                 .fillMaxWidth()
-                .aspectRatio(100f / 178f)
+                .height(420.dp)
                 .clip(RoundedCornerShape(20.dp))
                 .background(map.container)
                 .pointerInput(sex, back, regions) {

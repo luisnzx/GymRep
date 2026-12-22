@@ -135,6 +135,11 @@ class MuscleMapRasterTest {
             // differs per art (12 for male front, more in other views).
             assertEquals("path/muscle mismatch for sex=$sex back=$back", art.muscles.size, muscles.size)
             assertTrue("no muscles for sex=$sex back=$back", muscles.size > 0)
+            // The drawn paths are built from these polygons, so every group must
+            // be non-degenerate or the canvas would paint an empty body.
+            muscles.forEach { (muscle, poly) ->
+                assertTrue("muscle polygon too small for $muscle ($poly.size)", poly.size > 60)
+            }
         }
     }
 

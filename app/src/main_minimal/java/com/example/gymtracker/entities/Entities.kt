@@ -1,6 +1,7 @@
 package com.example.gymtracker.entities
 
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.PrimaryKey
 import androidx.room.TypeConverter
 
@@ -177,3 +178,21 @@ class StringListConverters {
         return if (value.isEmpty()) emptyList() else value.split(",")
     }
 }
+
+// ==================== BODY MEASUREMENTS ====================
+@Entity(
+    tableName = "body_measurements",
+    indices = [Index(value = ["userId", "dateMillis"])]
+)
+data class BodyMeasurementEntity(
+    @PrimaryKey(autoGenerate = true)
+    val id: Long = 0L,
+    val userId: Long,
+    val dateMillis: Long,
+    val weightKg: Double? = null,
+    val waistCm: Double? = null,
+    val chestCm: Double? = null,
+    val armCm: Double? = null,
+    val thighCm: Double? = null,
+    val note: String? = null
+)

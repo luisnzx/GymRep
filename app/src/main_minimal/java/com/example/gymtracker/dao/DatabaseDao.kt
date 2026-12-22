@@ -4,6 +4,7 @@ import androidx.lifecycle.LiveData
 import androidx.room.*
 import com.example.gymtracker.entities.MachineEntity
 import com.example.gymtracker.entities.UserEntity
+import com.example.gymtracker.entities.BodyMeasurementEntity
 import com.example.gymtracker.entities.WorkoutSetEntity
 import com.example.gymtracker.entities.UsageLogEntity
 
@@ -243,4 +244,26 @@ interface UsageLogEntityDao {
 
     @Query("DELETE FROM usage_logs")
     suspend fun clearAllUsageLogs()
+}
+
+@Dao
+interface BodyMeasurementDao {
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertMeasurement(measurement: BodyMeasurementEntity): Long
+
+    @Update
+    suspend fun updateMeasurement(measurement: BodyMeasurementEntity)
+
+    @Delete
+    suspend fun deleteMeasurement(measurement: BodyMeasurementEntity)
+
+    @Query("SELECT * FROM body_measurements WHERE userId = :userId ORDER BY dateMillis DESC")
+    fun observeMeasurements(userId: Long): LiveData<List<BodyMeasurementEntity>>
+
+    @Query("SELECT * FROM body_measurements WHERE userId = :userId ORDER BY dateMillis DESC")
+    suspend fun getMeasurements(userId: Long): List<BodyMeasurementEntity>
+
+    @Query("DELETE FROM body_measurements WHERE userId = :userId")
+    suspend fun deleteMeasurementsForUser(userId: Long)
 }

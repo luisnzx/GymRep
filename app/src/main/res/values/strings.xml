@@ -483,4 +483,5 @@
     <string name="str_0480">Increase when you reach %1$s reps</string>
     <string name="str_0481">%1$s RP · best %2$s kg</string>
     <string name="str_0482">%1$s · #%2$d of %3$d · best %4$s kg</string>
+    <string name="home_widget_description">Today routine and a one-tap Start shortcut.</string>
 </resources>

@@ -483,4 +483,5 @@
     <string name="str_0480">Sube cuando llegues a %1$s reps</string>
     <string name="str_0481">%1$s RP · mejor %2$s kg</string>
     <string name="str_0482">%1$s · #%2$d de %3$d · mejor %4$s kg</string>
+    <string name="home_widget_description">Rutina de hoy y un atajo Start de un toque.</string>
 </resources>

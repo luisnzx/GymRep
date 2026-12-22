@@ -15,8 +15,8 @@ import com.example.gymtracker.entities.*
  * Main database schema for GymTracker
  */
 @Database(
-    entities = [UserEntity::class, MachineEntity::class, WorkoutSetEntity::class, UsageLogEntity::class],
-    version = 9,
+    entities = [UserEntity::class, MachineEntity::class, WorkoutSetEntity::class, UsageLogEntity::class, BodyMeasurementEntity::class],
+        version = 10,
     exportSchema = true
 )
 @TypeConverters(StringListConverters::class)
@@ -29,6 +29,8 @@ abstract class GymTrackerDatabase : RoomDatabase() {
     abstract fun workoutSetDao(): WorkoutSetEntityDao
     
     abstract fun usageLogDao(): UsageLogEntityDao
+    
+    abstract fun bodyMeasurementDao(): BodyMeasurementDao
 
     companion object {
         @Volatile
@@ -83,6 +85,28 @@ abstract class GymTrackerDatabase : RoomDatabase() {
                     }
                 }
 
+                private val MIGRATION_9_10 = object : Migration(9, 10) {
+                    override fun migrate(db: SupportSQLiteDatabase) {
+                        // Additive only: new table, existing workout history untouched.
+                        db.execSQL(
+                            "CREATE TABLE IF NOT EXISTS `body_measurements` (" +
+                                "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                                "`userId` INTEGER NOT NULL, " +
+                                "`dateMillis` INTEGER NOT NULL, " +
+                                "`weightKg` REAL, " +
+                                "`waistCm` REAL, " +
+                                "`chestCm` REAL, " +
+                                "`armCm` REAL, " +
+                                "`thighCm` REAL, " +
+                                "`note` TEXT)"
+                        )
+                        db.execSQL(
+                            "CREATE INDEX IF NOT EXISTS `index_body_measurements_userId_dateMillis` " +
+                                "ON `body_measurements` (`userId`, `dateMillis`)"
+                        )
+                    }
+                }
+
                 private val MIGRATION_8_9 = object : Migration(8, 9) {
                     override fun migrate(db: SupportSQLiteDatabase) {
                         // setType/note default for every existing row; old documents still load.
@@ -101,7 +125,7 @@ abstract class GymTrackerDatabase : RoomDatabase() {
                         )
                             .addMigrations(
                                 MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5,
-                                MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9
+                                MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10
                             )
                             .build()
                             .also { INSTANCE = it }

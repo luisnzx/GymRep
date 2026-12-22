@@ -2785,6 +2785,18 @@ private fun ProgressTab(
                 )
             }
         }
+        item {
+            val widgetContext = androidx.compose.ui.platform.LocalContext.current
+            androidx.compose.runtime.LaunchedEffect(allSets) {
+                com.example.gymtracker.HomeAppWidgetProvider.updateAll(widgetContext)
+            }
+            com.example.gymtracker.beta24.Beta24ProgressCard(
+                database = database,
+                userId = userId,
+                machineNames = machineNames,
+                allSets = allSets
+            )
+        }
     }
 }
 

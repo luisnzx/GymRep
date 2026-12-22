@@ -2420,6 +2420,10 @@ private fun ProgressTab(
         val scope = rememberCoroutineScope()
         val userSex = user?.sex?.takeIf { it == "male" || it == "female" || it == "other" }
         var bodySex by remember(userSex) { mutableStateOf(userSex ?: "") }
+
+        // A rear-only muscle (e.g. GLUTES) must not stay highlighted when
+        // the user switches to the front view.
+        LaunchedEffect(bodyBack, bodySex) { selectedMuscle = null }
         var showSexPrompt by remember(userSex) { mutableStateOf(userSex != "male" && userSex != "female") }
         fun saveSex(sex: String) {
             scope.launch {

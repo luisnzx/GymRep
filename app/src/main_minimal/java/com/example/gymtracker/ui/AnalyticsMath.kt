@@ -207,10 +207,11 @@ fun comparePeriod(current: HeatSnapshot, previous: HeatSnapshot): PeriodComparis
 fun formatVolumeDelta(comparison: PeriodComparison): String {
     val prefix = if (comparison.deltaKg >= 0L) "+" else ""
     val amount = prefix + com.example.gymtracker.ui.formatKg(kotlin.math.abs(comparison.deltaKg))
+    val suffix = tr("vs período anterior")
     return if (comparison.deltaPercent == null) {
-        "$amount vs período anterior"
+        "$amount $suffix"
     } else {
-        "$amount (${String.format(java.util.Locale.US, "%+.1f", comparison.deltaPercent)}%) vs período anterior"
+        "$amount (${String.format(java.util.Locale.US, "%+.1f", comparison.deltaPercent)}%) $suffix"
     }
 }
 

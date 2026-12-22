@@ -69,12 +69,13 @@ internal fun heatLevel(volumeKg: Long, maxVolume: Long): Int {
 
 private data class MuscleArt(
     val path: Path,
-    val polygon: List<Offset>
+    /** One list per SVG subpath; never flattened into a single contour. */
+    val contours: List<List<Offset>>
 )
 
 private data class MuscleRegions(
     val silhouette: Path,
-    val silhouettePolygon: List<Offset>,
+    val silhouetteContours: List<List<Offset>>,
     val muscles: Map<Muscle, MuscleArt>
 )
 
@@ -128,7 +129,7 @@ private fun pathToPolygon(pathData: String): List<Offset> {
     return points
 }
 
-private fun pathContains(polygon: List<Offset>, point: Offset): Boolean {
+internal fun pathContains(polygon: List<Offset>, point: Offset): Boolean {
     var inside = false
     var previous = polygon.lastIndex
     for (i in polygon.indices) {
@@ -174,6 +175,74 @@ private fun transformedPath(poly: List<Offset>, rect: ArtRect): Path {
     return path
 }
 
+/**
+ * Flattens a path but keeps every SVG subpath separate: each `M`/`m` starts a
+ * new contour and each `Z` closes it. Flattening a multi-subpath path into a
+ * single list makes the next `lineTo` jump from the end of one lobe to the
+ * start of the next, which fills a bridge across the body (the bogus triangles
+ * between the glute lobes, quads and knees).
+ */
+internal fun pathToContours(pathData: String): List<List<Offset>> {
+    val nodes = PathParser().parsePathString(pathData).toNodes()
+    val contours = ArrayList<List<Offset>>()
+    var current = ArrayList<Offset>()
+    var pen = Offset.Zero
+
+    fun flush() {
+        if (current.isNotEmpty()) {
+            contours.add(current)
+            current = ArrayList<Offset>()
+        }
+    }
+
+    for (node in nodes) {
+        when (node) {
+            is PathNode.MoveTo -> {
+                flush()
+                pen = Offset(node.x, node.y)
+                current.add(pen)
+            }
+            is PathNode.LineTo -> {
+                pen = Offset(node.x, node.y)
+                current.add(pen)
+            }
+            is PathNode.CurveTo -> {
+                val p0 = pen
+                val c1 = Offset(node.x1, node.y1)
+                val c2 = Offset(node.x2, node.y2)
+                val p3 = Offset(node.x3, node.y3)
+                for (i in 1..16) {
+                    val t = i / 16f
+                    val u = 1f - t
+                    pen = Offset(
+                        u * u * u * p0.x + 3f * u * u * t * c1.x +
+                            3f * u * t * t * c2.x + t * t * t * p3.x,
+                        u * u * u * p0.y + 3f * u * u * t * c1.y +
+                            3f * u * t * t * c2.y + t * t * t * p3.y
+                    )
+                    current.add(pen)
+                }
+            }
+            is PathNode.Close -> flush()
+            else -> Unit
+        }
+    }
+    flush()
+    return contours
+}
+
+/** Builds one Path with a separate moveTo/lineTo/close per contour. */
+private fun contoursPath(contours: List<List<Offset>>): Path {
+    val path = Path()
+    for (contour in contours) {
+        if (contour.isEmpty()) continue
+        path.moveTo(contour.first().x, contour.first().y)
+        for (i in 1 until contour.size) path.lineTo(contour[i].x, contour[i].y)
+        path.close()
+    }
+    return path
+}
+
 private fun boundsOf(poly: List<Offset>): String {
     if (poly.isEmpty()) return "empty"
     val minX = poly.minOf { it.x }; val minY = poly.minOf { it.y }
@@ -184,14 +253,14 @@ private fun boundsOf(poly: List<Offset>): String {
 private fun hex(color: Color): String = "#%08X".format(color.toArgb())
 
 private fun parseRegions(art: MuscleMapArt.ViewArt): MuscleRegions {
-    val (silhouettePolygon, musclePolygons) = regionPolygons(art)
+    val (silhouetteContours, muscleContours) = regionContours(art)
     val muscles = LinkedHashMap<Muscle, MuscleArt>()
     for ((key, pathData) in art.muscles) {
         val muscle = runCatching { Muscle.valueOf(key) }.getOrNull() ?: continue
-        val poly = musclePolygons.getValue(muscle)
-        muscles[muscle] = MuscleArt(polygonPath(poly), poly)
+        val contours = muscleContours.getValue(muscle)
+        muscles[muscle] = MuscleArt(contoursPath(contours), contours)
     }
-    return MuscleRegions(polygonPath(silhouettePolygon), silhouettePolygon, muscles)
+    return MuscleRegions(contoursPath(silhouetteContours), silhouetteContours, muscles)
 }
 
 /**
@@ -201,13 +270,24 @@ private fun parseRegions(art: MuscleMapArt.ViewArt): MuscleRegions {
  * polygon and that the silhouette is present, which is exactly the invariant
  * that failed when the map rendered as a solid black slab.
  */
-internal fun regionPolygons(art: MuscleMapArt.ViewArt): Pair<List<Offset>, Map<Muscle, List<Offset>>> {
-    val muscles = LinkedHashMap<Muscle, List<Offset>>()
+/**
+ * Per-subpath contours. This is what the Canvas and the hit-test must use:
+ * a single flat list would bridge separate subpaths when rebuilt as a Path.
+ */
+internal fun regionContours(art: MuscleMapArt.ViewArt): Pair<List<List<Offset>>, Map<Muscle, List<List<Offset>>>> {
+    val muscles = LinkedHashMap<Muscle, List<List<Offset>>>()
     for ((key, pathData) in art.muscles) {
         val muscle = runCatching { Muscle.valueOf(key) }.getOrNull() ?: continue
-        muscles[muscle] = pathToPolygon(pathData)
+        muscles[muscle] = pathToContours(pathData)
     }
-    return pathToPolygon(art.silhouette) to muscles
+    return pathToContours(art.silhouette) to muscles
+}
+
+/** Flat view for raster tests only; the Canvas and hit-test never use it. */
+internal fun regionPolygons(art: MuscleMapArt.ViewArt): Pair<List<Offset>, Map<Muscle, List<Offset>>> {
+    val (silhouette, muscles) = regionContours(art)
+    fun flat(contours: List<List<Offset>>): List<Offset> = contours.flatten()
+    return flat(silhouette) to muscles.mapValues { flat(it.value) }
 }
 
 @Composable
@@ -232,7 +312,7 @@ internal fun muscleAt(
     val regions = parseRegions(art)
     val rect = artRect(width, height)
         val point = rect.toArt(offset.x, offset.y)
-    return regions.muscles.entries.firstOrNull { pathContains(it.value.polygon, point) }?.key
+    return regions.muscles.entries.firstOrNull { (_, art) -> art.contours.any { pathContains(it, point) } }?.key
 }
 
 /**
@@ -374,7 +454,7 @@ fun MuscleBodyCard(
                         val bodyRegions = regions ?: return@detectTapGestures
                         val rect = artRect(size.width.toFloat(), size.height.toFloat())
                         val point = rect.toArt(offset.x, offset.y)
-                        val hit = bodyRegions.muscles.entries.firstOrNull { pathContains(it.value.polygon, point) }?.key
+                        val hit = bodyRegions.muscles.entries.firstOrNull { (_, art) -> art.contours.any { pathContains(it, point) } }?.key
                         if (hit != null) currentOnSelect(hit)
                     }
                 }
@@ -406,34 +486,35 @@ fun MuscleBodyCard(
                     Log.d(
                         "MuscleMapDebug",
                         "canvas=${size.width}x${size.height} rect(scale=${canvasRect.scale}, left=${canvasRect.left}, top=${canvasRect.top}) " +
-                            "sex=$mapSex back=$back silhouettePts=${bodyRegions.silhouettePolygon.size} " +
-                            "muscles=${bodyRegions.muscles.size} silBounds=${boundsOf(bodyRegions.silhouettePolygon)} " +
+                            "sex=$mapSex back=$back silhouetteContours=${bodyRegions.silhouetteContours.size} " +
+                            "muscles=${bodyRegions.muscles.size} silBounds=${boundsOf(bodyRegions.silhouetteContours.flatten())} " +
                             "silColor=${hex(map.silhouetteFill)} edgeColor=${hex(map.silhouetteEdge)} " +
                             "container=${hex(map.container)} stroke=1.5f"
                     )
                 }
             }
-            val silhouette = transformedPath(bodyRegions.silhouettePolygon, canvasRect)
-            val musclePaths = bodyRegions.muscles.map { (muscle, art) -> muscle to transformedPath(art.polygon, canvasRect) }
             try {
-                drawPath(silhouette, map.silhouetteFill)
-                drawPath(silhouette, map.silhouetteEdge, style = Stroke(width = 1.5f))
-                musclePaths.forEach { (muscle, path) ->
-                    val color = if (mode == MuscleMapMode.RECOVERY) {
-                        recoveryColor(recovery[muscle]?.status, map)
-                    } else {
-                        val volume = snapshot.muscles[muscle]?.volumeKg ?: 0L
-                        map.forLevel(heatLevel(volume, max))
+                withTransform({
+                    scale(canvasRect.scale, canvasRect.scale)
+                    translate(canvasRect.left, canvasRect.top)
+                }) {
+                    // Paths are built once per sex/view in parseRegions with a
+                    // moveTo/lineTo/close per subpath, so lobes never bridge.
+                    drawPath(bodyRegions.silhouette, map.silhouetteFill)
+                    drawPath(bodyRegions.silhouette, map.silhouetteEdge, style = Stroke(width = 1.5f))
+                    bodyRegions.muscles.forEach { (muscle, art) ->
+                        val color = if (mode == MuscleMapMode.RECOVERY) {
+                            recoveryColor(recovery[muscle]?.status, map)
+                        } else {
+                            val volume = snapshot.muscles[muscle]?.volumeKg ?: 0L
+                            map.forLevel(heatLevel(volume, max))
+                        }
+                        drawPath(art.path, color)
+                        drawPath(art.path, map.container, style = Stroke(width = 1f))
                     }
-                    drawPath(path, color)
-                    drawPath(path, map.container, style = Stroke(width = 1f))
-                }
-                drawPath(silhouette, map.silhouetteEdge, style = Stroke(width = 1.5f))
-                active?.let { muscle ->
-                    bodyRegions.muscles[muscle]?.let { art ->
-                        val path = transformedPath(art.polygon, canvasRect)
-                        drawPath(path, Color.White.copy(alpha = 0.12f), style = Stroke(width = 12f))
-                        drawPath(path, Color.White, style = Stroke(width = 2.5f))
+                    drawPath(bodyRegions.silhouette, map.silhouetteEdge, style = Stroke(width = 1.5f))
+                    active?.let { muscle ->
+                        bodyRegions.muscles[muscle]?.let { drawPath(it.path, Color.White.copy(alpha = 0.12f), style = Stroke(width = 12f)); drawPath(it.path, Color.White, style = Stroke(width = 2.5f)) }
                     }
                 }
             } catch (t: Throwable) {

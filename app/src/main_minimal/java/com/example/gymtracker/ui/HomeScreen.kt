@@ -4339,6 +4339,7 @@ private fun RoutineSessionDialog(
                             reps = entry.repsPerSet.firstOrNull() ?: 0,
                             setsCompleted = entry.sets,
                             repsPerSetCsv = entry.repsPerSet.joinToString(","),
+                            setType = entry.setType,
                             date = System.currentTimeMillis()
                         )
                     }
@@ -4869,6 +4870,7 @@ private fun WorkoutDialog(
                             reps = entry.repsPerSet.firstOrNull() ?: 0,
                             setsCompleted = entry.sets,
                             repsPerSetCsv = entry.repsPerSet.joinToString(","),
+                            setType = entry.setType,
                             date = System.currentTimeMillis()
                         )
                     }

@@ -1,12 +1,15 @@
 package com.example.gymtracker.voice
 
+import com.example.gymtracker.entities.SetType
+
 import java.text.Normalizer
 import java.util.Locale
 
 data class ParsedSet(
     val exercise: String,
     val weightKg: Int,
-    val repsPerSet: List<Int>
+    val repsPerSet: List<Int>,
+    val setType: String = SetType.NORMAL.tag
 ) {
     val sets: Int get() = repsPerSet.size
 }

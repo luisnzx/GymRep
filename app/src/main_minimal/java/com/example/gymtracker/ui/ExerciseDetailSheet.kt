@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -28,6 +29,8 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.Surface
@@ -54,6 +57,7 @@ import com.example.gymtracker.entities.WorkoutSetEntity
 import com.example.gymtracker.entities.parseRepsPerSet
 import com.example.gymtracker.entities.volumeKg
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ExerciseDetailSheet(
     detail: ExerciseDetail,
@@ -74,21 +78,22 @@ fun ExerciseDetailSheet(
         )
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-            .clipToBounds()
-            .padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
+    ModalBottomSheet(onDismissRequest = onClose) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .clipToBounds()
+                .padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
         Surface(color = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(detail.name ?: localized("Ejercicio"), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black)
                 Text(
-                    if (detail.sessions <= 1) localized("Solo tienes %s sesión registrada.".format(detail.sessions))
-                    else localized("%s sesiones registradas.", detail.sessions),
+                    if (detail.sessions <= 1) localized("Solo tienes %s sesión registrada.", detail.sessions)
+                        else localized("%s sesiones registradas.", detail.sessions),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -112,7 +117,7 @@ fun ExerciseDetailSheet(
                     Text(localized("Poco histórico para una curva"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     Text(
                         if (detail.points.isEmpty()) localized("Aún no hay series para este ejercicio. Registra tu primera serie para empezar.")
-                        else localized("Hay %s sesión. Registra otra para ver la evolución de 1RM y volumen.".format(detail.points.size)),
+                        else localized("Hay %s sesión. Registra otra para ver la evolución de 1RM y volumen.", detail.points.size),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -160,13 +165,18 @@ fun ExerciseDetailSheet(
                     Text(localized("Mejor serie histórica"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text("${best.weightKg} kg × ${best.reps}", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
                     Text(formatDate(best.date), style = MaterialTheme.typography.bodyMedium)
-                    Text(localized("Estimado 1RM: %s · Volumen: %s".format(formatKg(best.e1rmKg), formatKg(best.volumeKg))), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(localized("Estimado 1RM: %s · Volumen: %s", formatKg(best.e1rmKg), formatKg(best.volumeKg)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
 
-        Button(onClick = onLog, modifier = Modifier.fillMaxWidth()) { Text(localized("Registrar serie")) }
+        Button(
+            onClick = onLog,
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(LocalLayoutConfig.current.buttonRadius)
+        ) { Text(localized("Registrar serie")) }
         OutlinedShareButton(onClick = onShare) { Text(localized("Compartir resumen")) }
+        }
     }
 }
 

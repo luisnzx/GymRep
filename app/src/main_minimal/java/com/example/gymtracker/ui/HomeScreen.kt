@@ -666,9 +666,9 @@ private fun PillChip(
 
         onClick = onClick,
 
-        label = { Text(label, maxLines = 1, softWrap = false) },
+label = { Text(label, maxLines = 1, softWrap = false) },
 
-        shape = CircleShape,
+        shape = RoundedCornerShape(LocalLayoutConfig.current.buttonRadius),
 
         colors = FilterChipDefaults.filterChipColors(
 
@@ -7960,8 +7960,7 @@ private fun ProfileTab(
 
                                                     label = { Text(localized(if (language == AppLanguage.ENGLISH) d.en else d.es)) },
 
-                                                    shape = CircleShape,
-
+            shape = RoundedCornerShape(LocalLayoutConfig.current.buttonRadius),
                                                     colors = FilterChipDefaults.filterChipColors(
 
                                                         containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,

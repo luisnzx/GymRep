@@ -44,6 +44,8 @@ import com.example.gymtracker.entities.WorkoutSetEntity
 import com.example.gymtracker.entities.parseRepsPerSet
 import com.example.gymtracker.entities.setTypes
 import com.example.gymtracker.ui.LocaleNumbers
+import com.example.gymtracker.ui.appLocale
+import com.example.gymtracker.ui.localized
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -210,7 +212,7 @@ fun Beta24ProgressCard(
                                     inserted++
                                 }
                             }
-                            importMessage = if (skippedMachine == 0) "OK: $inserted series importadas" else "OK: $inserted series importadas, $skippedMachine omitidas (máquina no encontrada)"
+                            importMessage = if (skippedMachine == 0) localized("OK: %s series importadas", inserted.toString()) else localized("OK: %s series importadas, %s omitidas (máquina no encontrada)", inserted.toString(), skippedMachine.toString())
                             showImportPreview = false
                             pendingImport = null
                         }
@@ -261,9 +263,9 @@ private fun EffectiveSetsBlock(
         )
     }
     val top = counts.entries.sortedByDescending { it.value }.take(6)
-    Text("Series efectivas · 7 días (sin calentamiento)", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+    Text(localized("Series efectivas · 7 días (sin calentamiento)"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
     if (top.isEmpty()) {
-        Text("Sin series en los últimos 7 días.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(localized("Sin series en los últimos 7 días."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         return
     }
     val max = top.maxOf { it.value }.coerceAtLeast(1)
@@ -292,7 +294,7 @@ private fun EffectiveSetsBlock(
         }
         val avg = remember(allSets, now) { EffectiveSets.weeklyAverage30Days(allSets, { listOf("full") }, now) }
         Text(
-            "Media semanal 30 días: " + avg.entries.joinToString(" · ") { "${it.key} ${"%.1f".format(Locale.ROOT, it.value)}" }.ifEmpty { "—" },
+            localized("Media semanal 30 días: %s", avg.entries.joinToString(" · ") { "${it.key} ${LocaleNumbers.decimal(appLocale(), it.value, 1)}" }.ifEmpty { "—" }),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -307,17 +309,17 @@ private fun PrPlateauBlock(allSets: List<WorkoutSetEntity>, machineNames: Map<Lo
     val plateaus = analysis.plateaus
     val newPrs = analysis.newPrs
     if (plateaus.isEmpty() && newPrs.isEmpty()) return
-    Text("PR y mesetas", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+    Text(localized("PR y mesetas"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
     plateaus.take(3).forEach { plateau ->
         Text(
-            "• ${plateau.exercise}: sin mejora en ${plateau.stalledSessions} sesiones",
+            localized("• %s: sin mejora en %s sesiones", plateau.exercise, plateau.stalledSessions.toString()),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.error
         )
     }
     newPrs.take(3).forEach { name ->
         Text(
-            "• Nuevo PR: $name",
+            localized("• Nuevo PR: %s", name),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.primary
         )
@@ -349,19 +351,19 @@ private fun BodyMeasurementsBlock(
     val delta = remember(readings, now) { BodyStats.deltaVsDaysAgo(readings, now, 7) }
     val trend = remember(readings, now) { BodyStats.dailyTrend(readings, now, 14) }
 
-    Text("Peso y medidas", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+    Text(localized("Peso y medidas"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Column(Modifier.weight(1f)) {
-            Text("Peso actual", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(if (latest?.weightKg != null) LocaleNumbers.kg(Locale.getDefault(), latest.weightKg!!) else "—", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text(localized("Peso actual"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(if (latest?.weightKg != null) LocaleNumbers.kg(appLocale(), latest.weightKg!!) else "—", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         }
         Column(Modifier.weight(1f)) {
-            Text("Media 7 días", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(if (avg7 != null) LocaleNumbers.kg(Locale.getDefault(), avg7) else "—", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text(localized("Media 7 días"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(if (avg7 != null) LocaleNumbers.kg(appLocale(), avg7) else "—", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         }
         Column(Modifier.weight(1f)) {
-            Text("vs 7 días", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(if (delta != null) "${if (delta >= 0) "+" else ""}${LocaleNumbers.decimal(Locale.getDefault(), delta, 1)} kg" else "—", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text(localized("vs 7 días"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(if (delta != null) "${if (delta >= 0) "+" else ""}${LocaleNumbers.decimal(appLocale(), delta, 1)} kg" else "—", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         }
     }
 
@@ -383,12 +385,12 @@ private fun BodyMeasurementsBlock(
     }
 
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Button(onClick = onAdd, modifier = Modifier.weight(1f)) { Text("Añadir medición") }
-        TextButton(onClick = { if (measurements.isNotEmpty()) onDelete(measurements.first()) }, enabled = measurements.isNotEmpty()) { Text("Borrar última") }
+        Button(onClick = onAdd, modifier = Modifier.weight(1f)) { localized("Añadir medición") }
+        TextButton(onClick = { if (measurements.isNotEmpty()) onDelete(measurements.first()) }, enabled = measurements.isNotEmpty()) { localized("Borrar última") }
     }
     if (measurements.isNotEmpty()) {
         Text(
-            "Última: " + SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).format(Date(measurements.first().dateMillis)) +
+            localized("Última: %s", SimpleDateFormat("dd/MM/yyyy", appLocale()).format(Date(measurements.first().dateMillis))) +
                 if (measurements.first().note.isNullOrBlank()) "" else " · ${measurements.first().note}",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -401,7 +403,7 @@ private fun BodyMeasurementDialog(onDismiss: () -> Unit, onSave: (Pair<Long, Dou
     var weight by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Nuevo peso") },
+        title = { localized("Nuevo peso") },
         text = {
             OutlinedTextField(
                 value = weight,
@@ -414,9 +416,9 @@ private fun BodyMeasurementDialog(onDismiss: () -> Unit, onSave: (Pair<Long, Dou
             Button(onClick = {
                 val value = weight.replace(',', '.').toDoubleOrNull()
                 if (value != null && value > 0) onSave(System.currentTimeMillis() to value)
-            }) { Text("Guardar") }
+            }) { localized("Guardar") }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } }
+        dismissButton = { TextButton(onClick = onDismiss) { localized("Cancelar") } }
     )
 }
 
@@ -428,19 +430,19 @@ private fun ImportPreviewDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Importar CSV") },
+        title = { localized("Importar CSV") },
         text = {
             Column {
-                Text("Sesiones: ${preview.sessions}")
-                Text("Series: ${preview.sets}")
-                Text("Omitidas: ${preview.skipped}")
-                Text("Duplicados: ${preview.duplicates}")
-                if (preview.convertedFromLbs) Text("Peso convertido de lbs a kg")
-                Text("Se insertarán solo las series nuevas.", style = MaterialTheme.typography.bodySmall)
+                localized("Sesiones: %s", preview.sessions.toString())
+                localized("Series: %s", preview.sets.toString())
+                localized("Omitidas: %s", preview.skipped.toString())
+                localized("Duplicados: %s", preview.duplicates.toString())
+                if (preview.convertedFromLbs) localized("Peso convertido de lbs a kg")
+                Text(localized("Se insertarán solo las series nuevas."), style = MaterialTheme.typography.bodySmall)
             }
         },
-        confirmButton = { Button(onClick = onConfirm) { Text("Importar") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } }
+        confirmButton = { Button(onClick = onConfirm) { localized("Importar") } },
+        dismissButton = { TextButton(onClick = onDismiss) { localized("Cancelar") } }
     )
 }
 

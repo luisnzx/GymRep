@@ -2,6 +2,7 @@ package com.example.gymtracker.ui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
+import java.util.Locale
 
 enum class AppLanguage(val code: String) {
     SPANISH("es"),
@@ -39,3 +40,6 @@ fun readAppLanguage(prefs: android.content.SharedPreferences): AppLanguage {
     AppLanguageState.english = lang == AppLanguage.ENGLISH
     return lang
 }
+
+/** Single locale for every user-facing number/date format, derived from the in-app language. */
+fun appLocale(): Locale = if (AppLanguageState.english) Locale.ENGLISH else Locale("es", "ES")

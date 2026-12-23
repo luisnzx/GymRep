@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -87,13 +88,9 @@ fun exerciseProgress(sets: List<WorkoutSetEntity>): List<ProgressPoint> {
         .sortedBy { it.date }
 }
 
-private fun appLocale(): Locale = if (com.example.gymtracker.ui.AppLanguageState.english) Locale.ENGLISH else Locale("es", "ES")
+fun formatKg(value: Long): String = LocaleNumbers.integer(appLocale(), value) + " kg"
 
-fun formatKg(value: Long): String =
-    String.format(appLocale(), "%,d kg", value)
-
-fun formatKg(value: Double): String =
-    String.format(appLocale(), "%,.1f kg", value)
+fun formatKg(value: Double): String = LocaleNumbers.kg(appLocale(), value)
 
 fun pointsInWindow(points: List<ProgressPoint>, days: Int, now: Long = System.currentTimeMillis()): List<ProgressPoint> {
     if (days <= 0) return points
@@ -108,10 +105,10 @@ fun improvementKg(points: List<ProgressPoint>): Double? {
 }
 
 fun formatDate(timestampMillis: Long): String =
-    SimpleDateFormat("d MMM yyyy", Locale("es", "ES")).format(Date(timestampMillis))
+    SimpleDateFormat("d MMM yyyy", appLocale()).format(Date(timestampMillis))
 
 fun formatShortDate(timestampMillis: Long): String =
-    SimpleDateFormat("d MMM", Locale("es", "ES")).format(Date(timestampMillis))
+    SimpleDateFormat("d MMM", appLocale()).format(Date(timestampMillis))
 
 @Composable
 fun WeeklyVolumeChart(data: List<WeekVolume>, modifier: Modifier = Modifier) {
@@ -122,6 +119,7 @@ fun WeeklyVolumeChart(data: List<WeekVolume>, modifier: Modifier = Modifier) {
         modifier
             .fillMaxWidth()
             .height(190.dp)
+            .clipToBounds()
             .semantics { contentDescription = "Volumen entrenado por semana de las últimas 8 semanas" }
     ) {
         if (data.isEmpty()) return@Canvas
@@ -166,6 +164,7 @@ fun ExerciseProgressChart(
         modifier
             .fillMaxWidth()
             .height(190.dp)
+            .clipToBounds()
             .pointerInput(points) {
                 if (onPointIndex == null || points.size < 2) return@pointerInput
                 detectTapGestures { offset ->

@@ -410,10 +410,9 @@ class SyncManager(
     }
 
     suspend fun deleteAccount(user: UserEntity): Result {
-            val uid = currentUid()
-            val english = prefs.getString("app_language", "es") == "en"
-            return try {
-                if (user.provider == "google") {
+                val uid = currentUid()
+                val english = prefs.getString("app_language", "es") == "en"
+                return try {
                     val authUser = FirebaseAuth.getInstance().currentUser
                     if (authUser == null || authUser.uid != uid) {
                         return Result(
@@ -421,9 +420,25 @@ class SyncManager(
                             error = DeleteAccountGuard.message(english)
                         )
                     }
-                    // Delete the Firebase Auth account first. A recent-login error
-                    // is therefore caught before Firestore or Room data is wiped,
-                    // so a stale sign-in cannot leave an orphaned Auth account.
+                    // Check recency before touching Firestore or local data. A stale
+                    // session must not reach currentUser.delete() or Firestore writes.
+                    if (DeleteAccountGuard.needsReauth(
+                            authUser.metadata?.lastSignInTimestamp,
+                            System.currentTimeMillis()
+                        )
+                    ) {
+                        return Result(
+                            requiresReauth = true,
+                            error = DeleteAccountGuard.message(english)
+                        )
+                    }
+                    // Delete Firestore first while request.auth.uid is still valid.
+                    deleteSets(uid)
+                    deleteRoutines(uid)
+                    db.collection("users").document(uid).delete().await()
+                    // Then close Auth. If this unexpectedly reports a stale login,
+                    // Firestore is already gone but the user must reauthenticate;
+                    // the recency check above is the normal guard for this case.
                     try {
                         authUser.delete().await()
                     } catch (e: FirebaseAuthRecentLoginRequiredException) {
@@ -434,28 +449,22 @@ class SyncManager(
                     } catch (e: Exception) {
                         return Result(error = errorText(e))
                     }
+                    database.workoutSetDao().deleteWorkoutSetsForUser(user.id)
+                    database.usageLogDao().deleteUsageLogsForUser(user.id)
+                    database.userDao().deleteUserById(user.id)
+                    prefs.edit()
+                        .remove(KEY_LAST_PULL)
+                        .remove(KEY_LAST_PUSH)
+                        .remove(KEY_LAST_OK)
+                        .remove(KEY_ERROR)
+                        .remove(KEY_PROFILE_AT)
+                        .remove(KEY_PROFILE_DIRTY)
+                        .apply()
+                    Result()
+                } catch (e: Exception) {
+                    Result(error = errorText(e))
                 }
-                if (uid != null) {
-                    deleteSets(uid)
-                    deleteRoutines(uid)
-                    db.collection("users").document(uid).delete().await()
-                }
-                database.workoutSetDao().deleteWorkoutSetsForUser(user.id)
-                database.usageLogDao().deleteUsageLogsForUser(user.id)
-                database.userDao().deleteUserById(user.id)
-                prefs.edit()
-                    .remove(KEY_LAST_PULL)
-                    .remove(KEY_LAST_PUSH)
-                    .remove(KEY_LAST_OK)
-                    .remove(KEY_ERROR)
-                    .remove(KEY_PROFILE_AT)
-                    .remove(KEY_PROFILE_DIRTY)
-                    .apply()
-                Result()
-            } catch (e: Exception) {
-                Result(error = errorText(e))
             }
-        }
 
     private suspend fun deleteSets(uid: String) {
             val collection = db.collection("users").document(uid).collection("sets")

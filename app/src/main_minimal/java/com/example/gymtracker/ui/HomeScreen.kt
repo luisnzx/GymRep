@@ -5462,7 +5462,7 @@ private fun ProgressTab(
 
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
 
-                            val windows = listOf(0 to "Todo", 7 to "7 días", 30 to "30 días")
+                            val windows = listOf(0 to localized("Todo"), 7 to localized("7 días"), 30 to localized("30 días"))
 
                             windows.forEach { (days, label) ->
 
@@ -5560,7 +5560,12 @@ private fun ProgressTab(
 
                 Text(
 
-                    "Mejor serie: ${entry.weightKg} kg · $bestRepsLabel · mejor peso absoluto: $bestWeight kg",
+                    localized(
+                        "Mejor serie: %s kg · %s · mejor peso absoluto: %s kg",
+                        entry.weightKg,
+                        bestRepsLabel,
+                        bestWeight
+                    ),
 
                     style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
 

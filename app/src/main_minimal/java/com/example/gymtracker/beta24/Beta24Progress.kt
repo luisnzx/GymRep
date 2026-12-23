@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -31,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -44,8 +46,10 @@ import com.example.gymtracker.entities.WorkoutSetEntity
 import com.example.gymtracker.entities.parseRepsPerSet
 import com.example.gymtracker.entities.setTypes
 import com.example.gymtracker.ui.LocaleNumbers
+import com.example.gymtracker.ui.LocalLayoutConfig
 import com.example.gymtracker.ui.appLocale
 import com.example.gymtracker.ui.localized
+import com.example.gymtracker.ui.muscleByKey
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -137,7 +141,7 @@ fun Beta24ProgressCard(
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Beta 24", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Text(localized("Entrenamiento y medidas"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                 TextButton(onClick = { showImportMenu = true }) { Text("CSV") }
             }
 
@@ -248,6 +252,7 @@ private fun EffectiveSetsBlock(
     machineNames: Map<Long, String>,
     now: Long
 ) {
+    val english = appLocale().language == "en"
     val counts = remember(allSets, now) {
         EffectiveSets.byMuscle(
             allSets,
@@ -269,33 +274,40 @@ private fun EffectiveSetsBlock(
         return
     }
     val max = top.maxOf { it.value }.coerceAtLeast(1)
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         top.forEach { (muscle, sets) ->
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                Text(muscle, modifier = Modifier.size(92.dp), style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        muscleDisplay(muscle, english),
+                        modifier = Modifier.weight(1f),
+                        style = MaterialTheme.typography.labelMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(" $sets", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                }
                 Box(
                     Modifier
-                        .weight(1f)
-                        .height(14.dp)
+                        .fillMaxWidth()
+                        .height(6.dp)
                         .clipToBounds()
-                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f), RoundedCornerShape(4.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f), RoundedCornerShape(3.dp))
                 ) {
                     Box(
                         Modifier
                             .fillMaxWidth(sets.toFloat() / max)
-                            .fillMaxHeight(0.7f)
-                            .align(Alignment.CenterStart)
+                            .fillMaxHeight()
                             .clipToBounds()
-                            .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(4.dp))
+                            .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(3.dp))
                     )
                 }
-                Text(" $sets", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 6.dp))
             }
         }
         val avg = remember(allSets, now) { EffectiveSets.weeklyAverage30Days(allSets, { listOf("full") }, now) }
         Text(
-            localized("Media semanal 30 días: %s", avg.entries.joinToString(" · ") { "${it.key} ${LocaleNumbers.decimal(appLocale(), it.value, 1)}" }.ifEmpty { "—" }),
-            style = MaterialTheme.typography.bodySmall,
+            localized("Media semanal 30 días: %s", avg.entries.joinToString(" · ") { "${muscleDisplay(it.key, english)} ${LocaleNumbers.decimal(appLocale(), it.value, 1)}" }.ifEmpty { "—" }),
+            style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
@@ -385,7 +397,12 @@ private fun BodyMeasurementsBlock(
     }
 
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Button(onClick = onAdd, modifier = Modifier.weight(1f)) { localized("Añadir medición") }
+        Button(
+            onClick = onAdd,
+            modifier = Modifier.weight(1f),
+            colors = ButtonDefaults.buttonColors(contentColor = Color(0xFF0D0D0F)),
+            shape = RoundedCornerShape(LocalLayoutConfig.current.buttonRadius)
+        ) { localized("Añadir medición") }
         TextButton(onClick = { if (measurements.isNotEmpty()) onDelete(measurements.first()) }, enabled = measurements.isNotEmpty()) { localized("Borrar última") }
     }
     if (measurements.isNotEmpty()) {
@@ -445,6 +462,9 @@ private fun ImportPreviewDialog(
         dismissButton = { TextButton(onClick = onDismiss) { localized("Cancelar") } }
     )
 }
+
+private fun muscleDisplay(key: String, english: Boolean): String =
+    muscleByKey(key)?.let { if (english) it.en else it.es } ?: key.replaceFirstChar { it.uppercase() }
 
 private fun measurementsCsv(readings: List<BodyMeasurementEntity>): String {
     val sb = StringBuilder("dateMillis,weightKg,waistCm,chestCm,armCm,thighCm,note\n")

@@ -25,7 +25,7 @@
 <body>
 <main>
   <h1>Términos de servicio de GymTracker</h1>
-  <p class="meta">Última actualización: 20 de diciembre de 2026 · Versión 1.2 (app 3.11.0-beta.27)</p>
+  <p class="meta">Última actualización: 20 de diciembre de 2026 · Versión 1.2 (app 3.11.0-beta.28)</p>
 
   <div class="card">
     <p>Al descargar, instalar o usar GymTracker aceptas estos términos. Si no estás de acuerdo, no uses la app. Los términos se rigen por la legislación española y, para consumidores, por las normas mandatorias de su país de residencia.</p>
@@ -39,7 +39,7 @@
   <ul>
     <li>Puedes crear una cuenta con correo y contraseña (locales en el dispositivo) o iniciar sesión con Google. La sincronización opcional con Firebase/Firestore requiere una cuenta de Google existente y conexión a internet; no se crean cuentas nuevas en el servidor por el acto de iniciar sesión.</li>
     <li>Debes proporcionar información verdadera y mantener tus credenciales privadas. Eres responsable de la actividad que ocurra bajo tu cuenta.</li>
-    <li>Puedes cerrar sesión y eliminar tu cuenta desde Perfil → Eliminar cuenta, o solicitar la baja desde la web. Para cuentas de Google, la app cierra primero la cuenta de Firebase Authentication; si la sesión es demasiado antigua, detecta <code>FirebaseAuthRecentLoginRequiredException</code> y no borra Firestore ni Room, mostrando un mensaje para reautenticar y reintentar. Si el cierre de Auth se completa, la app borra las series y rutinas de Firestore y luego los datos locales de Room. Si un paso falla, se informa y se reintenta; solo se conserva el mínimo necesario hasta resolverlo. La web es una solicitud manual revisada en un plazo no superior a 30 días.</li>
+    <li>Puedes cerrar sesión y eliminar tu cuenta desde Perfil → Eliminar cuenta, o solicitar la baja desde la web. La app comprueba primero la antigüedad de la sesión (último inicio de sesión de menos de 5 minutos o ausente). Si es válida, borra primero Firestore —series, rutinas y el documento del usuario— mientras la autenticación sigue siendo válida, después cierra la cuenta de Firebase Authentication y por último borra los datos locales de Room. Si la sesión es demasiado antigua, detecta <code>FirebaseAuthRecentLoginRequiredException</code> o la comprobación de antigüedad y no borra nada, mostrando un mensaje para reautenticar y reintentar. Si un paso falla, se informa y se reintenta; solo se conserva el mínimo necesario hasta resolverlo. La web es una solicitud manual revisada en un plazo no superior a 30 días.</li>
     <li>No puedes vender, compartir ni ceder el acceso a la app ni a tus datos, salvo autorización escrita.</li>
   </ul>
 
@@ -79,9 +79,9 @@
 
   <section class="card" id="english">
     <h2>English</h2>
-    <p><strong>Version:</strong> 1.2 (app 3.11.0-beta.27), updated 23 December 2026.</p>
+    <p><strong>Version:</strong> 1.2 (app 3.11.0-beta.28), updated 23 December 2026.</p>
     <p>These terms govern GymTracker. Workouts are stored locally in Room; with an existing Google account and sync enabled, the profile and workouts can sync to Firebase Firestore. Health Connect step reads are optional and on-device for the activity summary. Voice uses the Android platform SpeechRecognizer / device speech service; the app does not record or upload audio, does not bundle a voice model, and does not use Vosk or JNA.</p>
-    <p>You may sign out and delete your account from Profile → Delete account, or request deletion from the web. For Google accounts, the app closes Firebase Auth first; if the sign-in is too old it detects <code>FirebaseAuthRecentLoginRequiredException</code> and deletes neither Firestore nor Room data, showing a message to sign in again and retry. If Auth deletion succeeds, it deletes the Firestore sets/routines and then local Room data. If a step fails, it reports the error and retries; only the minimum necessary data is kept. The web request is manual and reviewed within 30 days.</p>
+    <p>You may sign out and delete your account from Profile → Delete account, or request deletion from the web. The app first checks session recency (last sign-in less than 5 minutes ago, or missing). If valid, it deletes Firestore first — sets, routines, and the user document — while authentication is still valid, then closes the Firebase Auth account, and finally deletes local Room data. If the session is too old, it detects <code>FirebaseAuthRecentLoginRequiredException</code> or the recency check and deletes nothing, showing a message to sign in again and retry. If a step fails, it reports the error and retries; only the minimum necessary data is kept. The web request is manual and reviewed within 30 days.</p>
     <p>Responsible: [[DEVELOPER_LEGAL_NAME]]. Contact: [[CONTACT_EMAIL]]. GitHub: https://github.com/luisnzx/GymTracker/issues.</p>
   </section>
 </main>

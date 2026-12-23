@@ -29,6 +29,24 @@ class DeleteAccountGuardTest {
         assertFalse(DeleteAccountGuard.message(english = false).contains("Sign in again"))
     }
 
+    @Test
+    fun staleSessionRequiresReauth() {
+        val now = 1_000_000L
+        assertTrue(DeleteAccountGuard.needsReauth(now - 6 * 60 * 1000L, now))
+    }
+
+    @Test
+    fun freshSessionDoesNotRequireReauth() {
+        val now = 1_000_000L
+        assertFalse(DeleteAccountGuard.needsReauth(now - 4 * 60 * 1000L, now))
+    }
+
+    @Test
+    fun nullSessionRequiresReauth() {
+        val now = 1_000_000L
+        assertTrue(DeleteAccountGuard.needsReauth(null, now))
+    }
+
     private companion object {
         const val english = true
     }

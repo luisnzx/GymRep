@@ -2,14 +2,15 @@ package com.example.gymtracker.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -17,8 +18,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
-/** Minimal Profile → Diseño y estructura editor. Saves immediately; the theme
- *  listens to prefs and recomposes, so changes appear live. */
+/**
+ * Minimal Profile → Diseño y estructura editor. Saves immediately; the theme
+ * listens to prefs and recomposes, so changes appear live.
+ *
+ * Options use FlowRow (max 2 per row) so a 360 dp phone can never compress the
+ * third chip to one character. Content scrolls inside the dialog while the title
+ * and "Listo" action stay fixed; the surface is a neutral theme surface with no
+ * tonal elevation.
+ */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DesignEditorSheet(
     config: LayoutConfig,
@@ -29,13 +38,22 @@ fun DesignEditorSheet(
         onDismissRequest = onDismiss,
         title = { Text(localized("Diseño y estructura")) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
                 Text(
                     localized("Preset"),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.Center
+                ) {
                     LayoutPreset.entries.forEach { preset ->
                         FilterChip(
                             selected = config.preset == preset,
@@ -46,7 +64,10 @@ fun DesignEditorSheet(
                 }
 
                 Text(localized("Estilo de tarjeta"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.Center
+                ) {
                     CardStyle.entries.forEach { style ->
                         FilterChip(
                             selected = config.cardStyle == style,
@@ -57,7 +78,10 @@ fun DesignEditorSheet(
                 }
 
                 Text(localized("Esquinas"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.Center
+                ) {
                     CornerStyle.entries.forEach { corner ->
                         FilterChip(
                             selected = config.corners == corner,
@@ -68,7 +92,10 @@ fun DesignEditorSheet(
                 }
 
                 Text(localized("Densidad"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.Center
+                ) {
                     UiDensity.entries.forEach { density ->
                         FilterChip(
                             selected = config.density == density,
@@ -79,7 +106,10 @@ fun DesignEditorSheet(
                 }
 
                 Text(localized("Vista de rutinas"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.Center
+                ) {
                     RoutineCardStyle.entries.forEach { style ->
                         FilterChip(
                             selected = config.routineCards == style,
@@ -119,9 +149,12 @@ fun DesignEditorSheet(
                 TextButton(onClick = { onConfigChange(LayoutConfig.DEFAULT) }) {
                     Text(localized("Restablecer"))
                 }
+                }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(localized("Listo")) } }
+        confirmButton = { TextButton(onClick = onDismiss) { Text(localized("Listo")) } },
+        containerColor = MaterialTheme.colorScheme.surface,
+        tonalElevation = 0.dp
     )
 }
 

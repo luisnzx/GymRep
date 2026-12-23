@@ -735,4 +735,15 @@ internal val EnglishStrings: Map<String, String> = mapOf(
     "7 días" to "7 days",
     "30 días" to "30 days",
     "Entrenamiento y medidas" to "Training & body",
+    "Diseño y estructura" to "Layout & structure",
+    "Elige una estructura" to "Choose a structure",
+    "Clásico" to "Classic",
+    "Editorial" to "Editorial",
+    "Equilibrado y completo" to "Balanced and complete",
+    "Lista con divisores y aire" to "Divider list, airy",
+    "Dashboard denso con bordes" to "Dense outlined dashboard",
+    "Hero redondo y menos ruido" to "Rounded hero, less clutter",
+    "Activo" to "Active",
+    "Personalizar manualmente" to "Customize manually",
+    "Ocultar controles" to "Hide controls"
   )

@@ -25,7 +25,7 @@
 <body>
 <main>
   <h1>Términos de servicio de GymTracker</h1>
-  <p class="meta">Última actualización: 20 de diciembre de 2026 · Versión 1.2 (app 3.11.0-beta.28)</p>
+  <p class="meta">Última actualización: 20 de diciembre de 2026 · Versión 1.2 (app 3.11.0-beta.29)</p>
 
   <div class="card">
     <p>Al descargar, instalar o usar GymTracker aceptas estos términos. Si no estás de acuerdo, no uses la app. Los términos se rigen por la legislación española y, para consumidores, por las normas mandatorias de su país de residencia.</p>
@@ -79,7 +79,7 @@
 
   <section class="card" id="english">
     <h2>English</h2>
-    <p><strong>Version:</strong> 1.2 (app 3.11.0-beta.28), updated 23 December 2026.</p>
+    <p><strong>Version:</strong> 1.2 (app 3.11.0-beta.29), updated 23 December 2026.</p>
     <p>These terms govern GymTracker. Workouts are stored locally in Room; with an existing Google account and sync enabled, the profile and workouts can sync to Firebase Firestore. Health Connect step reads are optional and on-device for the activity summary. Voice uses the Android platform SpeechRecognizer / device speech service; the app does not record or upload audio, does not bundle a voice model, and does not use Vosk or JNA.</p>
     <p>You may sign out and delete your account from Profile → Delete account, or request deletion from the web. The app first checks session recency (last sign-in less than 5 minutes ago, or missing). If valid, it deletes Firestore first — sets, routines, and the user document — while authentication is still valid, then closes the Firebase Auth account, and finally deletes local Room data. If the session is too old, it detects <code>FirebaseAuthRecentLoginRequiredException</code> or the recency check and deletes nothing, showing a message to sign in again and retry. If a step fails, it reports the error and retries; only the minimum necessary data is kept. The web request is manual and reviewed within 30 days.</p>
     <p>Responsible: [[DEVELOPER_LEGAL_NAME]]. Contact: [[CONTACT_EMAIL]]. GitHub: https://github.com/luisnzx/GymTracker/issues.</p>

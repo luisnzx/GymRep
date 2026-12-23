@@ -112,4 +112,14 @@ class MuscleModelTest {
         assertEquals(1, snapshot.windowDays)
         assertTrue(snapshot.muscles.getValue(Muscle.QUAD).sets >= 1)
     }
+    @Test
+    fun `full bucket renders as full body not truncated Full`() {
+        assertEquals("Cuerpo completo", muscleLabel("full", english = false))
+        assertEquals("Full body", muscleLabel("full", english = true))
+        // Real keys keep their localized names.
+        assertEquals("Pecho", muscleLabel("chest", english = false))
+        assertEquals("Chest", muscleLabel("chest", english = true))
+        // Unknown keys still degrade to a capitalized label.
+        assertEquals("Core", muscleLabel("core", english = false))
+    }
 }

@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -125,22 +126,22 @@ fun ExerciseDetailSheet(
             }
         }
 
-        Text(localized("Estimado 1RM"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-        TrendChart(
-            points = detail.points,
-            value = { it.bestE1rmKg },
-            color = MaterialTheme.colorScheme.primary,
-            emptyText = localized("Sin datos todavía."),
-            onPoint = { selectedIndex = it }
-        )
-        Text(localized("Volumen por sesión"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-        TrendChart(
-            points = detail.points,
-            value = { it.volumeKg.toDouble() },
-            color = MaterialTheme.colorScheme.secondary,
-            emptyText = localized("Sin volumen todavía."),
-            onPoint = { selectedIndex = it }
-        )
+        if (showsTrendCharts(detail.points)) {
+            Text(localized("Estimado 1RM"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            TrendChart(
+                points = detail.points,
+                value = { it.bestE1rmKg },
+                color = MaterialTheme.colorScheme.primary,
+                onPoint = { selectedIndex = it }
+            )
+            Text(localized("Volumen por sesión"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            TrendChart(
+                points = detail.points,
+                value = { it.volumeKg.toDouble() },
+                color = MaterialTheme.colorScheme.secondary,
+                onPoint = { selectedIndex = it }
+            )
+        }
         selected?.let { point ->
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -176,6 +177,8 @@ fun ExerciseDetailSheet(
             shape = RoundedCornerShape(LocalLayoutConfig.current.buttonRadius)
         ) { Text(localized("Registrar serie")) }
         OutlinedShareButton(onClick = onShare) { Text(localized("Compartir resumen")) }
+        Spacer(Modifier.navigationBarsPadding())
+        Spacer(Modifier.height(24.dp))
         }
     }
 }
@@ -206,17 +209,25 @@ private fun ChartTooltip(date: Long, primary: String, secondary: String) {
     }
 }
 
+/**
+ * Charts need at least two points to draw a trend. With 0 or 1 sessions the
+ * sheet shows only the compact empty-state card instead of two large empty grids.
+ */
+internal fun showsTrendCharts(points: List<ExercisePoint>): Boolean = points.size >= 2
+
 @Composable
 private fun TrendChart(
     points: List<ExercisePoint>,
     value: (ExercisePoint) -> Double,
     color: Color,
-    emptyText: String,
     onPoint: (Int) -> Unit
 ) {
     var tapped by remember(points) { mutableIntStateOf(-1) }
     if (points.isNotEmpty() && (tapped < 0 || tapped >= points.size)) tapped = 0
     val selected = points.getOrNull(tapped)
+    val values = remember(points) { points.map(value) }
+    val gridColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.18f)
+    val selectedDot = MaterialTheme.colorScheme.onPrimary
 
     Canvas(
             modifier = Modifier
@@ -259,7 +270,7 @@ private fun TrendChart(
             fun x(date: Long): Float = left + ((date - minX).toFloat() / (maxX - minX)) * (right - left)
             fun y(value: Double): Float = bottom - (((value - minY) / range) * (bottom - top)).toFloat()
 
-            val grid = Color(0xFF3A3D35)
+            val grid = gridColor
             for (index in 0..4) {
                 val yPos = bottom - (bottom - top) * index / 4f
                 drawLine(grid, Offset(left, yPos), Offset(right, yPos), 1f)
@@ -273,12 +284,12 @@ private fun TrendChart(
             val line = Path()
             points.forEachIndexed { index, point ->
                 val px = x(point.date)
-                val py = y(value(point))
+                val py = y(values[index])
                 if (index == 0) line.moveTo(px, py) else line.lineTo(px, py)
             }
             val area = Path().apply {
                 moveTo(x(points.first().date), bottom)
-                points.forEach { lineTo(x(it.date), y(value(it))) }
+                points.forEachIndexed { index, point -> lineTo(x(point.date), y(values[index])) }
                 lineTo(x(points.last().date), bottom)
                 close()
             }
@@ -286,7 +297,7 @@ private fun TrendChart(
             drawPath(line, color, style = Stroke(width = 3f))
             points.forEachIndexed { index, point ->
                 val isSelected = index == tapped
-                drawCircle(if (isSelected) Color.White else color, radius = if (isSelected) 6f else 3.5f, center = Offset(x(point.date), y(value(point))))
+                drawCircle(if (isSelected) selectedDot else color, radius = if (isSelected) 6f else 3.5f, center = Offset(x(point.date), y(values[index])))
             }
         }
 }

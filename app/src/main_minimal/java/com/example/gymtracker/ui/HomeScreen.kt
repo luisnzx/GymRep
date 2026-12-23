@@ -1162,7 +1162,7 @@ private fun RoutineCard(
 
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
 
-                items(routine.second) { exerciseName ->
+                items(routine.second, key = { exerciseName -> exerciseName }, contentType = { "routineExercise" }) { exerciseName ->
 
                     val exercise = exerciseSeeds.firstOrNull { it.name == exerciseName }
 
@@ -1544,35 +1544,42 @@ private fun HomeTab(
 
     val weekStart = getWeekStartMillis()
 
-    val todaySetsList = allSets.filter { it.date >= todayStart }
+    val todaySetsList = remember(allSets, todayStart) { allSets.filter { it.date >= todayStart } }
 
-    val weekSetsList = allSets.filter { it.date >= weekStart }
+    val weekSetsList = remember(allSets, weekStart) { allSets.filter { it.date >= weekStart } }
 
     val todaySets = todaySetsList.size
 
     val weekSets = weekSetsList.size
 
-    val weekVolume = weekSetsList.sumOf { it.volumeKg() }
+    val weekVolume = remember(weekSetsList) { weekSetsList.sumOf { it.volumeKg() } }
 
-    val lastDay = allSets.maxOfOrNull { it.date }?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalDate() }
-
-    val lastSets = allSets.filter {
-
-        lastDay != null && Instant.ofEpochMilli(it.date).atZone(zone).toLocalDate() == lastDay
-
+    val lastDay = remember(allSets) {
+        allSets.maxOfOrNull { it.date }?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalDate() }
     }
 
-    val lastVolume = lastSets.sumOf { it.volumeKg() }
+    val lastSets = remember(allSets, lastDay) {
+        allSets.filter {
+            lastDay != null && Instant.ofEpochMilli(it.date).atZone(zone).toLocalDate() == lastDay
+        }
+    }
 
-    val bestSet = lastSets.maxByOrNull { it.weightKg * it.totalReps() }
+    val lastVolume = remember(lastSets) { lastSets.sumOf { it.volumeKg() } }
+
+    val bestSet = remember(lastSets) { lastSets.maxByOrNull { it.weightKg * it.totalReps() } }
 
     val dateLocale = if (LocalAppLanguage.current == AppLanguage.ENGLISH) Locale.ENGLISH else Locale("es", "ES")
 
-    val lastLabel = lastDay?.let { DateTimeFormatter.ofPattern("d MMM", dateLocale).format(it) }
+    // Date/number formatters are expensive and stable per language: build them once.
+    val lastLabel = remember(lastDay, dateLocale) {
+        lastDay?.let { DateTimeFormatter.ofPattern("d MMM", dateLocale).format(it) }
+    }
 
-    val fmt = NumberFormat.getIntegerInstance(dateLocale)
+    val fmt = remember(dateLocale) { NumberFormat.getIntegerInstance(dateLocale) }
 
-    val dateLabel = DateTimeFormatter.ofPattern("d MMM", dateLocale).format(today)
+    val dateLabel = remember(today, dateLocale) {
+        DateTimeFormatter.ofPattern("d MMM", dateLocale).format(today)
+    }
 
 
 
@@ -1860,7 +1867,7 @@ private fun ExercisesTab(
 
                 ) {
 
-                    items(categories) { name ->
+                    items(categories, key = { name -> name }, contentType = { "categoryChip" }) { name ->
 
                         PillChip(
 
@@ -1878,7 +1885,7 @@ private fun ExercisesTab(
 
             }
 
-            items(visible) { exercise ->
+            items(visible, key = { exercise -> exercise.name }, contentType = { "exerciseRow" }) { exercise ->
 
                 ExerciseRow(
 
@@ -2288,7 +2295,7 @@ private fun RoutinesTab(
 
             item { Text(localized("Tus rutinas"), style = androidx.compose.material3.MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) }
 
-            items(customRoutines) { routine ->
+            items(customRoutines, key = { routine -> routine.first }, contentType = { "routineCard" }) { routine ->
 
                 RoutineCard(
 
@@ -2438,7 +2445,7 @@ private fun RoutinesTab(
 
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
 
-                        items(exerciseCategories) { categoryName ->
+                        items(exerciseCategories, key = { categoryName -> categoryName }, contentType = { "exerciseCategoryChip" }) { categoryName ->
 
                             PillChip(
 
@@ -2466,7 +2473,7 @@ private fun RoutinesTab(
 
                     LazyColumn(Modifier.heightIn(max = 320.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
 
-                        items(visibleExercises) { exercise ->
+                        items(visibleExercises, key = { exercise -> exercise.name }, contentType = { "exerciseSelectRow" }) { exercise ->
 
                             val checked = exercise.name in selectedExerciseNames
 
@@ -3320,7 +3327,7 @@ private fun RankedTab(
 
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
 
-                    items(groups) { group ->
+                    items(groups, key = { group -> group.id }, contentType = { "groupChip" }) { group ->
 
                         PillChip(label = group.name, selected = group.id == selectedGroupId, onClick = { selectedGroupId = group.id })
 
@@ -3460,7 +3467,7 @@ private fun RankedTab(
 
             item { Text(localized("Clasificación · %s", selectedGroup.name), style = androidx.compose.material3.MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) }
 
-            items(leaderboard) { entry ->
+            items(leaderboard, key = { entry -> entry.name }, contentType = { "leaderboardEntry" }) { entry ->
 
                 val tier = tierFor(entry.score)
 
@@ -4660,13 +4667,15 @@ private fun DayDetail(
 
     val locale = if (LocalAppLanguage.current == AppLanguage.ENGLISH) Locale.ENGLISH else Locale("es", "ES")
 
-    Surface(shape = RoundedCornerShape(16.dp), color = colors.surfaceVariant, tonalElevation = 0.dp) {
+        val dateFormat = remember(locale) { java.time.format.DateTimeFormatter.ofPattern("d MMMM yyyy", locale) }
 
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Surface(shape = RoundedCornerShape(16.dp), color = colors.surfaceVariant, tonalElevation = 0.dp) {
 
-            Text(
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
 
-                text = java.time.format.DateTimeFormatter.ofPattern("d MMMM yyyy", Locale("es", "ES")).format(selected.date),
+                Text(
+
+                    text = dateFormat.format(selected.date),
 
                 style = MaterialTheme.typography.labelLarge,
 
@@ -5436,7 +5445,7 @@ private fun ProgressTab(
 
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
 
-                        items(machineIds) { id ->
+                        items(machineIds, key = { id -> id }, contentType = { "machineChip" }) { id ->
 
                             PillChip(
 
@@ -7596,9 +7605,13 @@ private fun ProfileTab(
 
                     if (consentActive) {
 
-                        val consentAt = user?.healthConsentAt ?: 0L
+                                            val consentAt = user?.healthConsentAt ?: 0L
 
-                        val consentText = if (consentAt > 0) SimpleDateFormat("d MMMM yyyy", Locale("es", "ES")).format(Date(consentAt)) else "—"
+                        val consentLocale = if (AppLanguageState.english) Locale.ENGLISH else Locale("es", "ES")
+
+                        val consentFormat = remember(consentLocale) { SimpleDateFormat("d MMMM yyyy", consentLocale) }
+
+                        val consentText = if (consentAt > 0) consentFormat.format(Date(consentAt)) else "—"
 
                         Text(localized("Consentimiento activo desde %s.", consentText), style = MaterialTheme.typography.bodySmall)
 

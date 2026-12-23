@@ -97,6 +97,19 @@ fun muscleByKey(key: String): Muscle? =
         it.key == key || it.es.equals(key, ignoreCase = true) || it.en.equals(key, ignoreCase = true)
     }
 
+/**
+ * Display name for a muscle bucket. The analytics layer also uses the coarse
+ * "full" bucket (whole-body sessions), which must not be rendered as the bare
+ * string "Full": it gets the proper "Cuerpo completo" / "Full body" label.
+ */
+fun muscleLabel(key: String, english: Boolean): String {
+    muscleByKey(key)?.let { return if (english) it.en else it.es }
+    return when (key.trim().lowercase()) {
+        "full" -> if (english) "Full body" else "Cuerpo completo"
+        else -> key.replaceFirstChar { it.uppercase() }
+    }
+}
+
 private const val DAY_MS = 86_400_000L
 
 private data class Acc(val volumeKg: Long, val sets: Int, val lastDate: Long)

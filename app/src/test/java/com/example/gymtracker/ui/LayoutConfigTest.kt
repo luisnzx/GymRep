@@ -42,10 +42,10 @@ class LayoutConfigTest {
     }
 
     @Test
-    fun compactoPresetIsFlatAndDense() {
+    fun compactoPresetIsOutlinedSharpAndDense() {
         val c = LayoutConfig.fromPreset(LayoutPreset.COMPACTO)
         assertEquals(LayoutPreset.COMPACTO, c.preset)
-        assertEquals(CardStyle.DIVIDER_LIST, c.cardStyle)
+        assertEquals(CardStyle.OUTLINED, c.cardStyle)
         assertEquals(CornerStyle.SHARP, c.corners)
         assertEquals(6.dp, c.cardRadius)
         assertEquals(UiDensity.COMPACT, c.density)
@@ -54,11 +54,11 @@ class LayoutConfigTest {
     }
 
     @Test
-    fun enfoquePresetHidesPlanAndFeatured() {
+    fun enfoquePresetPutsTodayFirstAndHidesStats() {
         val c = LayoutConfig.fromPreset(LayoutPreset.ENFOQUE)
-        assertEquals(listOf(HomeSection.TODAY_SESSION, HomeSection.STATS_ROW, HomeSection.LAST_SESSION), c.homeSections)
-        assertEquals(setOf(HomeSection.TODAY_SESSION, HomeSection.STATS_ROW, HomeSection.LAST_SESSION), c.enabledSections)
-        assertEquals(false, c.isEnabled(HomeSection.PLAN))
+        assertEquals(listOf(HomeSection.TODAY_SESSION, HomeSection.PLAN, HomeSection.LAST_SESSION), c.homeSections)
+        assertEquals(setOf(HomeSection.TODAY_SESSION, HomeSection.PLAN, HomeSection.LAST_SESSION), c.enabledSections)
+        assertEquals(false, c.isEnabled(HomeSection.STATS_ROW))
         assertEquals(false, c.isEnabled(HomeSection.FEATURED_EXERCISES))
     }
 

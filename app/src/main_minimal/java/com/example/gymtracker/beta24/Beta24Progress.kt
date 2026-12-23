@@ -48,8 +48,9 @@ import com.example.gymtracker.entities.setTypes
 import com.example.gymtracker.ui.LocaleNumbers
 import com.example.gymtracker.ui.LocalLayoutConfig
 import com.example.gymtracker.ui.appLocale
+import com.example.gymtracker.ui.contentColorFor
 import com.example.gymtracker.ui.localized
-import com.example.gymtracker.ui.muscleByKey
+import com.example.gymtracker.ui.muscleLabel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -362,6 +363,7 @@ private fun BodyMeasurementsBlock(
     val avg7 = remember(readings, now) { BodyStats.movingAverageWeight(readings, now, 7) }
     val delta = remember(readings, now) { BodyStats.deltaVsDaysAgo(readings, now, 7) }
     val trend = remember(readings, now) { BodyStats.dailyTrend(readings, now, 14) }
+    val dateFormat = remember(appLocale()) { SimpleDateFormat("dd/MM/yyyy", appLocale()) }
 
     Text(localized("Peso y medidas"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -400,14 +402,17 @@ private fun BodyMeasurementsBlock(
         Button(
             onClick = onAdd,
             modifier = Modifier.weight(1f),
-            colors = ButtonDefaults.buttonColors(contentColor = Color(0xFF0D0D0F)),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = contentColorFor(MaterialTheme.colorScheme.primary)
+            ),
             shape = RoundedCornerShape(LocalLayoutConfig.current.buttonRadius)
         ) { localized("Añadir medición") }
         TextButton(onClick = { if (measurements.isNotEmpty()) onDelete(measurements.first()) }, enabled = measurements.isNotEmpty()) { localized("Borrar última") }
     }
     if (measurements.isNotEmpty()) {
         Text(
-            localized("Última: %s", SimpleDateFormat("dd/MM/yyyy", appLocale()).format(Date(measurements.first().dateMillis))) +
+            localized("Última: %s", dateFormat.format(Date(measurements.first().dateMillis))) +
                 if (measurements.first().note.isNullOrBlank()) "" else " · ${measurements.first().note}",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -418,24 +423,39 @@ private fun BodyMeasurementsBlock(
 @Composable
 private fun BodyMeasurementDialog(onDismiss: () -> Unit, onSave: (Pair<Long, Double?>) -> Unit) {
     var weight by remember { mutableStateOf("") }
+    val parsed = weight.replace(',', '.').toDoubleOrNull()
+    val valid = parsed != null && parsed > 0
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { localized("Nuevo peso") },
+        title = { Text(localized("Nuevo peso")) },
         text = {
-            OutlinedTextField(
-                value = weight,
-                onValueChange = { weight = it.filter { c -> c.isDigit() || c == '.' || c == ',' } },
-                label = { Text("kg") },
-                singleLine = true
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                OutlinedTextField(
+                    value = weight,
+                    onValueChange = { weight = it.filter { c -> c.isDigit() || c == '.' || c == ',' } },
+                    label = { Text(localized("Peso (kg)")) },
+                    placeholder = { Text(localized("0,0")) },
+                    singleLine = true,
+                    isError = weight.isNotBlank() && !valid,
+                    supportingText = if (weight.isNotBlank() && !valid) {
+                        { Text(localized("Introduce un peso mayor que 0"), color = MaterialTheme.colorScheme.error) }
+                    } else null
+                )
+            }
         },
         confirmButton = {
-            Button(onClick = {
-                val value = weight.replace(',', '.').toDoubleOrNull()
-                if (value != null && value > 0) onSave(System.currentTimeMillis() to value)
-            }) { localized("Guardar") }
+            Button(
+                onClick = { onSave(System.currentTimeMillis() to parsed!!) },
+                enabled = valid,
+                shape = RoundedCornerShape(LocalLayoutConfig.current.buttonRadius)
+            ) { localized("Guardar") }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { localized("Cancelar") } }
+        dismissButton = {
+            TextButton(
+                onClick = onDismiss,
+                shape = RoundedCornerShape(LocalLayoutConfig.current.buttonRadius)
+            ) { localized("Cancelar") }
+        }
     )
 }
 
@@ -458,13 +478,17 @@ private fun ImportPreviewDialog(
                 Text(localized("Se insertarán solo las series nuevas."), style = MaterialTheme.typography.bodySmall)
             }
         },
-        confirmButton = { Button(onClick = onConfirm) { localized("Importar") } },
+        confirmButton = {
+            Button(
+                onClick = onConfirm,
+                shape = RoundedCornerShape(LocalLayoutConfig.current.buttonRadius)
+            ) { localized("Importar") }
+        },
         dismissButton = { TextButton(onClick = onDismiss) { localized("Cancelar") } }
     )
 }
 
-private fun muscleDisplay(key: String, english: Boolean): String =
-    muscleByKey(key)?.let { if (english) it.en else it.es } ?: key.replaceFirstChar { it.uppercase() }
+private fun muscleDisplay(key: String, english: Boolean): String = muscleLabel(key, english)
 
 private fun measurementsCsv(readings: List<BodyMeasurementEntity>): String {
     val sb = StringBuilder("dateMillis,weightKg,waistCm,chestCm,armCm,thighCm,note\n")

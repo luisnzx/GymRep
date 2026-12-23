@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.dp
  */
 enum class LayoutPreset(val pref: String) {
     EQUILIBRADO("equilibrado"),
+    EDITORIAL("editorial"),
     COMPACTO("compacto"),
     ENFOQUE("enfoque");
 }
@@ -73,6 +74,19 @@ data class LayoutConfig(
 
     val isCompact: Boolean get() = density == UiDensity.COMPACT
 
+    /** Vertical rhythm between Home modules: the editorial preset is deliberately airy. */
+    val sectionSpacing: Dp get() = when (cardStyle) {
+        CardStyle.DIVIDER_LIST -> 20.dp
+        CardStyle.OUTLINED -> 14.dp
+        CardStyle.SURFACE -> 12.dp
+    }
+
+    /** Corner radius used by routine rows and list separators (0 for divider lists). */
+    val listRadius: Dp get() = when (cardStyle) {
+        CardStyle.DIVIDER_LIST -> 0.dp
+        else -> cardRadius
+    }
+
     fun isEnabled(section: HomeSection): Boolean = section in enabledSections
 
     /** Moves [section] by [delta] (-1 up / +1 down) with bounds guards. */
@@ -92,17 +106,32 @@ data class LayoutConfig(
 
         fun fromPreset(preset: LayoutPreset): LayoutConfig = when (preset) {
             LayoutPreset.EQUILIBRADO -> DEFAULT
-            LayoutPreset.COMPACTO -> DEFAULT.copy(
-                preset = LayoutPreset.COMPACTO,
+            LayoutPreset.EDITORIAL -> DEFAULT.copy(
+                preset = LayoutPreset.EDITORIAL,
                 cardStyle = CardStyle.DIVIDER_LIST,
                 corners = CornerStyle.SHARP,
+                density = UiDensity.NORMAL,
+                routineCards = RoutineCardStyle.LIST,
+                homeSections = listOf(HomeSection.PLAN, HomeSection.TODAY_SESSION),
+                enabledSections = setOf(HomeSection.PLAN, HomeSection.TODAY_SESSION)
+            )
+            LayoutPreset.COMPACTO -> DEFAULT.copy(
+                preset = LayoutPreset.COMPACTO,
+                cardStyle = CardStyle.OUTLINED,
+                corners = CornerStyle.SHARP,
                 density = UiDensity.COMPACT,
-                routineCards = RoutineCardStyle.LIST
+                routineCards = RoutineCardStyle.LIST,
+                homeSections = listOf(HomeSection.TODAY_SESSION, HomeSection.STATS_ROW, HomeSection.LAST_SESSION),
+                enabledSections = setOf(HomeSection.TODAY_SESSION, HomeSection.STATS_ROW, HomeSection.LAST_SESSION)
             )
             LayoutPreset.ENFOQUE -> DEFAULT.copy(
                 preset = LayoutPreset.ENFOQUE,
-                homeSections = listOf(HomeSection.TODAY_SESSION, HomeSection.STATS_ROW, HomeSection.LAST_SESSION),
-                enabledSections = setOf(HomeSection.TODAY_SESSION, HomeSection.STATS_ROW, HomeSection.LAST_SESSION)
+                cardStyle = CardStyle.SURFACE,
+                corners = CornerStyle.ROUNDED,
+                density = UiDensity.NORMAL,
+                routineCards = RoutineCardStyle.THUMBNAILS,
+                homeSections = listOf(HomeSection.TODAY_SESSION, HomeSection.PLAN, HomeSection.LAST_SESSION),
+                enabledSections = setOf(HomeSection.TODAY_SESSION, HomeSection.PLAN, HomeSection.LAST_SESSION)
             )
         }
 

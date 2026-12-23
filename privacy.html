@@ -28,7 +28,7 @@
 <body>
 <main>
   <h1>Política de privacidad de GymTracker</h1>
-  <p class="meta">Última actualización: 20 de diciembre de 2026 · Versión 3.11.0-beta.28</p>
+  <p class="meta">Última actualización: 20 de diciembre de 2026 · Versión 3.11.0-beta.29</p>
 
   <div class="card">
     <p><strong>Responsable del tratamiento:</strong> GymTracker, desarrollador individual (GitHub: <a href="https://github.com/luisnzx/GymTracker">github.com/luisnzx/GymTracker</a>).</p>
@@ -98,7 +98,7 @@
 
   <section class="card" id="english">
     <h2>English</h2>
-    <p><strong>Version:</strong> 3.11.0-beta.28 (updated 23 December 2026).</p>
+    <p><strong>Version:</strong> 3.11.0-beta.29 (updated 23 December 2026).</p>
     <p><strong>Data:</strong> GymTracker stores workouts locally in Room. With an existing Google account and sync enabled, it can sync the profile and workouts to Firebase Firestore. Health Connect step reads are optional, happen on-device for the activity summary, and are not saved to the profile or synced. Voice uses the Android platform SpeechRecognizer / device speech service; the app does not record or upload audio, does not bundle a voice model, and does not use Vosk or JNA. The app does not collect contacts, location, device images or user files.</p>
     <p><strong>Voice:</strong> the microphone is used only while the user starts voice mode. No audio is recorded, uploaded or backed up (<code>allowBackup=false</code>). No voice model is bundled, Vosk is not downloaded, and JNA is not used. The device or the speech service configured by the manufacturer/user may perform recognition on-device or remotely; the app does not control that or send those data itself.</p>
     <p><strong>Account deletion:</strong> in-app Profile → Delete account. The app first checks session recency (last sign-in less than 5 minutes ago, or missing). If valid, it deletes Firestore first — sets, routines, and the user document — while authentication is still valid, then closes the Firebase Auth account, and finally deletes local Room data and settings. If the session is too old, it detects <code>FirebaseAuthRecentLoginRequiredException</code> or the recency check and deletes nothing; it shows a message to sign in again and retry. If a later step fails, it reports the error and retries; it does not claim the account is deleted. Weight, height, age, sex and activity level are deleted with the account. The web page is a manual zero-login request reviewed within 30 days; it is not an automatic deletion.</p>

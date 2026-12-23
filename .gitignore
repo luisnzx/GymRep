@@ -12,6 +12,8 @@ captures/
 *.keystore
 keystore.properties
 /GymTracker-*.apk
+*.apk
+*.aab
 *.log
 .DS_Store
 google-services.json
@@ -29,5 +31,6 @@ google-services.json
 /imgwork/
 /diff.txt
 /third_party/render/node_modules/
+/third_party/render/
 /third_party/open-muscle-map/.git/
 /third_party/open-muscle-map/tools/__pycache__/

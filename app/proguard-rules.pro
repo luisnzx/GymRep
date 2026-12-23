@@ -25,6 +25,20 @@
 # breaks syncing; the JSON backup depends on the same serialized shape.
 -keep class com.example.gymtracker.entities.** { *; }
 
+# --- Firebase Auth/Firestore SDK entry points used by SyncManager.
+# The SDKs ship consumer rules, but keeping these narrow entry points guards
+# reflective model/document handling without keeping the entire Firebase surface.
+-keep class com.google.firebase.auth.FirebaseAuth { *; }
+-keep class com.google.firebase.auth.FirebaseUser { *; }
+-keep class com.google.firebase.firestore.FirebaseFirestore { *; }
+-keep class com.google.firebase.firestore.DocumentReference { *; }
+-keep class com.google.firebase.firestore.Query { *; }
+
+# --- Manifest-declared components: keep names so the rest-timer service and
+# home widget continue to resolve after R8.
+-keep class com.example.gymtracker.RestTimerService { *; }
+-keep class com.example.gymtracker.HomeAppWidgetProvider { *; }
+
 # --- coil-gif: GifDecoder is instantiated reflectively by Coil's decoder factory.
 -keep class coil.decode.gif.GifDecoder { *; }
 -keep class coil.decode.gif.GifDecoder$* { *; }

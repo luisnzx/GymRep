@@ -43,8 +43,8 @@ android {
         applicationId = "com.luisnzx.gymtracker"
         minSdk = 26
         targetSdk = 36
-        versionCode = 69
-                versionName = "3.11.0-beta.26"
+        versionCode = 70
+                        versionName = "3.11.0-beta.27"
 
         buildConfigField("String", "DEFAULT_WEB_CLIENT_ID", "\"$defaultWebClientID\"")
 
@@ -167,9 +167,6 @@ dependencies {
     
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
 
-    // Offline Spanish speech recognition
-    implementation("com.alphacephei:vosk-android:0.3.75")
-    
     // Testing
     testImplementation("junit:junit:4.13.2")
     androidTestImplementation("androidx.test.ext:junit:1.1.5")

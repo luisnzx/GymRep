@@ -9,10 +9,20 @@ import com.example.gymtracker.ui.theme.RepDisplayFont
 import com.example.gymtracker.ui.theme.RepTextFont
 
 import com.example.gymtracker.ui.theme.RepMonoFont
+import com.example.gymtracker.LegalUrls.DELETE_ACCOUNT_URL
+import com.example.gymtracker.LegalUrls.PRIVACY_POLICY_URL
+import com.example.gymtracker.LegalUrls.TERMS_URL
+import com.example.gymtracker.licenses.LicenseCatalog
 
 
 
 import coil.compose.AsyncImage
+
+import androidx.compose.runtime.produceState
+
+import kotlinx.coroutines.Dispatchers
+
+import kotlinx.coroutines.withContext
 
 import java.io.File
 
@@ -355,16 +365,6 @@ import java.util.Date
 import java.util.Locale
 
 import java.util.UUID
-
-
-
-private const val PRIVACY_POLICY_URL = "https://luisnzx.github.io/GymTracker/privacy.html"
-
-private const val TERMS_URL = "https://luisnzx.github.io/GymTracker/terms.html"
-
-private const val DELETE_ACCOUNT_URL = "https://luisnzx.github.io/GymTracker/delete-account.html"
-
-private const val LICENSES_URL = "https://luisnzx.github.io/GymTracker/licenses.html"
 
 
 
@@ -5767,6 +5767,7 @@ private fun ProfileTab(
     var showRevokeDialog by remember { mutableStateOf(false) }
 
     var showLicenses by remember { mutableStateOf(false) }
+    var showFullLicenses by remember { mutableStateOf(false) }
 
     var user by remember { mutableStateOf<UserEntity?>(null) }
 
@@ -8079,6 +8080,14 @@ private fun ProfileTab(
 
                                 style = MaterialTheme.typography.bodySmall)
 
+                            Spacer(Modifier.height(6.dp))
+
+                            TextButton(onClick = { showFullLicenses = true }) {
+
+                                Text(localized("Ver textos completos de licencias"))
+
+                            }
+
                         }
 
                     }
@@ -8086,6 +8095,53 @@ private fun ProfileTab(
                 },
 
                 confirmButton = { TextButton(onClick = { showLicenses = false }) { Text(localized("Cerrar")) } }
+
+            )
+
+        }
+
+
+
+    if (showFullLicenses) {
+
+            AlertDialog(
+
+                onDismissRequest = { showFullLicenses = false },
+
+                title = { Text(localized("Licencias de código abierto")) },
+
+                text = {
+
+                    Column(
+
+                        modifier = Modifier
+
+                            .heightIn(max = 560.dp)
+
+                            .verticalScroll(rememberScrollState()),
+
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
+
+                    ) {
+
+                        LicenseCatalog.entries.forEach { entry ->
+                            when (entry.id) {
+                                "notice" -> LicenseText(R.raw.notice, entry.title)
+                                "apache_2_0" -> LicenseText(R.raw.apache_2_0, entry.title)
+                                "bsd_3_clause" -> LicenseText(R.raw.bsd_3_clause, entry.title)
+                                "ofl_1_1" -> LicenseText(R.raw.ofl_1_1, entry.title)
+                            }
+                        }
+
+                    }
+
+                },
+
+                confirmButton = {
+
+                    TextButton(onClick = { showFullLicenses = false }) { Text(localized("Cerrar")) }
+
+                }
 
             )
 
@@ -8896,12 +8952,6 @@ private fun RoutineSessionDialog(
     val validReps = enteredSets >= 1 && currentReps.all { it.toIntOrNull()?.let { v -> v > 0 } ?: false }
 
     val validEntry = enteredWeight >= 0 && enteredSets >= 1 && validReps
-
-    var rpe by remember { mutableStateOf<Int?>(null) }
-
-    var rir by remember { mutableStateOf<Int?>(null) }
-
-    val showRpeRir = remember { prefs.getBoolean("show_rpe_rir", false) }
 
     val previewEntry = if (validEntry) {
 
@@ -10316,7 +10366,46 @@ private fun WorkoutDialog(
 
 
 
-                if (previousSets.isNotEmpty()) {
+
+                if (showRpeRir) {
+
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+
+                        Text(
+                            text = localized("RPE / RIR (opcional)"),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text("RPE", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            (6..10).forEach { value ->
+                                FilterChip(
+                                    selected = rpe == value,
+                                    onClick = { rpe = if (rpe == value) null else value },
+                                    label = { Text(value.toString(), style = MaterialTheme.typography.labelSmall) },
+                                    shape = RoundedCornerShape(8.dp)
+                                )
+                            }
+                        }
+
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text("RIR", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            (0..4).forEach { value ->
+                                FilterChip(
+                                    selected = rir == value,
+                                    onClick = { rir = if (rir == value) null else value },
+                                    label = { Text(value.toString(), style = MaterialTheme.typography.labelSmall) },
+                                    shape = RoundedCornerShape(8.dp)
+                                )
+                            }
+                        }
+
+                    }
+
+                }
+
+if (previousSets.isNotEmpty()) {
 
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
 
@@ -11067,4 +11156,40 @@ private fun goalLabel(goal: FitnessGoal): String = localized(goal.label)
 
 
 private fun experienceLabel(level: ExperienceLevel?): String = level?.let { localized(it.label) } ?: ""
+
+
+
+@Composable
+
+private fun LicenseText(rawRes: Int, title: String) {
+
+    val context = LocalContext.current
+
+    val text by produceState<String?>(initialValue = null, rawRes) {
+
+        value = withContext(Dispatchers.IO) {
+
+            context.resources.openRawResource(rawRes).bufferedReader().use { it.readText() }
+
+        }
+
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+
+        Text(title, style = MaterialTheme.typography.titleSmall)
+
+        if (text == null) {
+
+            Text(localized("Cargando..."), style = MaterialTheme.typography.bodySmall)
+
+        } else {
+
+            Text(text!!, style = MaterialTheme.typography.bodySmall)
+
+        }
+
+    }
+
+}
 

@@ -25,7 +25,7 @@
 <body>
 <main>
   <h1>Términos de servicio de GymTracker</h1>
-  <p class="meta">Última actualización: 20 de diciembre de 2026 · Versión 1.1 (app 3.10.0)</p>
+  <p class="meta">Última actualización: 20 de diciembre de 2026 · Versión 1.2 (app 3.11.0-beta.27)</p>
 
   <div class="card">
     <p>Al descargar, instalar o usar GymTracker aceptas estos términos. Si no estás de acuerdo, no uses la app. Los términos se rigen por la legislación española y, para consumidores, por las normas mandatorias de su país de residencia.</p>
@@ -39,7 +39,7 @@
   <ul>
     <li>Puedes crear una cuenta con correo y contraseña (locales en el dispositivo) o iniciar sesión con Google. La sincronización opcional con Firebase/Firestore requiere una cuenta de Google existente y conexión a internet; no se crean cuentas nuevas en el servidor por el acto de iniciar sesión.</li>
     <li>Debes proporcionar información verdadera y mantener tus credenciales privadas. Eres responsable de la actividad que ocurra bajo tu cuenta.</li>
-    <li>Puedes cerrar sesión y eliminar tu cuenta desde Perfil → Eliminar cuenta, o solicitar la baja desde la web. Al eliminar la cuenta, la app intenta borrar los datos conforme a la política de privacidad; si un paso falla, se informa y se reintenta, y solo se conserva el mínimo necesario hasta resolverlo.</li>
+    <li>Puedes cerrar sesión y eliminar tu cuenta desde Perfil → Eliminar cuenta, o solicitar la baja desde la web. Para cuentas de Google, la app cierra primero la cuenta de Firebase Authentication; si la sesión es demasiado antigua, detecta <code>FirebaseAuthRecentLoginRequiredException</code> y no borra Firestore ni Room, mostrando un mensaje para reautenticar y reintentar. Si el cierre de Auth se completa, la app borra las series y rutinas de Firestore y luego los datos locales de Room. Si un paso falla, se informa y se reintenta; solo se conserva el mínimo necesario hasta resolverlo. La web es una solicitud manual revisada en un plazo no superior a 30 días.</li>
     <li>No puedes vender, compartir ni ceder el acceso a la app ni a tus datos, salvo autorización escrita.</li>
   </ul>
 
@@ -59,7 +59,7 @@
   <h2>5. Datos, privacidad y consentimiento</h2>
   <p>El tratamiento de tus datos se describe en la <a href="privacy.html">política de privacidad</a>. Al usar la app aceptas ese tratamiento conforme a lo allí descrito. Puedes ejercer tus derechos desde la app o desde la página de eliminación/solicitud.</p>
   <p>El peso, la altura, la edad, el sexo y el nivel de actividad diaria son datos de salud. La app los guarda o sincroniza solo con tu consentimiento explícito (art. 9.2.a RGPD), que muestra antes de guardarlos y registra con fecha. Puedes retirar ese consentimiento en Perfil → Privacidad y consentimiento → Retirar consentimiento; la app borra esos datos del teléfono de inmediato y reintenta borrarlos de Firebase en el siguiente guardado o sincronización, sin eliminar tu cuenta ni tus entrenamientos. La sincronización opcional y el modo de voz también requieren acción afirmativa. La copia de seguridad de Android está desactivada (<code>allowBackup=false</code>); la sincronización con Firebase es un mecanismo separado y opcional.</p>
-  <p>Atribuciones y licencias de vídeos, imágenes y componentes de terceros (incluidos Vosk y JNA): consulta <a href="licenses.html">Licencias</a>.</p>
+  <p>Atribuciones y licencias de vídeos, imágenes y componentes de terceros: la app usa el reconocedor de voz de la plataforma Android (SpeechRecognizer / servicio de voz del sistema), sin modelo Vosk ni librería JNA empaquetado. Consulta <a href="licenses.html">Licencias</a> y los textos empaquetados en el APK.</p>
 
   <h2>6. Disponibilidad y ausencia de garantías</h2>
   <p>La app se proporciona “tal cual” y “según disponibilidad”. No garantizamos que sea libre de interrupciones, errores o que todo el contenido sea exacto. Puedes dejar de usarla en cualquier momento. La sincronización opcional depende de Google/Firebase y de la conexión; una sincronización fallida no borra por sí sola datos del servidor y se reintenta.</p>
@@ -73,7 +73,17 @@
   <h2>9. Contacto</h2>
   <p>Para dudas, reportes o solicitudes relacionadas: <a href="https://github.com/luisnzx/GymTracker/issues">github.com/luisnzx/GymTracker/issues</a>. No incluyas contraseñas ni datos sensibles en un issue público.</p>
 
+  <p>Responsable: <strong>[[DEVELOPER_LEGAL_NAME]]</strong>. Contacto: <strong>[[CONTACT_EMAIL]]</strong>.</p>
+
   <p class="meta">Documento informativo; debe revisarse por asesoramiento legal antes de su publicación definitiva.</p>
+
+  <section class="card" id="english">
+    <h2>English</h2>
+    <p><strong>Version:</strong> 1.2 (app 3.11.0-beta.27), updated 23 December 2026.</p>
+    <p>These terms govern GymTracker. Workouts are stored locally in Room; with an existing Google account and sync enabled, the profile and workouts can sync to Firebase Firestore. Health Connect step reads are optional and on-device for the activity summary. Voice uses the Android platform SpeechRecognizer / device speech service; the app does not record or upload audio, does not bundle a voice model, and does not use Vosk or JNA.</p>
+    <p>You may sign out and delete your account from Profile → Delete account, or request deletion from the web. For Google accounts, the app closes Firebase Auth first; if the sign-in is too old it detects <code>FirebaseAuthRecentLoginRequiredException</code> and deletes neither Firestore nor Room data, showing a message to sign in again and retry. If Auth deletion succeeds, it deletes the Firestore sets/routines and then local Room data. If a step fails, it reports the error and retries; only the minimum necessary data is kept. The web request is manual and reviewed within 30 days.</p>
+    <p>Responsible: [[DEVELOPER_LEGAL_NAME]]. Contact: [[CONTACT_EMAIL]]. GitHub: https://github.com/luisnzx/GymTracker/issues.</p>
+  </section>
 </main>
 </body>
 </html>

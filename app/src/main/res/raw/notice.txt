@@ -1,0 +1,72 @@
+GymTracker — Open-source notices
+=================================
+
+This application bundles or links to the third-party components listed below.
+The full license texts for the licenses that require them are packaged in this
+same raw-resources folder: apache_2_0.txt, bsd_3_clause.txt and ofl_1_1.txt.
+
+Android / AndroidX
+  Android Operating System and AndroidX libraries.
+  License: Apache License 2.0 (or the BSD-style license for specific libraries,
+  as indicated by each library's own NOTICE).
+
+Kotlin
+  Kotlin programming language and standard library.
+  License: Apache License 2.0.
+
+JetBrains Compose Multiplatform / JetBrains Mono
+  JetBrains Compose compiler/runtime and the JetBrains Mono font.
+  License: Apache License 2.0 for the Compose tools; JetBrains Mono is licensed
+  under the SIL Open Font License 1.1 (see ofl_1_1.txt).
+
+Room
+  Android Room persistence library.
+  License: Apache License 2.0.
+
+Firebase Authentication and Firebase Firestore
+  Firebase Auth and Firestore SDKs, provided by Google.
+  License: Apache License 2.0 for the client SDKs; Google services are also
+  governed by the Google Service Terms, the Firebase terms, the Firebase Data
+  Processing terms and the Google Privacy Policy.
+
+Health Connect
+  Android Health Connect client (androidx.health.connect:connect-client).
+  License: Apache License 2.0.
+
+Coil
+  Coil image loading library, including coil-compose, coil-gif and coil-svg.
+  License: Apache License 2.0.
+
+OkHttp
+  OkHttp HTTP client.
+  License: Apache License 2.0.
+
+kotlinx.coroutines
+  Kotlin coroutines libraries.
+  License: Apache License 2.0.
+
+Lottie
+  Lottie animation library.
+  License: Apache License 2.0.
+
+DataStore
+  Android DataStore preferences library.
+  License: Apache License 2.0.
+
+Credentials / Credential Manager / Google ID
+  AndroidX Credentials and Google ID services.
+  License: Apache License 2.0; Google services are governed by their own terms.
+
+Voice
+  GymTracker uses the Android platform SpeechRecognizer / device speech service.
+  No third-party speech engine, model or native library is bundled. The app does
+  not include Vosk, JNA or any other speech-recognition dependency.
+
+Exercise content
+  Exercise tutorial animations: kiebak3r/exercise-tutorials, based on the Open
+  Exercises Dataset by Laurent Wu, licensed CC BY 4.0.
+  Exercise photographs: Pexels, under the Pexels License.
+
+No Vosk or JNA
+  Vosk and Java Native Access (JNA) are not dependencies of this release. Any
+  notice or license text for those components is intentionally absent.

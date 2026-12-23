@@ -699,4 +699,9 @@ internal val EnglishStrings: Map<String, String> = mapOf(
     "Importar" to "Import",
     "OK: %s series importadas" to "OK: %s sets imported",
     "OK: %s series importadas, %s omitidas (máquina no encontrada)" to "OK: %s sets imported, %s skipped (machine not found)",
+    "GymTracker lee tu recuento de pasos de Health Connect solo si concedes permiso. La lectura ocurre en el dispositivo y no se sube ni se sincroniza. Se usa solo para tu resumen de actividad y tu plan." to "GymTracker reads your step count from Health Connect only when you grant permission. The read happens on the device and is not uploaded or synced. It is used only for your activity summary and plan.",
+    "RPE / RIR (opcional)" to "RPE / RIR (optional)",
+    "Cargando..." to "Loading...",
+    "Cuenta eliminada" to "Account deleted",
+    "Licencias de código abierto" to "Open-source licenses",
   )

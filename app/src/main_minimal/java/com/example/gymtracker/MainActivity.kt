@@ -1,14 +1,25 @@
 package com.example.gymtracker
 
+import android.content.Intent
 import android.content.SharedPreferences
+import android.net.Uri
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Composable
@@ -19,6 +30,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import androidx.credentials.ClearCredentialStateRequest
 import androidx.credentials.CredentialManager
 import androidx.core.view.WindowCompat
@@ -31,17 +44,32 @@ import com.example.gymtracker.ui.AuthScreen
 import com.example.gymtracker.ui.DesignTheme
 import com.example.gymtracker.ui.HomeScreen
 import com.example.gymtracker.ui.OnboardingScreen
+import com.example.gymtracker.ui.localized
+import com.example.gymtracker.ui.readAppLanguage
 import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
+private const val ACTION_SHOW_PERMISSIONS_RATIONALE = "androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE"
+private const val ACTION_VIEW_PERMISSION_USAGE = "android.intent.action.VIEW_PERMISSION_USAGE"
+private const val CATEGORY_HEALTH_PERMISSIONS = "android.intent.category.HEALTH_PERMISSIONS"
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val database = GymTrackerDatabase.getDatabase(applicationContext)
-        val prefs = getSharedPreferences("gym_tracker", MODE_PRIVATE)
-        setContent {
-            val designTheme = DesignTheme.fromPref(prefs.getString("design_theme", null))
+                val database = GymTrackerDatabase.getDatabase(applicationContext)
+                val prefs = getSharedPreferences("gym_tracker", MODE_PRIVATE)
+                readAppLanguage(prefs)
+                val showHealthConnectRationale = intent?.let { i ->
+                    i.action == ACTION_SHOW_PERMISSIONS_RATIONALE ||
+                        (i.action == ACTION_VIEW_PERMISSION_USAGE && i.hasCategory(CATEGORY_HEALTH_PERMISSIONS))
+                } ?: false
+                setContent {
+                    if (showHealthConnectRationale) {
+                        HealthConnectRationaleScreen(onClose = { finish() })
+                        return@setContent
+                    }
+                    val designTheme = DesignTheme.fromPref(prefs.getString("design_theme", null))
             var darkTheme by remember { mutableStateOf(prefs.getBoolean("dark_theme", true)) }
             var currentUserId by remember {
                 mutableStateOf<Long?>(prefs.getLong("current_user_id", -1L).takeIf { it > 0 })
@@ -156,12 +184,17 @@ class MainActivity : ComponentActivity() {
                                                         lifecycleScope.launch {
                                                             val result = syncManager.deleteAccount(current)
                                                                                                                         if (result.ok) {
-                                                                                                                            FirebaseAuth.getInstance().signOut()
-                                                                                                                            prefs.edit().remove("current_user_id").apply()
-                                                                                                                            currentUserId = null
-                                                                                                                            authUser = null
-                                                                                                                            userLoading = false
-                                                                                                                            val warning = result.warning
+                                                                                                                                                                                        FirebaseAuth.getInstance().signOut()
+                                                                                                                                                                                        prefs.edit().remove("current_user_id").apply()
+                                                                                                                                                                                        currentUserId = null
+                                                                                                                                                                                        authUser = null
+                                                                                                                                                                                        userLoading = false
+                                                                                                                                                                                        Toast.makeText(
+                                                                                                                                                                                            this@MainActivity,
+                                                                                                                                                                                            localized("Cuenta eliminada"),
+                                                                                                                                                                                            Toast.LENGTH_SHORT
+                                                                                                                                                                                        ).show()
+                                                                                                                                                                                        val warning = result.warning
                                                                                                                             if (!warning.isNullOrBlank()) {
                                                                                                                                 Toast.makeText(
                                                                                                                                     this@MainActivity,
@@ -186,13 +219,48 @@ class MainActivity : ComponentActivity() {
                             }
 
                             @Composable
-                            private fun LoadingScreen() {
-                                Box(
+                                                        private fun LoadingScreen() {
+                                                            Box(
+                                                                modifier = Modifier
+                                                                    .fillMaxSize()
+                                                                    .background(Color(0xFF0B0C09)),
+                                                                contentAlignment = Alignment.Center
+                                                            ) {
+                                                                CircularProgressIndicator(color = Color(0xFFFF6B35))
+                                                            }
+                                                        }
+
+                            @Composable
+                            private fun HealthConnectRationaleScreen(onClose: () -> Unit) {
+                                val context = LocalContext.current
+                                Column(
                                     modifier = Modifier
                                         .fillMaxSize()
-                                        .background(Color(0xFF0B0C09)),
-                                    contentAlignment = Alignment.Center
+                                        .background(Color(0xFF0B0C09))
+                                        .padding(24.dp),
+                                    verticalArrangement = Arrangement.Center,
+                                    horizontalAlignment = Alignment.CenterHorizontally
                                 ) {
-                                    CircularProgressIndicator(color = Color(0xFFFF6B35))
+                                    Text(
+                                        text = localized("Health Connect"),
+                                        style = MaterialTheme.typography.headlineSmall,
+                                        color = Color.White
+                                    )
+                                    Spacer(Modifier.height(12.dp))
+                                    Text(
+                                        text = localized("GymTracker lee tu recuento de pasos de Health Connect solo si concedes permiso. La lectura ocurre en el dispositivo y no se sube ni se sincroniza. Se usa solo para tu resumen de actividad y tu plan."),
+                                        color = Color(0xFFE9EDF2),
+                                        style = MaterialTheme.typography.bodyLarge
+                                    )
+                                    Spacer(Modifier.height(24.dp))
+                                    TextButton(onClick = {
+                                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(LegalUrls.PRIVACY_POLICY_URL)))
+                                    }) {
+                                        Text(text = localized("Política de privacidad"), color = Color(0xFFFF7A1A))
+                                    }
+                                    Spacer(Modifier.height(8.dp))
+                                    Button(onClick = onClose) {
+                                        Text(text = localized("Cerrar"))
+                                    }
                                 }
                             }

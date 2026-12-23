@@ -16,13 +16,19 @@
     </queries>
 
     <application
-        android:name=".GymAppApplication"
-        android:allowBackup="false"
-        android:icon="@mipmap/ic_launcher"
-        android:label="@string/app_name"
-        android:roundIcon="@mipmap/ic_launcher_round"
-        android:supportsRtl="true"
-        android:theme="@style/Theme.GymTracker">
+            android:name=".GymAppApplication"
+            android:allowBackup="false"
+            android:enableOnBackInvokedCallback="false"
+            android:icon="@mipmap/ic_launcher"
+            android:label="@string/app_name"
+            android:roundIcon="@mipmap/ic_launcher_round"
+            android:supportsRtl="true"
+            android:theme="@style/Theme.GymTracker">
+
+            <!-- Temporary API 36 opt-out: the app has no predictive-back-specific
+                 migration or BackHandler wiring yet, so system back keeps its
+                 standard behavior. Remove this attribute when predictive back is
+                 fully implemented and verified. -->
 
         <activity
             android:name=".MainActivity"

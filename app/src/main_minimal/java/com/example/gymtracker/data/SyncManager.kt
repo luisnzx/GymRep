@@ -6,6 +6,7 @@ import com.example.gymtracker.entities.MachineEntity
 import com.example.gymtracker.entities.UserEntity
 import com.example.gymtracker.entities.WorkoutSetEntity
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.FirebaseAuthRecentLoginRequiredException
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.FieldValue
@@ -87,8 +88,9 @@ class SyncManager(
         val pushedSets: Int = 0,
         val profileUpdated: Boolean = false,
         val error: String? = null,
-        val warning: String? = null
-    ) {
+                val warning: String? = null,
+                val requiresReauth: Boolean = false
+            ) {
         // A skipped sync is NOT a success: there was no Firebase session, so
         // nothing was written and no timestamp may be stamped.
         val ok: Boolean get() = !skipped && error == null
@@ -409,19 +411,34 @@ class SyncManager(
 
     suspend fun deleteAccount(user: UserEntity): Result {
             val uid = currentUid()
-            var warning: String? = null
+            val english = prefs.getString("app_language", "es") == "en"
             return try {
+                if (user.provider == "google") {
+                    val authUser = FirebaseAuth.getInstance().currentUser
+                    if (authUser == null || authUser.uid != uid) {
+                        return Result(
+                            requiresReauth = true,
+                            error = DeleteAccountGuard.message(english)
+                        )
+                    }
+                    // Delete the Firebase Auth account first. A recent-login error
+                    // is therefore caught before Firestore or Room data is wiped,
+                    // so a stale sign-in cannot leave an orphaned Auth account.
+                    try {
+                        authUser.delete().await()
+                    } catch (e: FirebaseAuthRecentLoginRequiredException) {
+                        return Result(
+                            requiresReauth = true,
+                            error = DeleteAccountGuard.message(english)
+                        )
+                    } catch (e: Exception) {
+                        return Result(error = errorText(e))
+                    }
+                }
                 if (uid != null) {
                     deleteSets(uid)
-                                        deleteRoutines(uid)
-                                        db.collection("users").document(uid).delete().await()
-                }
-                if (user.provider == "google") {
-                    // La eliminación de datos ya se hizo arriba. Si cerrar la sesión
-                    // de Firebase falla (p. ej. sesión demasiado antigua), los datos
-                    // siguen borrados y el aviso evita que el usuario crea que no.
-                    runCatching { FirebaseAuth.getInstance().currentUser?.delete()?.await() }
-                        .onFailure { warning = "Los datos se borraron, pero no se pudo cerrar la cuenta de Firebase. Inicia sesión otra vez y elimina la cuenta desde Perfil para completarlo." }
+                    deleteRoutines(uid)
+                    db.collection("users").document(uid).delete().await()
                 }
                 database.workoutSetDao().deleteWorkoutSetsForUser(user.id)
                 database.usageLogDao().deleteUsageLogsForUser(user.id)
@@ -434,7 +451,7 @@ class SyncManager(
                     .remove(KEY_PROFILE_AT)
                     .remove(KEY_PROFILE_DIRTY)
                     .apply()
-                Result(warning = warning)
+                Result()
             } catch (e: Exception) {
                 Result(error = errorText(e))
             }

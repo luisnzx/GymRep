@@ -29,13 +29,17 @@
 <body>
 <main>
   <h1>Eliminar cuenta y datos — GymTracker</h1>
-  <p class="meta">GymTracker 3.10.0 · desarrollador individual · 20 de diciembre de 2026</p>
+  <p class="meta">GymTracker 3.11.0-beta.27 · [[DEVELOPER_LEGAL_NAME]] · [[CONTACT_EMAIL]] · 20 de diciembre de 2026</p>
 
   <div class="card danger">
     <p><strong>Esta página es la solicitud oficial de baja desde la web.</strong> Funciona sin tener la app instalada. No necesitas contraseña. No usamos cookies ni analítica en esta página.</p>
     <p>Para empezar, pulsa el botón y abre una solicitud en GitHub. El desarrollador revisará la solicitud y eliminará la cuenta, el perfil, los entrenamientos y los datos de salud asociados. La baja se intenta completar en un plazo no superior a 30 días desde la revisión de la solicitud; si algo la impide, se explicará en el issue y se mantendrá solo el mínimo necesario hasta resolverlo, con reintentos.</p>
     <p><button id="openRequest">Abrir solicitud de eliminación en GitHub</button></p>
     <p class="small">Si el botón no funciona, abre manualmente <a href="https://github.com/luisnzx/GymTracker/issues/new">un issue nuevo</a> en el repositorio y usa el título y el texto que aparecen abajo.</p>
+  </div>
+
+  <div class="card">
+    <p><strong>Ruta principal: eliminación inmediata en la app.</strong> En la app, Perfil → Eliminar cuenta. Para cuentas de Google, la app cierra primero la cuenta de Firebase Authentication; si la sesión es demasiado antigua, detecta <code>FirebaseAuthRecentLoginRequiredException</code> y no borra Firestore ni Room: muestra un mensaje para reautenticar y reintentar. Si el cierre de Auth se completa, la app borra las series y rutinas de Firestore y luego los datos locales de Room. Si un paso falla, se informa y se reintenta. Esta ruta es la única que borra datos locales de forma inmediata cuando el dispositivo lo permite.</p>
   </div>
 
   <h2>Qué se elimina</h2>
@@ -49,11 +53,14 @@
   <h2>Retirar solo el consentimiento de datos de salud</h2>
   <p>Si no quieres eliminar la cuenta pero sí retirar el consentimiento de datos de salud, usa la app: Perfil → Privacidad y consentimiento → Retirar consentimiento. La app borra peso, altura, edad, sexo y nivel de actividad del teléfono de inmediato y reintenta borrarlos de Firebase en el siguiente guardado o sincronización; si esa sincronización falla, el mensaje lo indica y los datos del servidor se borran al reintentar, sin borrar la cuenta ni las series de entrenamiento. Si no tienes la app, abre un issue indicando tu ID de cuenta (Google) o el correo asociado y pide la retirada del consentimiento; no incluyas los valores de peso, altura, edad, sexo ni actividad en el issue.</p>
 
+  <h2>Voz / Voice</h2>
+  <p>El modo de voz usa el reconocedor de voz de la plataforma Android (<code>SpeechRecognizer</code> / servicio de voz del sistema). No se empaqueta modelo Vosk, no se descarga Vosk y no se usa JNA. La app no graba ni sube audio; el micrófono solo se usa mientras el usuario activa el modo. El sistema puede reconocer en el dispositivo o mediante el servicio configurado por el fabricante/usuario; la app no controla ese uso ni envía esos datos por su cuenta.</p>
+
   <h2>Qué debes indicar</h2>
   <ul>
     <li>Si usas Google: el <strong>ID de cuenta</strong> que aparece en la app en Perfil → Cuenta (etiquetado como “ID de cuenta (Google)”). Ese ID permite localizar la cuenta sin publicar tu correo.</li>
     <li>Si no puedes abrir la app: el correo electrónico o el nombre de la cuenta de Google que usaste. Ten en cuenta que los issues de GitHub son públicos: no incluyas contraseñas, datos de salud, pagos ni información sensible.</li>
-    <li>La versión de la app si la sabes (3.10.0 o la que tengas instalada) y una frase de confirmación: “Solicito la eliminación de mi cuenta y de todos mis datos de GymTracker”.</li>
+    <li>La versión de la app si la sabes (3.11.0-beta.27 o la que tengas instalada) y una frase de confirmación: “Solicito la eliminación de mi cuenta y de todos mis datos de GymTracker”.</li>
   </ul>
 
   <h2>Qué puede conservarse</h2>
@@ -61,6 +68,7 @@
     <li>El registro de la solicitud en GitHub (incluido el historial del issue) mientras se necesite para gestionar la baja, verificar la identidad o cumplir una obligación legal. Se elimina cuando ya no sea necesario.</li>
     <li>Registros técnicos de Firebase/Google que puedan conservarse según sus propias políticas y plazos.</li>
     <li>No se conservan copias de tus entrenamientos ni de tu perfil para fines publicitarios o de perfilado.</li>
+    <li>La baja desde la app se intenta de inmediato cuando el dispositivo lo permite; la solicitud web se revisa manualmente y se completa en un plazo no superior a 30 días desde la revisión. Solo se conserva el mínimo necesario hasta resolverla, con reintentos.</li>
   </ul>
 
   <h2>Pasos</h2>
@@ -73,6 +81,8 @@
 
   <h2>Privacidad y contacto</h2>
   <p>Esta página no recoge datos ni crea cuentas. La política completa está en <a href="privacy.html">Política de privacidad de GymTracker</a>. Para dudas o si no encuentras tu cuenta, abre un issue en <a href="https://github.com/luisnzx/GymTracker/issues">github.com/luisnzx/GymTracker/issues</a>.</p>
+
+  <p>Responsable: <strong>[[DEVELOPER_LEGAL_NAME]]</strong>. Contacto: <strong>[[CONTACT_EMAIL]]</strong>.</p>
 
   <script>
     (function () {
@@ -92,6 +102,15 @@
       document.getElementById("openRequest").href = url;
     })();
   </script>
+
+  <section class="card" id="english">
+    <h2>English</h2>
+    <p><strong>Version:</strong> 3.11.0-beta.27 (updated 23 December 2026).</p>
+    <p>This page is the official web deletion request and works without the app installed. It does not require a password and uses no cookies or analytics. The primary route is in-app immediate deletion: Profile → Delete account. For Google accounts, the app closes Firebase Auth first; if the sign-in is too old it detects <code>FirebaseAuthRecentLoginRequiredException</code> and deletes neither Firestore nor Room data, showing a message to sign in again and retry. If Auth deletion succeeds, it deletes the Firestore sets/routines and then local Room data. If a step fails, it reports the error and retries.</p>
+    <p>What is deleted: the Firebase Auth account (Google), the Firestore profile/sets/routines, and local phone data when the app is installed. Email-only local accounts have no Firebase copy; their data is on the phone and is removed with uninstall if the app is deleted. What may be kept: the GitHub request/issue while needed to manage deletion, verify identity, or meet a legal obligation; technical Firebase/Google logs under their own policies; no training/profile copies for advertising or profiling. The app route is immediate when possible; the web request is manual and completed within 30 days of review, keeping only the minimum necessary.</p>
+    <p>Voice uses the Android platform SpeechRecognizer / device speech service. No Vosk model is bundled, Vosk is not downloaded, and JNA is not used. The app does not record or upload audio; the microphone is used only while voice mode is active. The device or configured speech service may perform recognition on-device or remotely; the app does not control that or send those data itself.</p>
+    <p>Responsible: [[DEVELOPER_LEGAL_NAME]]. Contact: [[CONTACT_EMAIL]]. GitHub: https://github.com/luisnzx/GymTracker/issues.</p>
+  </section>
 </main>
 </body>
 </html>

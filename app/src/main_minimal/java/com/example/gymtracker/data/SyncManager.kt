@@ -411,9 +411,25 @@ class SyncManager(
 
     suspend fun deleteAccount(user: UserEntity): Result {
                 val uid = currentUid()
-                val english = prefs.getString("app_language", "es") == "en"
-                return try {
-                    val authUser = FirebaseAuth.getInstance().currentUser
+                            val english = prefs.getString("app_language", "es") == "en"
+                            return try {
+                                // Email/password accounts are local-only: there is no Firebase
+                                // Auth user or cloud profile, so only local data is removed.
+                                if (user.provider != "google") {
+                                    database.workoutSetDao().deleteWorkoutSetsForUser(user.id)
+                                    database.usageLogDao().deleteUsageLogsForUser(user.id)
+                                    database.userDao().deleteUserById(user.id)
+                                    prefs.edit()
+                                        .remove(KEY_LAST_PULL)
+                                        .remove(KEY_LAST_PUSH)
+                                        .remove(KEY_LAST_OK)
+                                        .remove(KEY_ERROR)
+                                        .remove(KEY_PROFILE_AT)
+                                        .remove(KEY_PROFILE_DIRTY)
+                                        .apply()
+                                    return Result()
+                                }
+                                val authUser = FirebaseAuth.getInstance().currentUser
                     if (authUser == null || authUser.uid != uid) {
                         return Result(
                             requiresReauth = true,
